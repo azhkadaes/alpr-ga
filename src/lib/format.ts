@@ -1,0 +1,43 @@
+/** Deterministic formatting helpers (no locale surprises between SSR and client). */
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+export function formatTime(iso: string): string {
+  const d = new Date(iso);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+export function formatDateInput(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function relativeTime(iso: string, now: number): string {
+  const diff = Math.max(0, now - new Date(iso).getTime());
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return "baru saja";
+  if (mins < 60) return `${mins} menit lalu`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  return `${Math.floor(hours / 24)} hari lalu`;
+}
+
+export function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+/** success | warning | danger token name for a 0..1 confidence value. */
+export function confidenceTone(value: number): "success" | "warning" | "danger" {
+  if (value >= 0.85) return "success";
+  if (value >= 0.7) return "warning";
+  return "danger";
+}
