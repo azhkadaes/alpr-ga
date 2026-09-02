@@ -55,7 +55,7 @@ export function buildSeed(now: Date): { events: InferenceEvent[]; logs: AccessLo
     confidenceDetection: raw.confidenceDetection,
     timestamp: new Date(now.getTime() - raw.minutesAgo * 60_000).toISOString(),
     cameraId: "CAM-01",
-    snapshotUrl: SNAPSHOTS[i % SNAPSHOTS.length],
+    snapshotUrl: SNAPSHOTS[i % SNAPSHOTS.length]!,
     responseMs: raw.responseMs,
   }));
 
