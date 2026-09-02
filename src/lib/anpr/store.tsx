@@ -92,7 +92,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
 
   const simulateScan = useCallback(
     (plate?: string): AccessLog => {
-      const pick = plate ?? SIMULATOR_PLATES[Math.floor(Math.random() * SIMULATOR_PLATES.length)];
+      const pick = plate ?? SIMULATOR_PLATES[Math.floor(Math.random() * SIMULATOR_PLATES.length)]!;
       const registered = stateRef.current.whitelist.some(
         (w) => normalizePlate(w.nomorPelat) === normalizePlate(pick),
       );
@@ -106,7 +106,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
         confidenceDetection: Number((Math.min(0.99, ocr + 0.03 + Math.random() * 0.06)).toFixed(2)),
         timestamp: new Date().toISOString(),
         cameraId: "CAM-01",
-        snapshotUrl: SNAPSHOTS[Math.floor(Math.random() * SNAPSHOTS.length)],
+        snapshotUrl: SNAPSHOTS[Math.floor(Math.random() * SNAPSHOTS.length)]!,
         responseMs: Math.round(180 + Math.random() * 320),
       });
     },

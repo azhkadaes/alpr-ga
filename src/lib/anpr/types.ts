@@ -33,7 +33,7 @@ export interface WhitelistEntry {
   namaPemilik: string;
   /** true = aktif (boleh masuk) */
   status: boolean;
-  catatan?: string;
+  catatan?: string | undefined;
 }
 
 export type Decision = "Diterima" | "Ditolak";
