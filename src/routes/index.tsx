@@ -339,6 +339,26 @@ function MonitorPage() {
           </section>
         </div>
       )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Buka gerbang untuk {latestEvent?.plate ?? "kendaraan ini"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Akses diberikan satu kali lewat dan dicatat di log sebagai “Override Satpam”. Pelat
+              tidak ditambahkan ke whitelist.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
+            <AlertDialogAction className="min-h-11" onClick={handleOverride}>
+              Ya, izinkan sekali
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }
