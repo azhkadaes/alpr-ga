@@ -138,7 +138,7 @@ function MonitorPage() {
                   <div
                     className={cn(
                       "relative rounded-sm border-2 transition-opacity",
-                      evaluation.decision === "Diterima" ? "border-success" : "border-danger",
+                      shownDecision === "Diterima" ? "border-success" : "border-danger",
                       flash && "animate-pulse",
                     )}
                     style={{ width: "42%", height: "26%", marginTop: "6%" }}
@@ -146,7 +146,7 @@ function MonitorPage() {
                     <span
                       className={cn(
                         "absolute -top-6 left-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold",
-                        evaluation.decision === "Diterima"
+                        shownDecision === "Diterima"
                           ? "bg-success text-success-foreground"
                           : "bg-danger text-danger-foreground",
                       )}
@@ -196,7 +196,7 @@ function MonitorPage() {
               <section
                 className={cn(
                   "rounded-xl border p-4 text-center",
-                  evaluation.decision === "Diterima"
+                  shownDecision === "Diterima"
                     ? "border-success/40 bg-success-muted"
                     : "border-danger/40 bg-danger-muted",
                 )}
@@ -208,17 +208,45 @@ function MonitorPage() {
                 <p
                   className={cn(
                     "mt-2 flex items-center justify-center gap-2 text-2xl font-bold",
-                    evaluation.decision === "Diterima" ? "text-success" : "text-danger",
+                    shownDecision === "Diterima" ? "text-success" : "text-danger",
                   )}
                 >
-                  {evaluation.decision === "Diterima" ? (
+                  {shownDecision === "Diterima" ? (
                     <CheckCircle2 className="size-7" aria-hidden />
                   ) : (
                     <ShieldX className="size-7" aria-hidden />
                   )}
-                  Akses {evaluation.decision}
+                  Akses {shownDecision}
                 </p>
-                <p className="mt-1.5 text-sm text-foreground/80">{REASON_LABEL[evaluation.reason]}</p>
+                <p className="mt-1.5 text-sm text-foreground/80">
+                  {shownReason ? REASON_LABEL[shownReason] : ""}
+                </p>
+
+                {overridden && (
+                  <div className="mt-3 flex flex-col items-center gap-1.5">
+                    <OverrideBadge />
+                    <p className="text-xs text-muted-foreground">
+                      Alasan penolakan awal:{" "}
+                      {currentLog?.originalReason ? REASON_LABEL[currentLog.originalReason] : "-"}
+                    </p>
+                  </div>
+                )}
+
+                {canOverride && (
+                  <div className="mt-4 border-t pt-3">
+                    <Button
+                      onClick={() => setConfirmOpen(true)}
+                      variant="outline"
+                      className="min-h-11 w-full gap-2"
+                    >
+                      <ShieldCheck className="size-4" aria-hidden />
+                      Izinkan Sekali (Override Satpam)
+                    </Button>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Untuk tamu yang sudah dikonfirmasi. Berlaku satu kali lewat.
+                    </p>
+                  </div>
+                )}
               </section>
             </div>
           </div>
