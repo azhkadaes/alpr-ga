@@ -1,4 +1,4 @@
-import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
+import { CheckCircle2, MinusCircle, ShieldCheck, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -28,6 +28,22 @@ export function DecisionBadge({ decision, className }: { decision: Decision; cla
         <XCircle className="size-3.5" aria-hidden />
       )}
       {decision}
+    </span>
+  );
+}
+
+export function OverrideBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+        TONE_CLASS.warning,
+        className,
+      )}
+      title="Akses diberikan manual oleh satpam"
+    >
+      <ShieldCheck className="size-3.5" aria-hidden />
+      Override Satpam
     </span>
   );
 }
