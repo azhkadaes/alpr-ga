@@ -33,7 +33,9 @@ export const Route = createFileRoute("/")({
 });
 
 function MonitorPage() {
-  const { hydrated, latestEvent, events, logs, whitelist, simulateScan, resetDemo } = useAnpr();
+  const { hydrated, latestEvent, events, logs, whitelist, simulateScan, overrideLog, resetDemo } =
+    useAnpr();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState(false);
 
@@ -54,15 +56,22 @@ function MonitorPage() {
     [latestEvent, whitelist],
   );
 
+  /** Log record belonging to the event on screen (carries any guard override). */
+  const currentLog = useMemo(
+    () => (latestEvent ? logs.find((l) => l.inferenceId === latestEvent.id) ?? null : null),
+    [logs, latestEvent],
+  );
+
   const today = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     const todays = logs.filter((l) => new Date(l.timestamp).getTime() >= start.getTime());
     const rejected = todays.filter((l) => l.decision === "Ditolak").length;
+    const overrides = todays.filter((l) => l.overridden).length;
     const avg = todays.length
       ? Math.round(todays.reduce((s, l) => s + l.responseMs, 0) / todays.length)
       : 0;
-    return { total: todays.length, rejected, avg };
+    return { total: todays.length, rejected, overrides, avg };
   }, [logs]);
 
   function handleSimulate() {
@@ -71,6 +80,17 @@ function MonitorPage() {
       `${log.plate} — ${log.decision}`,
       { description: REASON_LABEL[log.reason] },
     );
+  }
+
+  function handleOverride() {
+    if (!currentLog) return;
+    const updated = overrideLog(currentLog.id);
+    setConfirmOpen(false);
+    if (updated) {
+      toast.success(`Gerbang dibuka untuk ${updated.plate}`, {
+        description: "Akses sekali pakai — scan berikutnya dievaluasi ulang.",
+      });
+    }
   }
 
   return (
