@@ -280,6 +280,9 @@ function MonitorPage() {
             <StatCard
               label="Total scan hari ini"
               value={today.total}
+              {...(today.overrides
+                ? { hint: `${today.overrides} di antaranya override satpam` }
+                : {})}
               icon={<ScanLine className="size-4" aria-hidden />}
               tone="neutral"
             />
@@ -323,6 +326,7 @@ function MonitorPage() {
                   <span className="ml-auto font-mono text-xs text-muted-foreground tabular">
                     {formatTime(log.timestamp)} · {relativeTime(log.timestamp, now)}
                   </span>
+                  {log.overridden && <OverrideBadge />}
                   <DecisionBadge decision={log.decision} />
                 </li>
               ))}
