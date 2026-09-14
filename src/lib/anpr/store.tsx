@@ -26,6 +26,8 @@ interface StoreValue extends Persisted {
   pushEvent: (input: InferenceEventInput) => AccessLog;
   /** Generate + push a synthetic event (demo / smoke test). */
   simulateScan: (plate?: string) => AccessLog;
+  /** Guard grants a one-time access for a rejected log. Returns the updated log. */
+  overrideLog: (logId: number) => AccessLog | null;
   addWhitelist: (data: Omit<WhitelistEntry, "id">) => void;
   updateWhitelist: (id: number, data: Omit<WhitelistEntry, "id">) => void;
   removeWhitelist: (id: number) => void;
@@ -113,6 +115,25 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     [pushEvent],
   );
 
+  const overrideLog = useCallback((logId: number): AccessLog | null => {
+    const existing = stateRef.current.logs.find((l) => l.id === logId);
+    if (!existing || existing.overridden || existing.decision === "Diterima") return null;
+    const updated: AccessLog = {
+      ...existing,
+      decision: "Diterima",
+      reason: "GUARD_OVERRIDE",
+      overridden: true,
+      overriddenAt: new Date().toISOString(),
+      originalDecision: existing.decision,
+      originalReason: existing.reason,
+    };
+    setState((prev) => ({
+      ...prev,
+      logs: prev.logs.map((l) => (l.id === logId ? updated : l)),
+    }));
+    return updated;
+  }, []);
+
   const addWhitelist: StoreValue["addWhitelist"] = useCallback((data) => {
     setState((prev) => ({
       ...prev,
@@ -167,6 +188,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
       latestEvent: state.events[0] ?? null,
       pushEvent,
       simulateScan,
+      overrideLog,
       addWhitelist,
       updateWhitelist,
       removeWhitelist,
@@ -180,6 +202,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
       hydrated,
       pushEvent,
       simulateScan,
+      overrideLog,
       addWhitelist,
       updateWhitelist,
       removeWhitelist,
