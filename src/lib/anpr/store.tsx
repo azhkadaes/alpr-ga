@@ -26,6 +26,8 @@ interface StoreValue extends Persisted {
   pushEvent: (input: InferenceEventInput) => AccessLog;
   /** Generate + push a synthetic event (demo / smoke test). */
   simulateScan: (plate?: string) => AccessLog;
+  /** Guard grants a one-time access for a rejected log. Returns the updated log. */
+  overrideLog: (logId: number) => AccessLog | null;
   addWhitelist: (data: Omit<WhitelistEntry, "id">) => void;
   updateWhitelist: (id: number, data: Omit<WhitelistEntry, "id">) => void;
   removeWhitelist: (id: number) => void;
