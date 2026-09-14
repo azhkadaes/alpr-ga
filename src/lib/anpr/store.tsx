@@ -115,6 +115,25 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     [pushEvent],
   );
 
+  const overrideLog = useCallback((logId: number): AccessLog | null => {
+    const existing = stateRef.current.logs.find((l) => l.id === logId);
+    if (!existing || existing.overridden || existing.decision === "Diterima") return null;
+    const updated: AccessLog = {
+      ...existing,
+      decision: "Diterima",
+      reason: "GUARD_OVERRIDE",
+      overridden: true,
+      overriddenAt: new Date().toISOString(),
+      originalDecision: existing.decision,
+      originalReason: existing.reason,
+    };
+    setState((prev) => ({
+      ...prev,
+      logs: prev.logs.map((l) => (l.id === logId ? updated : l)),
+    }));
+    return updated;
+  }, []);
+
   const addWhitelist: StoreValue["addWhitelist"] = useCallback((data) => {
     setState((prev) => ({
       ...prev,
