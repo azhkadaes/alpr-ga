@@ -1,10 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2, Clock3, Gauge, RefreshCw, ScanLine, ShieldX, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock3,
+  Gauge,
+  RefreshCw,
+  ScanLine,
+  ShieldCheck,
+  ShieldX,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
-import { ConfidenceBar, DecisionBadge, StatCard } from "@/components/anpr/indicators";
+import {
+  ConfidenceBar,
+  DecisionBadge,
+  OverrideBadge,
+  StatCard,
+} from "@/components/anpr/indicators";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAnpr } from "@/lib/anpr/store";
