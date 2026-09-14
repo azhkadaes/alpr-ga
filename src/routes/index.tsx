@@ -93,6 +93,11 @@ function MonitorPage() {
     }
   }
 
+  const overridden = Boolean(currentLog?.overridden);
+  const shownDecision = overridden ? "Diterima" : evaluation?.decision;
+  const shownReason = overridden ? "GUARD_OVERRIDE" : evaluation?.reason;
+  const canOverride = Boolean(currentLog) && evaluation?.decision === "Ditolak" && !overridden;
+
   return (
     <AppShell
       title="Inference Monitor"
