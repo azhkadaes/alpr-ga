@@ -5,7 +5,6 @@ import {
   Gauge,
   RefreshCw,
   ScanLine,
-  ShieldCheck,
   ShieldX,
   XCircle,
 } from "lucide-react";
@@ -13,22 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
-import {
-  ConfidenceBar,
-  DecisionBadge,
-  OverrideBadge,
-  StatCard,
-} from "@/components/anpr/indicators";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfidenceBar, DecisionBadge, StatCard } from "@/components/anpr/indicators";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAnpr } from "@/lib/anpr/store";
@@ -57,9 +41,7 @@ export const Route = createFileRoute("/")({
 });
 
 function MonitorPage() {
-  const { hydrated, latestEvent, events, logs, whitelist, simulateScan, overrideLog, resetDemo } =
-    useAnpr();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { hydrated, latestEvent, events, logs, whitelist, simulateScan, resetDemo } = useAnpr();
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState(false);
 
@@ -80,47 +62,23 @@ function MonitorPage() {
     [latestEvent, whitelist],
   );
 
-  /** Log record belonging to the event on screen (carries any guard override). */
-  const currentLog = useMemo(
-    () => (latestEvent ? logs.find((l) => l.inferenceId === latestEvent.id) ?? null : null),
-    [logs, latestEvent],
-  );
-
   const today = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     const todays = logs.filter((l) => new Date(l.timestamp).getTime() >= start.getTime());
     const rejected = todays.filter((l) => l.decision === "Ditolak").length;
-    const overrides = todays.filter((l) => l.overridden).length;
     const avg = todays.length
       ? Math.round(todays.reduce((s, l) => s + l.responseMs, 0) / todays.length)
       : 0;
-    return { total: todays.length, rejected, overrides, avg };
+    return { total: todays.length, rejected, avg };
   }, [logs]);
 
   function handleSimulate() {
     const log = simulateScan();
-    toast[log.decision === "Diterima" ? "success" : "error"](
-      `${log.plate} — ${log.decision}`,
-      { description: REASON_LABEL[log.reason] },
-    );
+    toast[log.decision === "Diterima" ? "success" : "error"](`${log.plate} — ${log.decision}`, {
+      description: REASON_LABEL[log.reason],
+    });
   }
-
-  function handleOverride() {
-    if (!currentLog) return;
-    const updated = overrideLog(currentLog.id);
-    setConfirmOpen(false);
-    if (updated) {
-      toast.success(`Gerbang dibuka untuk ${updated.plate}`, {
-        description: "Akses sekali pakai — scan berikutnya dievaluasi ulang.",
-      });
-    }
-  }
-
-  const overridden = Boolean(currentLog?.overridden);
-  const shownDecision = overridden ? "Diterima" : evaluation?.decision;
-  const shownReason = overridden ? "GUARD_OVERRIDE" : evaluation?.reason;
-  const canOverride = Boolean(currentLog) && evaluation?.decision === "Ditolak" && !overridden;
 
   return (
     <AppShell
@@ -162,7 +120,7 @@ function MonitorPage() {
                   <div
                     className={cn(
                       "relative rounded-sm border-2 transition-opacity",
-                      shownDecision === "Diterima" ? "border-success" : "border-danger",
+                      evaluation.decision === "Diterima" ? "border-success" : "border-danger",
                       flash && "animate-pulse",
                     )}
                     style={{ width: "42%", height: "26%", marginTop: "6%" }}
@@ -170,7 +128,7 @@ function MonitorPage() {
                     <span
                       className={cn(
                         "absolute -top-6 left-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold",
-                        shownDecision === "Diterima"
+                        evaluation.decision === "Diterima"
                           ? "bg-success text-success-foreground"
                           : "bg-danger text-danger-foreground",
                       )}
@@ -220,7 +178,7 @@ function MonitorPage() {
               <section
                 className={cn(
                   "rounded-xl border p-4 text-center",
-                  shownDecision === "Diterima"
+                  evaluation.decision === "Diterima"
                     ? "border-success/40 bg-success-muted"
                     : "border-danger/40 bg-danger-muted",
                 )}
@@ -232,45 +190,19 @@ function MonitorPage() {
                 <p
                   className={cn(
                     "mt-2 flex items-center justify-center gap-2 text-2xl font-bold",
-                    shownDecision === "Diterima" ? "text-success" : "text-danger",
+                    evaluation.decision === "Diterima" ? "text-success" : "text-danger",
                   )}
                 >
-                  {shownDecision === "Diterima" ? (
+                  {evaluation.decision === "Diterima" ? (
                     <CheckCircle2 className="size-7" aria-hidden />
                   ) : (
                     <ShieldX className="size-7" aria-hidden />
                   )}
-                  Akses {shownDecision}
+                  Akses {evaluation.decision}
                 </p>
                 <p className="mt-1.5 text-sm text-foreground/80">
-                  {shownReason ? REASON_LABEL[shownReason] : ""}
+                  {REASON_LABEL[evaluation.reason]}
                 </p>
-
-                {overridden && (
-                  <div className="mt-3 flex flex-col items-center gap-1.5">
-                    <OverrideBadge />
-                    <p className="text-xs text-muted-foreground">
-                      Alasan penolakan awal:{" "}
-                      {currentLog?.originalReason ? REASON_LABEL[currentLog.originalReason] : "-"}
-                    </p>
-                  </div>
-                )}
-
-                {canOverride && (
-                  <div className="mt-4 border-t pt-3">
-                    <Button
-                      onClick={() => setConfirmOpen(true)}
-                      variant="outline"
-                      className="min-h-11 w-full gap-2"
-                    >
-                      <ShieldCheck className="size-4" aria-hidden />
-                      Izinkan Sekali (Override Satpam)
-                    </Button>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Untuk tamu yang sudah dikonfirmasi. Berlaku satu kali lewat.
-                    </p>
-                  </div>
-                )}
               </section>
             </div>
           </div>
@@ -280,9 +212,6 @@ function MonitorPage() {
             <StatCard
               label="Total scan hari ini"
               value={today.total}
-              {...(today.overrides
-                ? { hint: `${today.overrides} di antaranya override satpam` }
-                : {})}
               icon={<ScanLine className="size-4" aria-hidden />}
               tone="neutral"
             />
@@ -326,7 +255,6 @@ function MonitorPage() {
                   <span className="ml-auto font-mono text-xs text-muted-foreground tabular">
                     {formatTime(log.timestamp)} · {relativeTime(log.timestamp, now)}
                   </span>
-                  {log.overridden && <OverrideBadge />}
                   <DecisionBadge decision={log.decision} />
                 </li>
               ))}
@@ -339,26 +267,6 @@ function MonitorPage() {
           </section>
         </div>
       )}
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Buka gerbang untuk {latestEvent?.plate ?? "kendaraan ini"}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Akses diberikan satu kali lewat dan dicatat di log sebagai “Override Satpam”. Pelat
-              tidak ditambahkan ke whitelist.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="min-h-11">Batal</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={handleOverride}>
-              Ya, izinkan sekali
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </AppShell>
   );
 }
