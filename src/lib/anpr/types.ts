@@ -42,8 +42,7 @@ export type DecisionReason =
   | "WHITELIST_MATCH"
   | "PLATE_NOT_REGISTERED"
   | "ENTRY_DISABLED"
-  | "LOW_CONFIDENCE"
-  | "GUARD_OVERRIDE";
+  | "LOW_CONFIDENCE";
 
 export interface AccessLog {
   id: number;
@@ -59,14 +58,6 @@ export interface AccessLog {
   timestamp: string;
   cameraId: string;
   snapshotUrl: string;
-  /** true bila satpam memberi akses manual sekali pakai. */
-  overridden?: boolean;
-  /** Waktu (ISO) saat satpam menekan "Izinkan Sekali". */
-  overriddenAt?: string;
-  /** Keputusan mesin sebelum override. */
-  originalDecision?: Decision;
-  /** Alasan mesin sebelum override. */
-  originalReason?: DecisionReason;
 }
 
 export interface EvaluationResult {
@@ -86,5 +77,4 @@ export const REASON_LABEL: Record<DecisionReason, string> = {
   PLATE_NOT_REGISTERED: "Pelat tidak terdaftar di whitelist",
   ENTRY_DISABLED: "Pelat terdaftar tetapi status nonaktif",
   LOW_CONFIDENCE: "Confidence OCR di bawah ambang batas",
-  GUARD_OVERRIDE: "Akses sekali pakai diberikan satpam",
 };

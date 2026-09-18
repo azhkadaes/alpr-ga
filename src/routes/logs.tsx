@@ -3,12 +3,7 @@ import { ArrowUpDown, Download, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import {
-  ConfidenceValue,
-  DecisionBadge,
-  OverrideBadge,
-  WhitelistBadge,
-} from "@/components/anpr/indicators";
+import { ConfidenceValue, DecisionBadge, WhitelistBadge } from "@/components/anpr/indicators";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,13 +52,11 @@ function toCsv(rows: AccessLog[]): string {
   const head = [
     "id", "inference_id", "timestamp", "plate", "owner", "confidence_ocr",
     "confidence_detection", "whitelist_verified", "decision", "reason", "response_ms", "camera_id",
-    "guard_override", "overridden_at", "original_decision", "original_reason",
   ];
   const body = rows.map((r) =>
     [
       r.id, r.inferenceId, r.timestamp, r.plate, r.ownerName ?? "", r.confidenceOcr,
       r.confidenceDetection, r.whitelistVerified, r.decision, r.reason, r.responseMs, r.cameraId,
-      Boolean(r.overridden), r.overriddenAt ?? "", r.originalDecision ?? "", r.originalReason ?? "",
     ]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`)
       .join(","),
