@@ -1,24 +1,24 @@
-# Intuitive Flow
+# Gerbang OIKN
 
-make this functional and optimize implementing best practice of uiux, make sure that it is easy on the eyes, easy to understand and operate
+This repository is organized as a lightweight monorepo for the gate access stack.
 
-This project was built with [Lovable](https://lovable.dev).
+## Structure
 
-## Build with Lovable
+- apps/frontend — TanStack + React dashboard
+- apps/backend — FastAPI API server
+- docs — shared API contract and product specification
+- docker — container setup
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/708724f4-bb86-433f-9aa5-1f69e071f37b).
+## Local dev
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+```bash
+# frontend
+npm install --prefix apps/frontend
+npm --prefix apps/frontend run dev
 
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+# backend
+python -m venv .venv
+. .venv/Scripts/activate
+pip install -r apps/backend/requirements.txt
+uvicorn app.main:app --reload --app-dir apps/backend
 ```
