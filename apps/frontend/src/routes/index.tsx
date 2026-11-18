@@ -169,9 +169,7 @@ function MonitorPage() {
                   key={failure.id}
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-warning-muted px-3 py-2 text-sm text-warning"
                 >
-                  <span className="font-medium">
-                    {failureLabel(failure.failureType, failure.unconfirmedReason)}
-                  </span>
+                  <span className="font-medium">{failureLabel(failure)}</span>
                   <span className="font-mono text-xs text-muted-foreground">
                     {formatDateTime(failure.crossedAt)}
                   </span>

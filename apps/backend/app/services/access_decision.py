@@ -1,4 +1,4 @@
-"""The access decision for a confirmed plate, and the plate text rules it relies on.
+"""The access decision for a confidently read confirmed plate, and the plate text rules it relies on.
 
 The worker uses the same plate rules, so the plate it confirms has the key the whitelist is matched on.
 """
@@ -23,11 +23,9 @@ def is_valid_plate(value: str) -> bool:
     return bool(re.fullmatch(settings.plate_pattern, normalize_plate(value)))
 
 
-def decide_access(confidence_ocr: float, entry: WhitelistEntry | None):
-    """The access decision for a confirmed plate, given the whitelist entry with its plate key, if any."""
-    if confidence_ocr < settings.ocr_confidence_threshold:
-        reason = "LOW_CONFIDENCE"
-    elif entry is None:
+def decide_access(entry: WhitelistEntry | None):
+    """The access decision for a confidently read confirmed plate, given the whitelist entry with its plate key, if any."""
+    if entry is None:
         reason = "PLATE_NOT_REGISTERED"
     elif not entry.status:
         reason = "ENTRY_DISABLED"

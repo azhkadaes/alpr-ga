@@ -66,8 +66,7 @@ export function PassageStatus({
       {needsReview && (
         <div className="mt-3 rounded-lg bg-warning-muted p-3 text-sm text-warning">
           <p>
-            {failureLabel(passage.failureType, passage.unconfirmedReason)} Keputusan akses otomatis
-            belum tersedia untuk perlintasan ini.
+            {failureLabel(passage)} Keputusan akses otomatis belum tersedia untuk perlintasan ini.
           </p>
           {passage.snapshotUrl && (
             <SnapshotImage

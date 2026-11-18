@@ -504,9 +504,8 @@ function AccessLogPage() {
                   <div className="flex gap-2.5 rounded-lg bg-warning-muted p-3 text-sm text-warning">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <p>
-                      {failureLabel(detail.failureType, detail.unconfirmedReason)} Tidak ada
-                      keputusan akses otomatis; periksa snapshot dan tangani perlintasan ini secara
-                      manual.
+                      {failureLabel(detail)} Tidak ada keputusan akses otomatis; periksa snapshot
+                      dan tangani perlintasan ini secara manual.
                     </p>
                   </div>
                 )}

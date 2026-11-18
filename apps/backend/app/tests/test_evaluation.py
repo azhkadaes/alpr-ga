@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 import pytest
 from app.db.models import Passage
-from app.evaluation import main, system_report
+from app.evaluation import format_system_report, main, system_report
 
 START = datetime(2026, 11, 18, 2, 0, 0)
 
@@ -65,6 +65,18 @@ def test_false_rejects_false_accepts_and_recognition_failures_are_counted_apart(
     assert report["correct"] == 1 and report["decision_accuracy"] == 1/4
     assert report["automatic"] == 3 and report["coverage"] == 3/4
     assert not report["criteria"]["decision_accuracy"]
+
+
+def test_a_low_confidence_passage_is_a_recognition_failure_not_a_rejection():
+    rows = truth(("KT 1234 US", "Diterima"), ("KT 9999 AA", "Ditolak"))
+    report = system_report(rows, [passage(10, None, "KT 1234 US", None, "LOW_CONFIDENCE"),
+                                  passage(20, None, "KT 9999 AB", None, "LOW_CONFIDENCE")])
+    assert report["recap"] == {"Diterima": {"Diterima": 0, "Ditolak": 0, None: 1},
+                               "Ditolak": {"Diterima": 0, "Ditolak": 0, None: 1}}
+    assert (report["correct"], report["automatic"], report["false_rejects"]) == (0, 0, 0)
+    # The officer still saw a confirmed plate, so its reading counts in the CER.
+    assert report["confirmed_plates"] == 2 and report["character_errors"] == 1
+    assert format_system_report(report).count("Kegagalan pengenalan (LOW_CONFIDENCE)") == 2
 
 
 def test_latency_runs_from_line_crossing_to_display():

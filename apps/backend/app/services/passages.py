@@ -59,7 +59,8 @@ def record_confirmed_plate(db, device, passage_id, payload):
     confirmed = {"plate": plate, "raw_ocr_text": payload.raw_ocr_text, "confidence_ocr": payload.confidence_ocr,
                "confidence_detection": payload.confidence_detection, "model_version": payload.model_version,
                "recognition_context": payload.recognition_context.model_dump(mode="json")}
-    if passage.status == "decided":
+    # Only a confirmed plate sets the plate, so the passage is already closed with one: decided, or low confidence.
+    if passage.plate is not None:
         if any(getattr(passage, name) != value for name, value in confirmed.items()):
             fail(409, "IDEMPOTENCY_CONFLICT", "Passage already has a different confirmed plate")
         return outcome(db, passage)
@@ -67,21 +68,27 @@ def record_confirmed_plate(db, device, passage_id, payload):
         fail(409, "PASSAGE_CLOSED", "Passage is already a recognition failure; manual handling required")
     if not is_valid_plate(plate):
         fail(422, "INVALID_PLATE_FORMAT", "Format pelat tidak valid", "plate")
-    key = plate_key(plate)
     # The two-frame confirmation is the worker's rule; a published plate is already confirmed.
-    entry = db.scalar(select(Whitelist).where(Whitelist.plate_key == key, Whitelist.deleted_at.is_(None)).with_for_update())
-    decision = decide_access(payload.confidence_ocr, entry)
-    for name, value in {**confirmed, **decision}.items():
+    for name, value in confirmed.items():
         setattr(passage, name, value)
-    passage.plate_key = key
+    passage.plate_key = plate_key(plate)
     passage.confidence_threshold = settings.ocr_confidence_threshold
-    passage.status = "decided"
     passage.decided_at = utcnow()
-    # A gate command for a vehicle that crossed long ago could open the gate for the next one.
-    age = (passage.decided_at - passage.crossed_at).total_seconds()
-    if passage.decision == "Diterima" and 0 <= age <= settings.gate_command_ttl_seconds:
-        db.add(GateCommand(id=str(uuid4()), passage_id=passage.id, gate_id=device.gate_id,
-                           expires_at=utcnow() + timedelta(seconds=settings.gate_command_ttl_seconds)))
+    # The system decides only on plates it read confidently. Below the threshold the passage goes to the
+    # security officer as a recognition failure, keeping the plate so the officer can see what was read.
+    if payload.confidence_ocr < settings.ocr_confidence_threshold:
+        passage.status, passage.failure_type = "failed", "LOW_CONFIDENCE"
+    else:
+        entry = db.scalar(select(Whitelist).where(Whitelist.plate_key == passage.plate_key,
+                                                  Whitelist.deleted_at.is_(None)).with_for_update())
+        for name, value in decide_access(entry).items():
+            setattr(passage, name, value)
+        passage.status = "decided"
+        # A gate command for a vehicle that crossed long ago could open the gate for the next one.
+        age = (passage.decided_at - passage.crossed_at).total_seconds()
+        if passage.decision == "Diterima" and 0 <= age <= settings.gate_command_ttl_seconds:
+            db.add(GateCommand(id=str(uuid4()), passage_id=passage.id, gate_id=device.gate_id,
+                               expires_at=utcnow() + timedelta(seconds=settings.gate_command_ttl_seconds)))
     db.flush()
     return outcome(db, passage)
 

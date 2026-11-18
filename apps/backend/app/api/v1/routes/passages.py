@@ -77,7 +77,9 @@ async def upload_snapshot(passage_id: int, request: Request, device=Depends(work
 def send_confirmed_plate(passage_id: int, payload: ConfirmedPlate, device=Depends(worker), db=Depends(get_db)):
     """Close the passage with its confirmed plate; the API makes the access decision.
 
-    An accepted passage gets a gate command. Republishing the same plate returns the same outcome."""
+    A plate read below the OCR confidence threshold gets no access decision: the passage becomes a
+    recognition failure (LOW_CONFIDENCE) for the security officer. An accepted passage gets a gate
+    command. Republishing the same plate returns the same outcome."""
     data = record_confirmed_plate(db, device, passage_id, payload)
     db.commit()
     return data

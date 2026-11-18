@@ -55,6 +55,20 @@ def test_new_failure_does_not_masquerade_as_previous_access_decision(system):
     assert system.get("/api/v1/monitor/current").status_code == 401
 
 
+def test_low_confidence_passage_shows_its_plate_for_manual_handling(system):
+    accepted = publish(system).json()["passage_id"]
+    low = publish(system, confirmed_plate(confidence_ocr=.5)).json()["passage_id"]
+    monitor = system.get("/api/v1/monitor/current").json()
+    assert monitor["last_decided_passage"]["id"] == accepted
+    current = monitor["current_passage"]
+    assert (current["id"], current["status"], current["failure_type"], current["access_decision"]) == (
+        low, "failed", "LOW_CONFIDENCE", None)
+    assert (current["confirmed_plate"], current["confidence_ocr"], current["gate_command_status"]) == (
+        "KT 1234 US", .5, None)
+    # Only an access decision is marked displayed; a recognition failure has no passage latency.
+    assert system.post(f"/api/v1/passages/{low}/displayed").status_code == 404
+
+
 def test_recognition_failures_list_the_passages_that_need_manual_handling(system):
     publish(system)
     unreadable = start(system).json()["passage_id"]

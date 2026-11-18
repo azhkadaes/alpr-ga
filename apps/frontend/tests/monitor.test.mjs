@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AnprProvider, useAnpr } from "../src/lib/anpr/store.tsx";
+import { failureLabel, ownerOrFailureLabel, passageLabel } from "../src/lib/anpr/monitor-labels.ts";
 
 let root, dom, state, tick, clock, calls, respond, hidden;
 const original = {
@@ -179,6 +180,33 @@ test("a new recognition failure is the current passage while the last access dec
   );
   assert.equal(state.gateCommands[0].passageId, 1);
   assert.equal(state.stats.averagePassageLatencyMs, 640);
+});
+
+test("a plate read below the confidence threshold reaches the officer as a recognition failure", async () => {
+  const lowConfidence = passage(3, {
+    confirmed_plate: "KT 1234 US",
+    confidence_ocr: 0.699,
+    confidence_detection: 0.98,
+    failure_type: "LOW_CONFIDENCE",
+    unconfirmed_reason: null,
+    confirmation_count: 2,
+  });
+  const base = respond;
+  respond = (url) => {
+    if (url.endsWith("/monitor/current"))
+      return json({ ...monitor(3, decided(1)), current_passage: lowConfidence });
+    if (url.endsWith("/recognition-failures")) return json([lowConfidence]);
+    return base(url);
+  };
+  await mount();
+  const current = state.currentPassage;
+  assert.equal(current.accessDecision, null);
+  assert.equal(current.gateCommandStatus, null);
+  assert.equal(passageLabel(current.status), "Perlu verifikasi manual");
+  const message = "Keyakinan pembacaan pelat KT 1234 US (69%) di bawah ambang batas.";
+  assert.equal(failureLabel(current), message);
+  assert.equal(ownerOrFailureLabel(state.recognitionFailures[0]), message);
+  assert.equal(state.lastDecidedPassage.id, 1);
 });
 
 test("slow secondary data and a partial error do not hold up the current passage", async () => {

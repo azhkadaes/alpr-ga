@@ -69,15 +69,17 @@ The report follows Subbab 4.8 of the thesis and is printed in Indonesian:
 4. **Kesalahan penerimaan** (false accepts: expected Ditolak, got Diterima) out
    of the vehicles not entitled to enter, and **kesalahan penolakan** (false
    rejects: expected Diterima, got Ditolak) out of the vehicles entitled to
-   enter. A recognition failure is neither; it is counted under _Manual atau
-   tanpa keputusan_.
+   enter. A recognition failure, including a plate read below the OCR
+   confidence threshold, is neither; it is counted under _Manual atau tanpa
+   keputusan_.
 5. **Tabel 4.12**: expected access (Berhak, Tidak berhak) against Diterima
    otomatis, Ditolak otomatis, and Manual atau tanpa keputusan.
 6. **Pembacaan pelat terkonfirmasi**: CER (Persamaan 3.4) and whole-plate
    accuracy (Persamaan 3.5) over the passages that have a confirmed plate,
-   compared after removing spaces and upper-casing. Passages without a confirmed
-   plate are counted as _kosong_ and are not in the CER; they already count
-   against accuracy and coverage.
+   compared after removing spaces and upper-casing. A low-confidence recognition
+   failure still has its confirmed plate, so it is in the CER. Passages without a
+   confirmed plate are counted as _kosong_ and are not in the CER; they already
+   count against accuracy and coverage.
 7. **Tabel 4.13**: passages with a complete latency, latency minimum, median,
    mean, P95 (nearest rank, so it is a latency some passage had) and maximum,
    the passages displayed within 2,000 ms out of **all** ground-truth rows, and

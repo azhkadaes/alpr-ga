@@ -100,7 +100,7 @@ python -m app.worker.run --adapter simulated
 python -m app.worker.controller
 ```
 
-Use `--once` for one simulated passage and `--failure PLATE_UNREADABLE --once` (or `NO_PLATE_FOUND`) for a recognition failure that needs manual verification. Simulation is visibly labeled and does not represent measured model performance.
+Use `--once` for one simulated passage and `--failure PLATE_UNREADABLE --once` (or `NO_PLATE_FOUND`) for a recognition failure that needs manual verification. `--confidence 0.5 --once` publishes a confirmed plate below the OCR confidence threshold, which the API turns into a `LOW_CONFIDENCE` recognition failure. Simulation is visibly labeled and does not represent measured model performance.
 
 ## Real inference
 

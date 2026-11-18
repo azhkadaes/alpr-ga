@@ -28,8 +28,11 @@ application database in development, tests, and deployment.
 
 ## Implemented behavior
 
-- Exact decision order: `LOW_CONFIDENCE`, `PLATE_NOT_REGISTERED`,
-  `ENTRY_DISABLED`, then `WHITELIST_MATCH`
+- Exact decision order: a confirmed plate read below the frozen OCR confidence
+  threshold (`OCR_CONFIDENCE_THRESHOLD`) is a recognition failure
+  (`LOW_CONFIDENCE`) with no access decision; otherwise the whitelist decides
+  `PLATE_NOT_REGISTERED`, `ENTRY_DISABLED` (both *Ditolak*) or
+  `WHITELIST_MATCH` (*Diterima*)
 - One stored passage per vehicle, holding its crossing time, snapshot,
   confirmed plate, access decision or recognition failure, and display time
 - Idempotent worker publishing and controller acknowledgement
@@ -86,7 +89,10 @@ crosses the approach line:
    failure, `POST /api/v1/passages/{passage_id}/recognition-failure`. Both carry
    the recognition context (track, vehicle class and plate readings). For a
    confirmed plate the API makes the access decision and, for *Diterima*, issues
-   a gate command.
+   a gate command. A confirmed plate read below the OCR confidence threshold
+   gets no access decision: the passage becomes a recognition failure (status
+   `failed`, failure type `LOW_CONFIDENCE`) that keeps the plate and its
+   confidence for the security officer.
 
 Publishing is idempotent per client passage id: the worker retries a call that
 failed in transit, and repeating a call with the same values returns the same

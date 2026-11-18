@@ -14,7 +14,7 @@ every scenario.
 | Active registered plate | Decision is `Diterima`; one command is issued and the simulator executes it once. |
 | Inactive registered plate | Decision is `Ditolak / ENTRY_DISABLED`; no command exists. |
 | Unknown valid plate | Decision is `Ditolak / PLATE_NOT_REGISTERED`; no command exists. |
-| OCR confidence below threshold | Decision is `Ditolak / LOW_CONFIDENCE`; no command exists. |
+| OCR confidence below threshold | Even for a whitelisted plate, the passage is a recognition failure (`LOW_CONFIDENCE`) with no access decision and no gate command; the monitor and access log show it as _Perlu verifikasi manual_ with the plate read and its confidence. |
 | Unconfirmed plate | The passage is a recognition failure (`PLATE_UNREADABLE`, with the unconfirmed reason); manual verification is shown. |
 | Plate not found or unreadable | The recognition failure (`NO_PLATE_FOUND` or `PLATE_UNREADABLE`) is stored and shown; no gate command exists. |
 | Passage timeout | Five seconds after a passage starts without a confirmed plate or recognition failure, it becomes a timed-out recognition failure (`TIMED_OUT`). |

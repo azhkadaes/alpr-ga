@@ -69,9 +69,10 @@ class Passage(Base):
     """One vehicle crossing the approach line, from its start to its access decision or recognition failure.
 
     A passage is decided when it has an access decision. It is failed when the
-    worker reports a recognition failure, and expired when it was not completed
-    within the timeout (failure type TIMED_OUT). Failed and expired
-    passages are both recognition failures and need manual handling.
+    worker reports a recognition failure or its confirmed plate was read below the
+    OCR confidence threshold (failure type LOW_CONFIDENCE, plate kept), and expired
+    when it was not completed within the timeout (failure type TIMED_OUT). Failed
+    and expired passages are both recognition failures and need manual handling.
     """
     __tablename__ = "passages"
     __table_args__ = (UniqueConstraint("device_id", "client_passage_id"),

@@ -30,7 +30,9 @@ export function relativeTime(iso: string, now: number): string {
 }
 
 export function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
+  // Rounded down, so a confidence just below the OCR threshold never shows as the threshold itself;
+  // the epsilon keeps binary fractions such as 0.29 * 100 = 28.999... at their intended percentage.
+  return `${Math.floor(value * 100 + 1e-9)}%`;
 }
 
 /** success | warning | danger token name for a 0..1 confidence value. */

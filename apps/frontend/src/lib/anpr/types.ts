@@ -11,12 +11,13 @@ export interface WhitelistEntry {
 
 export type Decision = "Diterima" | "Ditolak";
 
-export type DecisionReason =
-  "WHITELIST_MATCH" | "PLATE_NOT_REGISTERED" | "ENTRY_DISABLED" | "LOW_CONFIDENCE";
+export type DecisionReason = "WHITELIST_MATCH" | "PLATE_NOT_REGISTERED" | "ENTRY_DISABLED";
 
 export type PassageStatus = "processing" | "decided" | "failed" | "expired";
 
-export type RecognitionFailureType = "NO_PLATE_FOUND" | "PLATE_UNREADABLE" | "TIMED_OUT";
+/** LOW_CONFIDENCE keeps the confirmed plate and its confidence, so the officer can see what was read. */
+export type RecognitionFailureType =
+  "NO_PLATE_FOUND" | "PLATE_UNREADABLE" | "LOW_CONFIDENCE" | "TIMED_OUT";
 
 /** Why the worker's plate readings did not confirm a plate (failure type PLATE_UNREADABLE). */
 export type UnconfirmedReason =
@@ -60,5 +61,4 @@ export const REASON_LABEL: Record<DecisionReason, string> = {
   WHITELIST_MATCH: "Pelat terdaftar dan aktif",
   PLATE_NOT_REGISTERED: "Pelat tidak terdaftar di whitelist",
   ENTRY_DISABLED: "Pelat terdaftar tetapi status nonaktif",
-  LOW_CONFIDENCE: "Confidence OCR di bawah ambang batas",
 };

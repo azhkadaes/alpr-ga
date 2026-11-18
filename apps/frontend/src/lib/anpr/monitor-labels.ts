@@ -1,5 +1,6 @@
 import type { DeviceHealth } from "./api";
-import type { Passage, PassageStatus, RecognitionFailureType, UnconfirmedReason } from "./types";
+import { percent } from "../format";
+import type { Passage, PassageStatus, RecognitionFailureType } from "./types";
 
 const runtimeLabels: Record<string, string> = {
   STARTING: "Menyiapkan model",
@@ -26,29 +27,30 @@ export function runtimeLabel(device: DeviceHealth): string {
   return runtimeLabels[device.runtime.code] ?? "Worker perlu diperiksa";
 }
 
-export function failureLabel(
-  type: RecognitionFailureType | null,
-  unconfirmedReason?: UnconfirmedReason | null,
-): string {
+/** Why a recognition failure needs manual handling; a low-confidence one names the plate that was read. */
+export function failureLabel(passage: Passage): string {
+  const { failureType, unconfirmedReason, confirmedPlate, confidenceOcr } = passage;
+  if (failureType === "LOW_CONFIDENCE" && confirmedPlate !== null && confidenceOcr !== null)
+    return `Keyakinan pembacaan pelat ${confirmedPlate} (${percent(confidenceOcr)}) di bawah ambang batas.`;
   if (unconfirmedReason === "insufficient_confirmation")
     return "Belum ada dua pembacaan pelat yang cocok.";
   if (unconfirmedReason === "ambiguous_plate") return "Pembacaan pelat saling bertentangan.";
   if (unconfirmedReason === "no_acceptable_candidate")
     return "Tidak ada pembacaan pelat yang cukup jelas.";
-  if (!type) return "Perlintasan memerlukan pemeriksaan manual.";
+  if (!failureType) return "Perlintasan memerlukan pemeriksaan manual.";
   return (
     {
       NO_PLATE_FOUND: "Pelat tidak ditemukan pada kendaraan.",
       PLATE_UNREADABLE: "Teks pelat belum dapat dibaca dengan jelas.",
+      LOW_CONFIDENCE: "Keyakinan pembacaan pelat di bawah ambang batas.",
       TIMED_OUT: "Batas waktu pemrosesan terlampaui.",
     } satisfies Record<RecognitionFailureType, string>
-  )[type];
+  )[failureType];
 }
 
 /** What the access log shows beside a passage's plate: the owner, or why it needs manual handling. */
 export function ownerOrFailureLabel(passage: Passage): string {
-  if (passage.accessDecision === null)
-    return failureLabel(passage.failureType, passage.unconfirmedReason);
+  if (passage.accessDecision === null) return failureLabel(passage);
   return passage.ownerName ?? "Tidak terdaftar";
 }
 

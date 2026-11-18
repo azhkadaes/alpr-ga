@@ -113,7 +113,6 @@ def test_accepted_passage_gets_a_gate_command_the_gate_carries_out(system):
 @pytest.mark.parametrize("plate,confidence,reason", [
     ("KT 9999 AA", .95, "PLATE_NOT_REGISTERED"),
     ("KT 1234 US", .95, "ENTRY_DISABLED"),
-    ("KT 1234 US", .69, "LOW_CONFIDENCE"),
 ])
 def test_rejected_passage_gets_no_gate_command(system, plate, confidence, reason):
     if reason == "ENTRY_DISABLED":
@@ -127,6 +126,34 @@ def test_rejected_passage_gets_no_gate_command(system, plate, confidence, reason
     assert response.json()["gate_command_issued"] is False
     assert count(GateCommand) == 0
     assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
+
+
+def test_whitelisted_plate_read_below_the_threshold_is_a_recognition_failure(system):
+    started = start(system).json()["passage_id"]
+    payload = confirmed_plate(confidence_ocr=.699)
+    response = send_plate(system, started, payload)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"passage_id": started, "status": "failed", "decision": None, "reason": None,
+                               "owner_name": None, "failure_type": "LOW_CONFIDENCE", "gate_command_issued": False}
+    assert count(GateCommand) == 0
+    assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
+    # The security officer sees what was read and how confidently.
+    failures = system.get("/api/v1/recognition-failures").json()
+    assert [(f["id"], f["status"], f["failure_type"], f["confirmed_plate"], f["confidence_ocr"], f["access_decision"])
+            for f in failures] == [(started, "failed", "LOW_CONFIDENCE", "KT 1234 US", .699, None)]
+    assert ids(system, access_decision="none") == [started]
+    assert ids(system, access_decision="Ditolak") == []
+    assert system.get("/api/v1/stats/daily").json()["rejected"] == 0
+    with SessionLocal() as db:
+        stored = db.get(Passage, started)
+        assert (stored.plate_key, stored.confidence_threshold, stored.decided_at is not None) == ("KT1234US", .70, True)
+    assert send_plate(system, started, payload).json() == response.json()
+    assert send_plate(system, started, confirmed_plate(confidence_ocr=.95)).status_code == 409
+    assert send_failure(system, started).status_code == 409
+    assert count(GateCommand) == 0
+    # At the threshold the plate counts as confidently read.
+    at_threshold = publish(system, confirmed_plate(confidence_ocr=.70)).json()
+    assert (at_threshold["decision"], at_threshold["gate_command_issued"]) == ("Diterima", True)
 
 
 def test_unconfirmed_plate_is_a_recognition_failure(system):
