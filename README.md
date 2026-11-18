@@ -87,5 +87,6 @@ end-to-end performance acceptance can be completed. Physical boom-gate hardware,
 model training, architecture modification, and multi-camera scaling are outside
 this prototype.
 
-See [integration implementation and evidence](docs/INTEGRATION-IMPLEMENTATION.md)
-for current software checks and the separate GPU/model/camera qualifications.
+Each model's source, hash and qualification status is in
+[the model checkpoint register](docs/MODEL_CHECKPOINTS.md); the tested GPU
+runtime is in [the Windows runbook](docs/WINDOWS_RUNBOOK.md#real-inference).

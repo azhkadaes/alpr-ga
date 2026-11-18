@@ -109,8 +109,21 @@ Use `--once` for one simulated event and `--failure OCR_FAILED --once` for a man
 Use `scripts/setup-worker.ps1` to create the isolated `.venv-worker`, install
 the explicit GPU wheels and worker dependencies, and execute the same-process
 GPU check. A successful install or compiled-CUDA flag alone is insufficient.
-The runtime profile and its actual verification status are recorded in
-`INTEGRATION-IMPLEMENTATION.md`.
+
+The script installs this tested runtime profile:
+
+- Python 3.13
+- `torch==2.6.0` and `torchvision==0.21.0` from the CUDA 12.4 PyTorch index
+- `paddlepaddle-gpu==3.3.1` from the CUDA 11.8 Paddle index
+- `apps/backend/requirements-worker.txt`, then `idna>=3.18`, because the
+  separate Paddle index install otherwise leaves `pip check` failing
+
+On 2026-11-09 both engines ran GPU arithmetic in the same Windows process on
+this laptop's NVIDIA GeForce RTX 3050 Ti Laptop GPU (4 GB, compute capability
+8.6, driver CUDA API 12.5). That proves the runtime only. It does not show that
+the vehicle detector, plate detector and OCR fit in 4 GB together, or how fast
+they run. Paddle prints a cuDNN compatibility warning while loading; inference
+still completes.
 
 Set `CCTV_SOURCE`, `VEHICLE_WEIGHTS`, `PLATE_WEIGHTS`, and a non-simulated
 `MODEL_VERSION`. Supply existing local PaddleOCR detection and recognition model
