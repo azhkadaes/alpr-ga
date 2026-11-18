@@ -1,11 +1,27 @@
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 import threading
 import time
 
+
+@dataclass(frozen=True)
+class Frame:
+    captured_at: datetime
+    image: object
+    # Counts the openings of the source. A file starts a new play each time it restarts,
+    # and tracking must not join a vehicle at the end of one play to a vehicle in the next.
+    play: int
+
+
 class LatestFrame:
-    """One-slot capture buffer; old frames are overwritten, never queued."""
+    """One-slot capture buffer; old frames are overwritten, never queued.
+
+    A stream delivers frames as fast as the camera sends them. A file has no camera to pace it,
+    so it is played at its own frame rate and restarted at its end, like a camera that never stops."""
     def __init__(self, source):
         self.source = source
+        self.is_file = Path(source).is_file()
         self.lock = threading.Lock()
         self.frame = None
         self.stopped = threading.Event()
@@ -14,19 +30,33 @@ class LatestFrame:
 
     def run(self):
         import cv2
+        play = 0
+        due = time.monotonic()
         while not self.stopped.is_set():
             capture = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG,
                                       [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000])
+            play += 1
+            frame_interval = 1 / capture.get(cv2.CAP_PROP_FPS) if self.is_file and capture.isOpened() else 0
+            delivered = 0
             try:
                 while not self.stopped.is_set():
                     success, image = capture.read()
                     if not success:
                         break
+                    # Frames keep to the file's clock: a frame delivered late (Windows wakes a waiting
+                    # thread up to 16 ms late) shortens the wait for the next, so the clip neither
+                    # drifts behind real time nor is played faster.
+                    if self.stopped.wait(max(0, due - time.monotonic())):
+                        break
                     with self.lock:
-                        self.frame = (datetime.now(timezone.utc), image)
+                        self.frame = Frame(datetime.now(timezone.utc), image, play)
+                    due += frame_interval
+                    delivered += 1
             finally:
                 capture.release()
-            self.stopped.wait(1)
+            # A file restarts at once; a dropped stream or an unreadable file is retried after a pause.
+            if not self.is_file or not delivered:
+                self.stopped.wait(1)
 
     def take(self):
         with self.lock:

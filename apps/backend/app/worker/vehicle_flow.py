@@ -1,7 +1,7 @@
 """Camera-local vehicle identity, directional crossing, and OCR consensus.
 
 Geometry is normalized to frame size. The worker passes one detector result per
-frame and an observer that reads a plate only from the matched vehicle box.
+frame and a reader that reads each plate only from its matched vehicle box.
 This module never decides whitelist access or talks to a controller.
 """
 
@@ -27,6 +27,7 @@ class Track:
     client_passage_id: str
     bbox: tuple[float, float, float, float]
     class_name: str
+    confidence: float
     first_seen: datetime
     hits: int = 1
     missed: int = 0
@@ -34,7 +35,7 @@ class Track:
     last_ocr: datetime | None = None
     candidates: list[Candidate] = field(default_factory=list)
     emitted: bool = False
-    evidence: bytes | None = None
+    snapshot: Callable[[], bytes] | None = None
     failure_type: str | None = None
     previous_center: tuple[float, float] | None = None
 
@@ -48,7 +49,7 @@ class FinalizedVehicle:
     winner: Candidate | None
     issue: str | None
     readings: tuple[Candidate, ...] = ()
-    evidence: bytes | None = None
+    snapshot: Callable[[], bytes] | None = None
 
 
 def intersection_over_union(a, b):
@@ -61,10 +62,21 @@ def intersection_over_union(a, b):
     return overlap / union if union else 0.0
 
 
+# A box too weak to start a track still continues one. The detector's confidence in a vehicle it
+# already follows dips in some frames (a white MPV seen from above, a car leaving the bottom of the
+# view); dropping those boxes lost the vehicle, or its crossing just before the clip restarted.
+CONTINUE_TRACK_CONFIDENCE = .1
+
+# The plate readings that may confirm a plate are those of the last 1.5 s before the crossing. With
+# all three models on this laptop's GPU the worker processes about 3 to 7 frames a second, so a
+# shorter window (it was 0.8 s) often held a single reading and left a readable plate unconfirmed.
+CANDIDATE_WINDOW_SECONDS = 1.5
+
+
 class VehicleFlow:
-    def __init__(self, line, direction="positive_to_negative", *, iou_threshold=.3,
+    def __init__(self, line, direction="positive_to_negative", *, start_track_confidence=0, iou_threshold=.3,
                  min_hits=2, max_missed=10, line_margin=.005,
-                 ocr_interval_seconds=.2, candidate_window_seconds=.8):
+                 ocr_interval_seconds=.2, candidate_window_seconds=CANDIDATE_WINDOW_SECONDS):
         (x1, y1), (x2, y2) = line
         if any(not 0 <= value <= 1 for value in (x1, y1, x2, y2)):
             raise ValueError("Crossing line coordinates must be normalized to 0..1")
@@ -75,6 +87,7 @@ class VehicleFlow:
             raise ValueError("Unsupported crossing direction")
         self.line = line
         self.direction = direction
+        self.start_track_confidence = start_track_confidence
         self.iou_threshold = iou_threshold
         self.min_hits = min_hits
         self.max_missed = max_missed
@@ -99,8 +112,9 @@ class VehicleFlow:
         pairs = sorted(
             ((intersection_over_union(track.bbox, detection.bbox), track_id, index)
              for track_id, track in self.tracks.items()
-             for index, detection in enumerate(detections)
-             if track.class_name == detection.class_name),
+             # The detector's label for one vehicle can change from frame to frame (truk, bis,
+             # mobil), so a track follows the box whatever its label.
+             for index, detection in enumerate(detections)),
             reverse=True,
         )
         used_tracks, used_detections = set(), set()
@@ -113,6 +127,9 @@ class VehicleFlow:
             used_detections.add(index)
             track = self.tracks[track_id]
             track.bbox = detections[index].bbox
+            if detections[index].confidence > track.confidence:
+                track.class_name = detections[index].class_name
+                track.confidence = detections[index].confidence
             track.hits += 1
             track.missed = 0
             matches.append((track, detections[index]))
@@ -120,13 +137,15 @@ class VehicleFlow:
         for track_id, track in list(self.tracks.items()):
             if track_id not in used_tracks:
                 track.missed += 1
-                if track.missed > self.max_missed:
+                # A track seen in one frame only is often a stray or doubled box; kept, it would
+                # wait where it appeared and take over the next vehicle to pass there.
+                if track.missed > (self.max_missed if track.hits >= self.min_hits else 0):
                     del self.tracks[track_id]
         for index, detection in enumerate(detections):
-            if index in used_detections:
+            if index in used_detections or detection.confidence < self.start_track_confidence:
                 continue
             track = Track(self.next_track_id, str(uuid4()), detection.bbox,
-                          detection.class_name, timestamp)
+                          detection.class_name, detection.confidence, timestamp)
             self.tracks[track.id] = track
             self.next_track_id += 1
             matches.append((track, detection))
@@ -134,12 +153,16 @@ class VehicleFlow:
 
     def process_frame(self, timestamp: datetime, frame_size: tuple[int, int],
                       detections: list[VehicleDetection],
-                      observe: Callable[[VehicleDetection], dict]):
-        """Return finalized crossings; observe is called for each active track box."""
+                      read_plates: Callable[[list[VehicleDetection]], list[dict]]):
+        """Return finalized crossings; read_plates reads the plates in the boxes of the tracks due a reading."""
         outcomes = []
-        for track, detection in self._assign(timestamp, detections):
-            if track.emitted:
-                continue
+        matches = [(track, detection) for track, detection in self._assign(timestamp, detections) if not track.emitted]
+        due = [(track, detection) for track, detection in matches
+               if track.last_ocr is None or timestamp - track.last_ocr >= self.ocr_interval]
+        # All plates of a frame are read together: one plate detector call per frame costs less than one per vehicle.
+        readings = dict(zip((track.id for track, _ in due),
+                            read_plates([detection for _, detection in due]) if due else []))
+        for track, detection in matches:
             side = self._side(detection.bbox, frame_size)
             previous = track.previous_side
             previous_center = track.previous_center
@@ -159,11 +182,11 @@ class VehicleFlow:
                 projection = ((point[0] - x1) * (x2 - x1) + (point[1] - y1) * (y2 - y1)) / self.line_length**2
                 should_cross = 0 <= projection <= 1
 
-            if track.last_ocr is None or timestamp - track.last_ocr >= self.ocr_interval:
-                observation = observe(detection)
+            if track.id in readings:
+                observation = readings[track.id]
                 track.last_ocr = timestamp
-                if observation and observation.get("image"):
-                    track.evidence = observation["image"]
+                if observation and observation.get("snapshot"):
+                    track.snapshot = observation["snapshot"]
                 if observation and "failure_type" not in observation:
                     track.candidates.append(Candidate(timestamp, observation))
                 elif observation:
@@ -180,6 +203,6 @@ class VehicleFlow:
                 client_passage_id=track.client_passage_id, track_id=track.id, class_name=track.class_name,
                 crossed_at=timestamp,
                 winner=winner, issue=issue, readings=tuple(track.candidates),
-                evidence=winner.observation["image"] if winner else track.evidence,
+                snapshot=winner.observation["snapshot"] if winner else track.snapshot,
             ))
         return outcomes

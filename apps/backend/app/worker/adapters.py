@@ -2,10 +2,14 @@ import io
 import os
 os.environ.setdefault("FLAGS_allocator_strategy", "auto_growth")
 import re
+import time
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import TypedDict
+from functools import partial
+from typing import Callable, TypedDict
 from PIL import Image, ImageDraw
-from app.worker.vehicle_flow import VehicleDetection
+from app.worker.capture import Frame
+from app.worker.vehicle_flow import CONTINUE_TRACK_CONFIDENCE, VehicleDetection
 from app.worker.ocr_text import select_plate_text
 from app.worker.settings import WorkerSettings
 
@@ -15,7 +19,7 @@ class PlateReading(TypedDict):
     confidence_ocr: float
     confidence_detection: float
     detection_threshold: float
-    image: bytes
+    snapshot: Callable[[], bytes]
     sharpness: float
     plate_width: int
     plate_height: int
@@ -30,15 +34,49 @@ class SimulatedAdapter:
             return []
         x = 640 * frame["x"]
         return [VehicleDetection((x - 112, 80, x + 112, 300), "truk", .98)]
-    def read_plate(self, frame, vehicle_box):
+    def read_plates(self, frame, vehicle_boxes):
+        return [self.read_plate() for _ in vehicle_boxes]
+    def read_plate(self):
         image = Image.new("RGB", (640, 360), "#18212d")
         ImageDraw.Draw(image).text((30, 160), "SIMULATED ALPR: " + self.plate, fill="white")
         output = io.BytesIO()
         image.save(output, "JPEG")
         return {"plate": self.plate, "raw_ocr_text": self.plate, "confidence_ocr": self.confidence,
                 "confidence_detection": .98, "detection_threshold": self.detection_threshold,
-                "image": output.getvalue(), "sharpness": 100.0, "plate_width": 120,
+                "snapshot": partial(bytes, output.getvalue()), "sharpness": 100.0, "plate_width": 120,
                 "plate_height": 32, "crop_clipped": False}
+
+class SimulatedCamera:
+    """Stands in for the camera: a vehicle crosses the middle of the view every 4 s."""
+    def __init__(self):
+        self.step = 0
+
+    def take(self):
+        time.sleep(.2)
+        step = self.step % 20
+        self.step += 1
+        return Frame(datetime.now(timezone.utc), {"x": .3 + .1 * step} if step < 6 else None, 1)
+
+    def close(self):
+        pass
+
+def snapshot_jpeg(frame, plate=None):
+    """The passage's snapshot: the frame, with the plate enlarged in its top-left corner.
+
+    Encoding a full frame takes longer than reading its plate, and only one reading per
+    passage becomes its snapshot, so readings keep the frame and encode it on publishing."""
+    import cv2
+    if plate is not None:
+        height, width = frame.shape[:2]
+        thumb_height = min(height, 120)
+        thumb_width = min(width, max(1, round(plate.shape[1] * thumb_height / plate.shape[0])))
+        frame = frame.copy()
+        frame[:thumb_height, :thumb_width] = cv2.resize(plate, (thumb_width, thumb_height))
+    ok, encoded = cv2.imencode(".jpg", frame)
+    if not ok:
+        raise RuntimeError("Snapshot encoding failed")
+    return encoded.tobytes()
+
 
 class InferenceSetupError(RuntimeError):
     def __init__(self, code):
@@ -103,46 +141,57 @@ class YoloPaddleAdapter:
         self.plate_threshold = settings.plate_detection_confidence_threshold
         self.ocr_threshold = settings.ocr_recognition_threshold
 
+    def warm_up(self):
+        """Run each model once. Their first call takes over ten seconds on this laptop's GPU, which
+        would otherwise stall the first frames and miss the passages in them."""
+        import cv2
+        import numpy as np
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.putText(frame, "B 1234 CD", (40, 120), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 255, 255), 4)
+        self.detect_vehicles(frame)
+        self.plate.predict(frame[:400, :600], device=0, imgsz=832, verbose=False)
+        list(self.ocr.predict(frame[50:150, :420]))
+
     def detect_vehicles(self, frame):
-        result = self.vehicle.predict(frame, device=0, classes=self.vehicle_class_ids,
-                                      conf=self.vehicle_threshold, imgsz=640, iou=.45, verbose=False)[0]
+        # One vehicle often gets overlapping boxes with different labels (truk, bis, mobil); suppressing
+        # overlaps across classes keeps one box per vehicle, so one vehicle is not two passages.
+        result = self.vehicle.predict(frame, device=0, classes=self.vehicle_class_ids, agnostic_nms=True,
+                                      conf=min(CONTINUE_TRACK_CONFIDENCE, self.vehicle_threshold),
+                                      imgsz=640, iou=.45, verbose=False)[0]
         boxes = result.boxes.xyxy.cpu().tolist()
         class_ids = result.boxes.cls.cpu().tolist()
         scores = result.boxes.conf.cpu().tolist()
         return [VehicleDetection(tuple(box), str(self.vehicle.names[int(class_id)]), float(score))
                 for box, class_id, score in zip(boxes, class_ids, scores)]
 
-    def read_plate(self, frame, vehicle_box):
+    def read_plates(self, frame, vehicle_boxes):
+        """Read the plate in each vehicle box. The plate detector takes all the boxes in one call,
+        which costs less than one call per vehicle."""
+        height, width = frame.shape[:2]
+        vehicles = [frame[max(0, int(y1)):min(height, int(y2)), max(0, int(x1)):min(width, int(x2))]
+                    for x1, y1, x2, y2 in vehicle_boxes]
+        crops = [vehicle for vehicle in vehicles if vehicle.size]
+        results = iter(self.plate.predict(crops, device=0, classes=self.plate_class_ids, conf=self.plate_threshold,
+                                          imgsz=832, iou=.45, verbose=False) if crops else [])
+        return [self.read_plate(frame, vehicle, next(results).boxes if vehicle.size else None)
+                for vehicle in vehicles]
+
+    def read_plate(self, frame, vehicle, boxes):
         import cv2
         candidates = []
-        height, width = frame.shape[:2]
-        x1, y1, x2, y2 = vehicle_box
-        x1, y1, x2, y2 = max(0,int(x1)), max(0,int(y1)), min(width,int(x2)), min(height,int(y2))
-        vehicle = frame[y1:y2, x1:x2]
-        if vehicle.size:
-            boxes = self.plate.predict(vehicle, device=0, classes=self.plate_class_ids,
-                                      conf=self.plate_threshold, imgsz=832, iou=.45, verbose=False)[0].boxes
+        if boxes is not None:
             for box, score in zip(boxes.xyxy.cpu().tolist(), boxes.conf.cpu().tolist()):
                 a,b,c,d = map(int,box)
                 clipped = a < 0 or b < 0 or c > vehicle.shape[1] or d > vehicle.shape[0]
-                a,b,c,d = max(0,a),max(0,b),min(x2-x1,c),min(y2-y1,d)
+                a,b,c,d = max(0,a),max(0,b),min(vehicle.shape[1],c),min(vehicle.shape[0],d)
                 if c>a and d>b:
                     candidates.append((score, vehicle[b:d,a:c], clipped))
         if not candidates:
-            ok, encoded = cv2.imencode(".jpg", frame)
-            return {"failure_type": "NO_PLATE_FOUND",
-                    "image": encoded.tobytes() if ok else None}
+            return {"failure_type": "NO_PLATE_FOUND", "snapshot": partial(snapshot_jpeg, frame)}
         # Single lane: take the most confident plate candidate for this vehicle.
         confidence, crop, clipped = max(candidates, key=lambda item: item[0])
         sharpness = float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
-        thumb_height = min(height, 120)
-        thumb_width = min(width, max(1, round(crop.shape[1] * thumb_height / crop.shape[0])))
-        evidence = frame.copy()
-        evidence[:thumb_height, :thumb_width] = cv2.resize(crop, (thumb_width, thumb_height))
-        ok, encoded = cv2.imencode(".jpg", evidence)
-        if not ok:
-            raise RuntimeError("Snapshot encoding failed")
-        image = encoded.tobytes()
+        snapshot = partial(snapshot_jpeg, frame, crop)
         texts, scores = [], []
         for result in self.ocr.predict(crop, text_rec_score_thresh=self.ocr_threshold):
             # PaddleOCR 3.x exposes a Result object whose ``json`` payload wraps
@@ -155,8 +204,8 @@ class YoloPaddleAdapter:
             scores.extend(float(s) for s in payload.get("rec_scores", []))
         selected = select_plate_text(texts, scores)
         if selected is None:
-            return {"failure_type": "PLATE_UNREADABLE", "image": image}
+            return {"failure_type": "PLATE_UNREADABLE", "snapshot": snapshot}
         return {"plate": selected.plate, "raw_ocr_text": selected.raw_text, "confidence_ocr": selected.confidence,
                 "confidence_detection": confidence, "detection_threshold": self.plate_threshold,
-                "image": image, "sharpness": sharpness,
+                "snapshot": snapshot, "sharpness": sharpness,
                 "plate_width": crop.shape[1], "plate_height": crop.shape[0], "crop_clipped": clipped}

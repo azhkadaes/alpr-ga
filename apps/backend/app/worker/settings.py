@@ -37,3 +37,10 @@ class WorkerSettings(BaseSettings):
     def from_repository_root(cls, value):
         # Model paths resolve the same way whichever directory the worker starts from.
         return value if value is None or value.is_absolute() else REPOSITORY_ROOT / value
+
+    @field_validator("cctv_source")
+    @classmethod
+    def video_file_from_repository_root(cls, value):
+        # A video file named relative to the repository plays whichever directory the worker starts from.
+        in_repository = REPOSITORY_ROOT / value
+        return str(in_repository) if value and not Path(value).is_absolute() and in_repository.is_file() else value

@@ -2,13 +2,13 @@ import argparse
 import logging
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
 from app.schemas.requests import CrossingConfig
-from app.worker.adapters import SimulatedAdapter, YoloPaddleAdapter, InferenceSetupError
+from app.worker.adapters import SimulatedAdapter, SimulatedCamera, YoloPaddleAdapter, InferenceSetupError
 from app.worker.burst import usable_candidates
-from app.worker.capture import LatestFrame
+from app.worker.capture import Frame, LatestFrame
 from app.worker.publisher import Publisher
 from app.worker.settings import WorkerSettings
 from app.worker.vehicle_flow import VehicleFlow
@@ -17,6 +17,37 @@ log = logging.getLogger("alpr.worker")
 
 
 UNCONFIRMED_REASONS = {"no_acceptable_candidate", "ambiguous_plate", "insufficient_confirmation"}
+
+
+class CameraTracking:
+    """Finds the vehicles in a camera's frames and follows each one to the approach line.
+
+    Frames closer together than the sample interval are skipped. Tracking starts afresh with each
+    play of the source, so a vehicle at the end of a file is never joined to one at its start."""
+
+    def __init__(self, detect_vehicles, read_plates, crossing: CrossingConfig, settings: WorkerSettings):
+        self.detect_vehicles = detect_vehicles
+        self.read_plates = read_plates
+        self.crossing = crossing
+        self.start_track_confidence = settings.vehicle_detection_confidence_threshold
+        self.sample_interval = timedelta(seconds=settings.frame_sample_interval_seconds)
+        self.play = None
+        self.last_sample = None
+
+    def process(self, frame: Frame):
+        """Return the crossings completed in this frame."""
+        if frame.play != self.play:
+            self.flow = VehicleFlow(self.crossing.line, self.crossing.direction,
+                                    start_track_confidence=self.start_track_confidence)
+            self.play = frame.play
+        elif frame.captured_at - self.last_sample < self.sample_interval:
+            return []
+        self.last_sample = frame.captured_at
+        image = frame.image
+        # A simulated frame carries only a vehicle position on a 640x360 view.
+        size = (image.shape[1], image.shape[0]) if hasattr(image, "shape") else (640, 360)
+        return self.flow.process_frame(frame.captured_at, size, self.detect_vehicles(image),
+                                       lambda detections: self.read_plates(image, [d.bbox for d in detections]))
 
 
 def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False):
@@ -37,8 +68,8 @@ def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=F
         "client_passage_id": outcome.client_passage_id, "camera_id": camera_id,
         "crossed_at": outcome.crossed_at.isoformat()})
     passage_id = started["passage_id"]
-    if outcome.evidence:
-        publisher.request("POST", f"passages/{passage_id}/snapshot", content=outcome.evidence,
+    if outcome.snapshot:
+        publisher.request("POST", f"passages/{passage_id}/snapshot", content=outcome.snapshot(),
                           headers={"Content-Type": "image/jpeg"})
     if outcome.winner is None:
         failure = "NO_PLATE_FOUND" if outcome.issue == "NO_PLATE_FOUND" else "PLATE_UNREADABLE"
@@ -71,6 +102,7 @@ def main():
     key = settings.worker_api_key
     device = settings.worker_device_id
     publisher = Publisher(base, key)
+    simulated = args.adapter == "simulated"
     stop = threading.Event()
     runtime = [{"state": "starting", "code": "STARTING", "camera_state": "waiting",
                 "torch_gpu": False, "paddle_gpu": False}]
@@ -99,59 +131,49 @@ def main():
         config = publisher.request("GET", "worker/config")
         camera = config["camera_id"]
         crossing = config.get("crossing")
-        if args.adapter == "simulated" and crossing is None:
+        if simulated and crossing is None:
             crossing = {"line": [[.5, 0], [.5, 1]], "direction": "positive_to_negative"}
         try:
             geometry = CrossingConfig.model_validate(crossing)
         except ValidationError as exc:
             raise InferenceSetupError("CAMERA_CONFIG_MISSING") from exc
-        if args.adapter == "simulated":
+        if simulated:
             adapter = SimulatedAdapter(args.plate, args.confidence, settings.plate_detection_confidence_threshold)
+            capture = SimulatedCamera()
         else:
             adapter = YoloPaddleAdapter(settings)
             if not settings.cctv_source or "camera-host" in settings.cctv_source:
                 raise InferenceSetupError("CAMERA_CONFIG_MISSING")
+            adapter.warm_up()
             capture = LatestFrame(settings.cctv_source)
             runtime[0] = {**runtime[0], "torch_gpu": True, "paddle_gpu": True}
-        flow = VehicleFlow(geometry.line, geometry.direction)
-        sample_interval = settings.frame_sample_interval_seconds
-        last_sample = 0.0
+        if args.failure:
+            def read_plates(image, vehicle_boxes):
+                return [{"failure_type": args.failure, "snapshot": reading["snapshot"]}
+                        for reading in adapter.read_plates(image, vehicle_boxes)]
+        else:
+            read_plates = adapter.read_plates
+        tracking = CameraTracking(adapter.detect_vehicles, read_plates, geometry, settings)
         last_capture = time.monotonic()
-        simulated_step = 0
         while not stop.is_set():
-            if capture:
-                item = capture.take()
-            else:
-                step = simulated_step % 20
-                item = (datetime.now(timezone.utc), {"x": .3 + .1 * step} if step < 6 else None)
-                simulated_step += 1
-                time.sleep(.2)
-            if item is None:
+            frame = capture.take()
+            if frame is None:
                 if time.monotonic() - last_capture > 3 and runtime[0]["code"] != "CAMERA_DISCONNECTED":
                     report("degraded", "CAMERA_DISCONNECTED", camera_state="disconnected")
                 stop.wait(.02)
                 continue
-            captured, frame = item
-            age = (datetime.now(timezone.utc) - captured).total_seconds()
+            age = (datetime.now(timezone.utc) - frame.captured_at).total_seconds()
             if age < 0 or age > 1:
                 continue
             last_capture = time.monotonic()
-            runtime[0] = {**runtime[0], "last_frame_at": captured.isoformat()}
-            if time.monotonic() - last_sample < sample_interval:
-                continue
-            last_sample = time.monotonic()
+            runtime[0] = {**runtime[0], "last_frame_at": frame.captured_at.isoformat()}
             try:
-                detections = adapter.detect_vehicles(frame)
-                def observe(detection):
-                    observation = adapter.read_plate(frame, vehicle_box=detection.bbox)
-                    return {"failure_type": args.failure, "image": observation.get("image")} if args.failure else observation
-                size = (frame.shape[1], frame.shape[0]) if capture else (640, 360)
-                outcomes = flow.process_frame(captured, size, detections, observe)
+                outcomes = tracking.process(frame)
                 if runtime[0]["state"] != "ready":
-                    report("ready", "SIMULATED" if not capture else "READY",
-                           camera_state="simulated" if not capture else "streaming")
+                    report("ready", "SIMULATED" if simulated else "READY",
+                           camera_state="simulated" if simulated else "streaming")
                 for outcome in outcomes:
-                    publish_passage(outcome, publisher, adapter.version, camera, simulated=not capture)
+                    publish_passage(outcome, publisher, adapter.version, camera, simulated=simulated)
                     if args.once:
                         return 0
             except Exception:

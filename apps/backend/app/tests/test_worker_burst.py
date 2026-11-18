@@ -12,7 +12,7 @@ def observation(plate="KT 1234 US", image=b"frame-1", sharpness=40.0,
                 ocr=.9, detection=.9, width=100, height=30, clipped=False, raw=None):
     return {"plate": plate, "raw_ocr_text": raw or plate.lower(), "confidence_ocr": ocr,
             "confidence_detection": detection, "detection_threshold": .25,
-            "image": image, "sharpness": sharpness, "plate_width": width,
+            "snapshot": lambda: image, "sharpness": sharpness, "plate_width": width,
             "plate_height": height, "crop_clipped": clipped}
 
 
@@ -26,7 +26,7 @@ def test_sharper_matching_frame_keeps_its_own_ocr_and_image():
     winner, issue = choose_candidate([blurred, sharp])
     assert issue is None
     assert winner is sharp
-    assert winner.observation["image"] == b"sharp"
+    assert winner.observation["snapshot"]() == b"sharp"
     assert winner.observation["raw_ocr_text"] == "kt 1234 us"
 
 
@@ -45,7 +45,7 @@ def test_majority_plate_beats_one_more_confident_error():
     winner, issue = choose_candidate(choices)
     assert issue is None
     assert winner.plate == "KT 1234 US"
-    assert winner.observation["image"] == b"last"
+    assert winner.observation["snapshot"]() == b"last"
 
 
 def test_ambiguous_or_unusable_burst_has_no_winner():
@@ -76,7 +76,7 @@ def test_confirmed_plate_is_published_as_one_passage_with_its_crossing_time_and_
     readings = (Candidate(now - timedelta(milliseconds=200), observation(image=b"first", sharpness=10)),
                 Candidate(now - timedelta(milliseconds=100), observation(image=b"selected", sharpness=90)))
     winner, issue = choose_candidate(readings)
-    crossing = FinalizedVehicle("passage-1", 8, "truk", now, winner, issue, readings, winner.observation["image"])
+    crossing = FinalizedVehicle("passage-1", 8, "truk", now, winner, issue, readings, winner.observation["snapshot"])
     publisher = FakePublisher()
     assert publish_passage(crossing, publisher, "test-v1", "CAM-01") == "KT 1234 US"
     assert [path for _, path, _ in publisher.calls] == [
@@ -93,10 +93,10 @@ def test_confirmed_plate_is_published_as_one_passage_with_its_crossing_time_and_
     assert context["unconfirmed_reason"] is None
 
 
-def test_unconfirmed_plate_is_published_as_a_recognition_failure_with_its_evidence():
+def test_unconfirmed_plate_is_published_as_a_recognition_failure_with_its_snapshot():
     now = datetime.now(timezone.utc)
     crossing = FinalizedVehicle("passage-2", 9, "truk", now, None,
-                                "insufficient_confirmation", (candidate(),), b"review-image")
+                                "insufficient_confirmation", (candidate(),), lambda: b"review-image")
     publisher = FakePublisher()
     assert publish_passage(crossing, publisher, "test-v1", "CAM-01") is None
     assert [path for _, path, _ in publisher.calls] == [
@@ -136,8 +136,8 @@ def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
     readings = (Candidate(now - timedelta(milliseconds=200), observation(image=image.getvalue())),
                 Candidate(now - timedelta(milliseconds=100), observation(image=image.getvalue())))
     winner, _ = choose_candidate(readings)
-    accepted = FinalizedVehicle("vehicle-1", 1, "truk", now, winner, None, readings, winner.observation["image"])
-    unconfirmed = FinalizedVehicle("vehicle-2", 2, "mobil", now, None, "ambiguous_plate", (), image.getvalue())
+    accepted = FinalizedVehicle("vehicle-1", 1, "truk", now, winner, None, readings, winner.observation["snapshot"])
+    unconfirmed = FinalizedVehicle("vehicle-2", 2, "mobil", now, None, "ambiguous_plate", (), image.getvalue)
     publisher = ApiPublisher(system)
     assert publish_passage(accepted, publisher, "test-v1", "CAM-01") == "KT 1234 US"
     assert publish_passage(unconfirmed, publisher, "test-v1", "CAM-01") is None
