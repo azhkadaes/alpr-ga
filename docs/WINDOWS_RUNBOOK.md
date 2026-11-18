@@ -11,8 +11,10 @@ on Windows. Both engines must execute on GPU in the same process.
 
 Copy `apps/backend/.env.example` to `apps/backend/.env`. The API, worker, and
 controller resolve that file regardless of the current working directory. Keep
-real passwords, device keys, RTSP credentials, and weights outside Git. Use an
-RTSP URL through `CCTV_SOURCE`; it is read only by the native inference worker.
+real passwords, device keys, RTSP credentials, and weights outside Git.
+`CCTV_SOURCE` is the camera, read only by the native inference worker: an RTSP
+(or HTTP) stream URL, or a video file. The example points at the stand-in clip,
+`data/standin/clip.mp4`; a relative file path resolves from the repository root.
 For local inference, place approved weights at repository-root
 `models/vehicle/best.pt` and `models/plate/best.pt`. The `models/` directory is
 ignored by Git. Worker model paths resolve relative to the repository root even
@@ -162,14 +164,39 @@ $env:PYTHONPATH = "D:\oikn\alpr-ga\apps\backend"
 .\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real
 ```
 
-The real adapter refuses to start without both weight files and NVIDIA support in PyTorch and Paddle. It loads both models once and uses a one-frame buffer.
+The real adapter refuses to start without both weight files and NVIDIA support
+in PyTorch and Paddle. It loads the models once, runs each of them once before
+reading the camera (their first call takes over ten seconds on this
+laptop), and keeps only the latest frame: frames that arrive while the models
+are busy are dropped, never queued. A stream is read as fast as the camera sends
+it. A video file is played at its own frame rate and starts again when it ends,
+like a camera that never stops; vehicle tracking starts afresh with each play,
+so a vehicle at the end of the file is never joined to one at its start. A
+passage's crossing time is the capture time of the frame in which the worker
+saw the vehicle past the approach line (ADR 0001); for a file, that is when the
+frame was played.
 Vehicle detection, plate detection, OCR recognition, and final acceptance use
 separate environment thresholds. The worker stores the plate detector threshold
-and original OCR text with each observation.
-The worker associates detections by class and bounding-box overlap, samples OCR
-for each tracked vehicle every 200 ms, and retains at most six readings from the
-last 800 ms. Two matching normalized plates from **distinct captured frames**
-are mandatory. Ties, single readings and unusable crops require manual review.
+and original OCR text with each observation. A plate starts with its region
+letters, so when OCR reads a separate leading group of digits that resemble
+letters (`8 2082 TKE`), the plate is read with the letters (`B 2082 TKE`); the
+original OCR text is kept.
+The vehicle detector suppresses overlapping boxes across classes, because it
+often labels one vehicle both `truk` and `bis`. The worker associates detections
+by bounding-box overlap whatever their label (the label can change from frame to
+frame) and gives a passage the label of the vehicle's most confident box. A box
+needs `VEHICLE_DETECTION_CONFIDENCE_THRESHOLD` (0.25) to start a track, but a
+box down to 0.1 continues one, because the detector's confidence in a vehicle it
+already follows dips in some frames. A track seen in only one frame is dropped
+when it is next missed, so a stray box cannot wait and take over the next
+vehicle. The worker reads the plate of each tracked vehicle at most every 200 ms,
+all plates of a frame in one plate-detector call, and retains at most six
+readings from the last 1.5 s before the crossing. With all three models on this
+laptop's GPU it processes about 5 to 7 frames a second on mains power, fewer
+when many vehicles are in view; on battery in the silent power scheme it drops
+to about 3 and passages are missed. Two matching normalized plates from
+**distinct captured frames** are mandatory. Ties, single readings and unusable
+crops require manual review.
 One passage is started on the configured directional segment crossing. The
 selected observation supplies the uploaded evidence, OCR text, timestamp and
 confidence values. Failed attempts retain available evidence separately.
@@ -226,6 +253,14 @@ negative to the positive side. Stopping the line short of the right edge
 keeps out a motorcycle parked there, whose box straddles y = 0.65 and would
 otherwise produce false crossings. Check the passage count against the
 ground-truth file.
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-config --camera-id CAM-01 --line 0.1 0.65 0.85 0.65 --direction negative_to_positive
+```
+
+The third car crosses only 0.3 s before the clip ends, so the worker must
+process a frame of it past the line in that time, before the clip restarts and
+tracking starts afresh.
 
 Check that the vehicle detector, the plate detector and PaddleOCR run together
 on the GPU on this clip (it needs the real model settings in `apps/backend/.env`):
