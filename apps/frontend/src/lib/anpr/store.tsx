@@ -41,14 +41,12 @@ interface StoreValue {
   sectionErrors: Record<string, string>;
   retrySections: () => Promise<void>;
   logout: () => Promise<void>;
-  simulateScan: (plate?: string) => Promise<AccessLog>;
   addWhitelist: (data: Omit<WhitelistEntry, "id">) => Promise<void>;
   updateWhitelist: (id: number, data: Partial<Omit<WhitelistEntry, "id">>) => Promise<void>;
   removeWhitelist: (id: number) => Promise<void>;
   restoreWhitelist: (entry: WhitelistEntry) => Promise<void>;
   toggleWhitelist: (id: number) => Promise<void>;
   plateExists: (plate: string, exceptId?: number) => boolean;
-  resetDemo: () => Promise<void>;
 }
 const StoreContext = createContext<StoreValue | null>(null);
 
@@ -378,16 +376,6 @@ export function AnprProvider({ children }: { children: ReactNode }) {
       await api.logout();
       clearSession();
     },
-    simulateScan: async (plate) => {
-      const epoch = generation.current;
-      const result = await api.simulate(plate);
-      if (epoch !== generation.current)
-        throw new ApiError("UNAUTHORIZED", "Sesi telah berubah", 401);
-      abortReads();
-      await refreshMonitor();
-      await refreshSecondary();
-      return result.log;
-    },
     addWhitelist: (data) => mutate(() => api.createWhitelist(data), refreshWhitelist),
     updateWhitelist: (id, data) => mutate(() => api.updateWhitelist(id, data), refreshWhitelist),
     removeWhitelist: (id) => mutate(() => api.deleteWhitelist(id), refreshWhitelist),
@@ -400,14 +388,6 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     plateExists: (plate, exceptId) =>
       whitelist.some(
         (w) => w.id !== exceptId && normalizePlate(w.nomorPelat) === normalizePlate(plate),
-      ),
-    resetDemo: () =>
-      mutate(
-        () => api.resetDemo(),
-        async () => {
-          await refreshMonitor();
-          await refreshSecondary();
-        },
       ),
   };
   return (

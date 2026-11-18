@@ -1,30 +1,19 @@
 import argparse
 import logging
-import os
 import threading
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
-from dotenv import load_dotenv
 from pydantic import ValidationError
 from app.schemas.requests import CrossingConfig
 from app.worker.adapters import SimulatedAdapter, YoloPaddleAdapter, InferenceSetupError
 from app.worker.burst import usable_candidates
 from app.worker.capture import LatestFrame
 from app.worker.publisher import Publisher
+from app.worker.settings import WorkerSettings
 from app.worker.vehicle_flow import VehicleFlow
 
-BACKEND = Path(__file__).resolve().parents[2]
-ROOT = BACKEND.parent.parent if BACKEND.parent.name == "apps" else BACKEND
 log = logging.getLogger("alpr.worker")
-
-
-def local_path(value):
-    if not value:
-        return None
-    path = Path(value)
-    return path if path.is_absolute() else ROOT / path
 
 
 def publish_vehicle(outcome, publisher, model_version, camera_id, *, simulated=False):
@@ -63,7 +52,7 @@ def publish_vehicle(outcome, publisher, model_version, camera_id, *, simulated=F
 
 
 def main():
-    load_dotenv(BACKEND / ".env")
+    settings = WorkerSettings()
     parser = argparse.ArgumentParser()
     parser.add_argument("--adapter", choices=["simulated", "real"], default="simulated")
     parser.add_argument("--once", action="store_true")
@@ -73,11 +62,11 @@ def main():
     args = parser.parse_args()
     if args.failure and args.adapter != "simulated":
         parser.error("--failure is only available with the simulated adapter")
-    if not os.getenv("WORKER_API_KEY"):
+    if not settings.worker_api_key:
         parser.error("WORKER_API_KEY is required")
-    base = os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
-    key = os.environ["WORKER_API_KEY"]
-    device = os.getenv("WORKER_DEVICE_ID", "worker-01")
+    base = settings.api_base_url
+    key = settings.worker_api_key
+    device = settings.worker_device_id
     publisher = Publisher(base, key)
     stop = threading.Event()
     runtime = [{"state": "starting", "code": "STARTING", "camera_state": "waiting",
@@ -90,7 +79,7 @@ def main():
     def heartbeat():
         client = Publisher(base, key)
         try:
-            while not stop.wait(int(os.getenv("WORKER_HEARTBEAT_INTERVAL_SECONDS", "10"))):
+            while not stop.wait(settings.worker_heartbeat_interval_seconds):
                 try:
                     client.request("POST", f"devices/{device}/heartbeat", json={"runtime": runtime[0]})
                 except Exception:
@@ -113,25 +102,16 @@ def main():
             geometry = CrossingConfig.model_validate(crossing)
         except ValidationError as exc:
             raise InferenceSetupError("CAMERA_CONFIG_MISSING") from exc
-        threshold = float(os.getenv("PLATE_DETECTION_CONFIDENCE_THRESHOLD", ".25"))
         if args.adapter == "simulated":
-            adapter = SimulatedAdapter(args.plate, args.confidence, threshold)
+            adapter = SimulatedAdapter(args.plate, args.confidence, settings.plate_detection_confidence_threshold)
         else:
-            adapter = YoloPaddleAdapter(
-                local_path(os.getenv("VEHICLE_WEIGHTS")), local_path(os.getenv("PLATE_WEIGHTS")),
-                os.getenv("MODEL_VERSION"), float(os.getenv("VEHICLE_DETECTION_CONFIDENCE_THRESHOLD", ".25")),
-                threshold, float(os.getenv("OCR_RECOGNITION_THRESHOLD", "0")),
-                ocr_det_dir=local_path(os.getenv("PADDLE_DET_MODEL_DIR")),
-                ocr_rec_dir=local_path(os.getenv("PADDLE_REC_MODEL_DIR")),
-                ocr_det_name=os.getenv("PADDLE_DET_MODEL_NAME", "PP-OCRv5_mobile_det"),
-                ocr_rec_name=os.getenv("PADDLE_REC_MODEL_NAME", "en_PP-OCRv5_mobile_rec"),
-                plate_class_names=os.getenv("PLATE_CLASS_NAMES", "plate,licenseplate,licenceplate,numberplate,plat,pelat").split(","))
-            if not os.getenv("CCTV_SOURCE") or "camera-host" in os.environ["CCTV_SOURCE"]:
+            adapter = YoloPaddleAdapter(settings)
+            if not settings.cctv_source or "camera-host" in settings.cctv_source:
                 raise InferenceSetupError("CAMERA_CONFIG_MISSING")
-            capture = LatestFrame(os.environ["CCTV_SOURCE"])
+            capture = LatestFrame(settings.cctv_source)
             runtime[0] = {**runtime[0], "torch_gpu": True, "paddle_gpu": True}
         flow = VehicleFlow(geometry.line, geometry.direction)
-        sample_interval = max(.05, float(os.getenv("FRAME_SAMPLE_INTERVAL_SECONDS", ".1")))
+        sample_interval = settings.frame_sample_interval_seconds
         last_sample = 0.0
         last_capture = time.monotonic()
         simulated_step = 0

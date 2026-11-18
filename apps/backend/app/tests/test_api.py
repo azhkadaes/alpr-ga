@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select, func
 from app.db.models import *
 from app.db.session import SessionLocal
-from app.services.maintenance import tick, cleanup
+from app.services.maintenance import tick
 
 WORKER = {"X-Device-Key":"test-worker-key"}
 CONTROLLER = {"X-Device-Key":"test-controller-key"}
@@ -14,7 +14,7 @@ CONTROLLER = {"X-Device-Key":"test-controller-key"}
 def event(**values):
     return {"plate":"KT 1234 US", "confidence_ocr":.95, "confidence_detection":.98,
             "timestamp":utcnow().replace(tzinfo=timezone.utc).isoformat(), "camera_id":"CAM-01",
-            "response_ms":100, "client_event_id":str(uuid4()), **values}
+            "response_ms":100, "model_version":"test-v1", "client_event_id":str(uuid4()), **values}
 
 def recognition(payload):
     captured = datetime.fromisoformat(payload["timestamp"])
@@ -103,7 +103,6 @@ def test_security_and_errors(system):
     system.post("/api/v1/auth/login", json={"username":"operator-2","password":"test-password-123"})
     assert system.get("/api/v1/logs").status_code == 200
     assert system.post("/api/v1/whitelist", json={"nomor_pelat":"KT 1 A","nama_pemilik":"X"}).status_code == 403
-    assert system.get("/api/v1/users").status_code == 403
 
 def test_failure_and_timeout(system):
     started = start_detection(system, "timed-event")
@@ -117,13 +116,13 @@ def test_failure_and_timeout(system):
     assert submit(system, event(client_event_id="timed-event")).status_code == 409
     assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
     system.post("/api/v1/devices/worker-01/heartbeat", headers=WORKER)
-    health = system.get("/api/v1/devices/health").json()
+    health = system.get("/api/v1/monitor/current").json()["devices"]
     assert next(d for d in health if d["device_id"]=="worker-01")["status"] == "online"
     with SessionLocal() as db:
         db.get(Device,"worker-01").last_heartbeat = utcnow()-timedelta(seconds=31)
         db.commit()
     tick()
-    assert next(d for d in system.get("/api/v1/devices/health").json() if d["device_id"]=="worker-01")["status"] == "disconnected"
+    assert next(d for d in system.get("/api/v1/monitor/current").json()["devices"] if d["device_id"]=="worker-01")["status"] == "disconnected"
     assert system.get("/health/live").json() == {"status":"ok"}
     assert system.get("/health/ready").json() == {"status":"ok"}
 
@@ -136,7 +135,7 @@ def test_failure_retry(system):
     assert system.post("/api/v1/inference-failures", headers=WORKER, json=payload).json() == a.json()
     assert submit(system, event(client_event_id="failure")).status_code == 409
 
-def test_snapshots_and_retention(system):
+def test_snapshots(system):
     image = io.BytesIO()
     Image.new("RGB",(20,20)).save(image,"JPEG")
     payload = event()
@@ -144,26 +143,15 @@ def test_snapshots_and_retention(system):
     detection_id = started.json()["detection_id"]
     result = system.post(f"/api/v1/detections/{detection_id}/snapshot", headers={**WORKER,"Content-Type":"image/jpeg"}, content=image.getvalue())
     assert result.status_code == 201, result.text
-    snapshot_id = result.json()["snapshot_id"]
     url = result.json()["snapshot_url"]
     assert system.get(url).status_code == 200
     response = submit(system, payload)
     assert response.status_code == 201
-    with SessionLocal() as db:
-        db.scalar(select(Snapshot)).expires_at = utcnow()-timedelta(seconds=1)
-        db.commit()
-    cleanup()
-    assert system.get(url).status_code == 410
-    assert system.get("/api/v1/logs").json()["total"] == 1
-    with SessionLocal() as db:
-        db.scalar(select(Inference)).received_at = utcnow()-timedelta(days=731)
-        db.commit()
-    cleanup()
-    assert system.get("/api/v1/logs").json()["total"] == 0
-    assert system.get("/api/v1/whitelist").json()["total"] == 1
+    assert response.json()["event"]["snapshot_url"] == url
+    system.post("/api/v1/auth/logout")
+    assert system.get(url).status_code == 401
 
-def test_whitelist_logs_stats_csv(system):
-    assert system.get("/api/v1/inferences/latest").status_code == 204
+def test_whitelist_logs_stats(system):
     assert system.post("/api/v1/whitelist", json={"nomor_pelat":" kt  1234 us ","nama_pemilik":"Other"}).status_code == 409
     assert system.post("/api/v1/whitelist", json={"nomor_pelat":"KT1234US","nama_pemilik":"Other"}).status_code == 409
     entry = system.get("/api/v1/whitelist").json()["items"][0]
@@ -171,8 +159,6 @@ def test_whitelist_logs_stats_csv(system):
     assert submit(system).status_code == 201
     response = system.get("/api/v1/logs", params={"q":"Owner","page_size":1})
     assert response.json()["total"] == 1
-    assert system.get("/api/v1/logs/export.csv").status_code == 200
-    assert "Owner" in system.get("/api/v1/logs/export.csv").text
     stats = system.get("/api/v1/stats/daily")
     assert stats.status_code == 200, stats.text
     assert stats.json()["accepted"] == 1

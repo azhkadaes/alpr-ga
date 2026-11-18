@@ -38,8 +38,7 @@ session cookies and authenticated snapshots. The database is not host-published.
 Named volumes retain MySQL data and snapshots across ordinary restarts. Back up
 both before any real upgrade. Removing volumes destroys their data.
 
-`DEMO_MODE=false` is the container default. Set it to true only for synthetic
-worker/dashboard checks. Never point acceptance tests at a live database.
+Never point acceptance tests at a live database.
 
 For a disposable MySQL test run, use a separate Compose project and private test
 environment file with `MYSQL_DATABASE` ending in `_test`:
@@ -78,7 +77,11 @@ Replace the username with an existing account; this command does not create one.
 For a new installation, `bootstrap` creates an Admin by default, or accepts
 `--role security_officer`. Existing account sessions are revoked by `set-role`.
 
-Store the two one-time device keys securely in the worker/controller environment. Production cookies require HTTPS and `COOKIE_SECURE=true`.
+Store the two one-time device keys securely in the worker/controller environment.
+Running `device` again for an existing device issues a new key and the old key
+stops working. Accounts, roles and device keys are managed only with this CLI;
+the API has no account or device management endpoints. Production cookies
+require HTTPS and `COOKIE_SECURE=true`.
 
 ## Frontend
 
@@ -170,17 +173,6 @@ need validation on real camera samples.
 ## Simulated gate semantics
 
 The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware. Replayed or historical decisions never create commands.
-
-## Retention
-
-Run the cleanup daily with Windows Task Scheduler:
-
-```powershell
-$env:PYTHONPATH = "D:\oikn\alpr-ga\apps\backend"
-D:\oikn\alpr-ga\.venv\Scripts\python.exe -m app.services.maintenance
-```
-
-Snapshots expire after 365 days, business records after 730 days, and routine diagnostics after 30 days. Apply equivalent expiry to backups.
 
 ## Verification
 

@@ -15,14 +15,12 @@ export type ApiErrorCode =
   | "FORBIDDEN"
   | "CONFLICT"
   | "EVENT_CLOSED"
-  | "SNAPSHOT_EXPIRED"
   | "IDEMPOTENCY_CONFLICT"
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
   | "NOT_FOUND"
   | "PLATE_DUPLICATE"
   | "INVALID_PLATE_FORMAT"
-  | "INSUFFICIENT_CONFIRMATION"
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
   | "NETWORK_ERROR";
@@ -255,8 +253,6 @@ export const api = {
       devices: w.devices.map(toHealth),
     };
   },
-  health: async (): Promise<DeviceHealth[]> =>
-    (await request<WireHealth[]>("/devices/health")).map(toHealth),
   failures: async (signal?: AbortSignal): Promise<FailureEvent[]> =>
     (await request<WireFailure[]>("/inference-failures", { signal: signal ?? null })).map((w) => ({
       id: w.id,
@@ -272,35 +268,6 @@ export const api = {
       issuedAt: w.issued_at,
     })),
   displayed: (id: number) => request<void>(`/inferences/${id}/displayed`, { method: "POST" }),
-  async simulate(plate?: string): Promise<InferenceResult> {
-    const w = await request<{ event: WireEvent; log: WireLog; gate_open: boolean }>(
-      "/demo/inferences",
-      { method: "POST", body: JSON.stringify(plate ? { plate } : {}) },
-    );
-    return { event: toEvent(w.event), log: toLog(w.log), gateOpen: w.gate_open };
-  },
-  users: () => request<User[]>("/users"),
-  createUser: (username: string, password: string) =>
-    request<User>("/users", { method: "POST", body: JSON.stringify({ username, password }) }),
-  updateUser: (id: number, active: boolean) =>
-    request<User>(`/users/${id}`, { method: "PATCH", body: JSON.stringify({ active }) }),
-  devices: () => request<DeviceRecord[]>("/devices"),
-  rotateDevice: (id: string) =>
-    request<DeviceRecord>(`/devices/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ rotate_key: true }),
-    }),
-  createDevice: (id: string, kind: string) =>
-    request<DeviceRecord>("/devices", { method: "POST", body: JSON.stringify({ id, kind }) }),
-  updateDevice: (id: string, active: boolean) =>
-    request<DeviceRecord>(`/devices/${id}`, { method: "PATCH", body: JSON.stringify({ active }) }),
-  /** GET /inferences/latest — live feed + latest result cards. */
-  async latestInference(): Promise<InferenceResult | null> {
-    const w = await request<{ event: WireEvent; log: WireLog; gate_open: boolean } | undefined>(
-      "/inferences/latest",
-    );
-    return w ? { event: toEvent(w.event), log: toLog(w.log), gateOpen: w.gate_open } : null;
-  },
 
   /** GET /logs — access log table, filters, pagination. */
   async listLogs(query: LogQuery = {}, signal?: AbortSignal): Promise<Page<AccessLog>> {
@@ -313,11 +280,6 @@ export const api = {
   /** GET /logs/{log_id} — refresh the selected log before showing its detail. */
   async getLog(id: number): Promise<AccessLog> {
     return toLog(await request<WireLog>(`/logs/${id}`));
-  },
-
-  /** GET /logs/export.csv — CSV export button. */
-  exportLogsUrl(query: LogQuery = {}): string {
-    return `${API_BASE_URL}/logs/export.csv${qs(logParams(query))}`;
   },
 
   /** GET /stats/daily — monitor stat cards. */
@@ -390,11 +352,6 @@ export const api = {
   deleteWhitelist(id: number): Promise<void> {
     return request<void>(`/whitelist/${id}`, { method: "DELETE" });
   },
-
-  /** POST /demo/reset — "Reset data demo" button (demo mode only). */
-  resetDemo(): Promise<void> {
-    return request<void>("/demo/reset", { method: "POST" });
-  },
 };
 
 export interface User {
@@ -402,7 +359,6 @@ export interface User {
   username: string;
   role: "admin" | "security_officer";
   active: boolean;
-  demo_mode?: boolean;
 }
 interface WireHealth {
   device_id: string;
@@ -499,12 +455,6 @@ export interface GateCommand {
   inferenceId: number;
   status: string;
   issuedAt: string;
-}
-export interface DeviceRecord {
-  id: string;
-  kind: string;
-  active: boolean;
-  api_key?: string;
 }
 export function snapshotUrl(url: string): string {
   return url.startsWith("/api/v1/") ? `${API_BASE_URL}${url.slice(7)}` : url;

@@ -64,8 +64,6 @@ class Snapshot(Base):
     filename: Mapped[str] = mapped_column(String(80))
     sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    expires_at: Mapped[datetime] = mapped_column(index=True)
-    expired: Mapped[bool] = mapped_column(default=False)
 
 class Detection(Base):
     __tablename__ = "detections"

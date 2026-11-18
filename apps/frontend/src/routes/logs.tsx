@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/logs")({
       { property: "og:title", content: "Log Akses — Gerbang OIKN" },
       {
         property: "og:description",
-        content: "Riwayat keputusan akses gerbang dengan pencarian, filter, dan ekspor CSV.",
+        content: "Riwayat keputusan akses gerbang dengan pencarian dan filter.",
       },
     ],
   }),
@@ -203,12 +203,6 @@ function LogsPage() {
     setPage(1);
   }
 
-  function exportCsv() {
-    const a = document.createElement("a");
-    a.href = api.exportLogsUrl(filters);
-    a.click();
-  }
-
   function resetFilters() {
     setQuery("");
     setDecision("all");
@@ -302,15 +296,6 @@ function LogsPage() {
                   Reset
                 </Button>
               )}
-              <Button
-                variant="outline"
-                onClick={exportCsv}
-                className="flex-1 gap-1.5 sm:flex-none"
-                disabled={!total || loading}
-              >
-                <Download className="size-4" aria-hidden />
-                Ekspor CSV
-              </Button>
             </div>
           </div>
         </section>

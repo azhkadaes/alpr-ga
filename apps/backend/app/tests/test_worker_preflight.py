@@ -4,6 +4,13 @@ from types import SimpleNamespace
 import pytest
 
 from app.worker.adapters import InferenceSetupError, YoloPaddleAdapter
+from app.worker.settings import WorkerSettings
+
+
+def settings(weights, **values):
+    # Ignore the local .env so each test states the configuration it depends on.
+    return WorkerSettings(_env_file=None, vehicle_weights=weights[0], plate_weights=weights[1],
+                          model_version="qualified-model-v1", **values)
 
 
 @pytest.fixture
@@ -35,7 +42,7 @@ def test_gpu_runtime_failure_blocks_instead_of_falling_back_to_cpu(runtime):
         raise RuntimeError("controlled GPU runtime failure")
     torch.ones = unavailable
     with pytest.raises(InferenceSetupError, match="GPU_UNAVAILABLE"):
-        YoloPaddleAdapter(*weights, "qualified-model-v1")
+        YoloPaddleAdapter(settings(weights))
     assert not any(engine == "ocr" for engine, _ in calls)
 
 
@@ -43,18 +50,18 @@ def test_vehicle_or_qr_weights_cannot_substitute_for_plate_detector(runtime):
     weights, _, _, model = runtime
     model.names = {0: "QR"}
     with pytest.raises(InferenceSetupError, match="MODEL_CLASSES_INVALID"):
-        YoloPaddleAdapter(*weights, "qualified-model-v1")
+        YoloPaddleAdapter(settings(weights))
 
 
 def test_explicit_local_ocr_models_and_gpu_device_are_required(runtime, tmp_path):
     weights, calls, _, _ = runtime
     with pytest.raises(InferenceSetupError, match="OCR_MODELS_MISSING"):
-        YoloPaddleAdapter(*weights, "qualified-model-v1")
+        YoloPaddleAdapter(settings(weights))
     detection = tmp_path / "ocr-detection"
     recognition = tmp_path / "ocr-recognition"
     detection.mkdir()
     recognition.mkdir()
-    YoloPaddleAdapter(*weights, "qualified-model-v1", ocr_det_dir=detection, ocr_rec_dir=recognition)
+    YoloPaddleAdapter(settings(weights, paddle_det_model_dir=detection, paddle_rec_model_dir=recognition))
     config = next(value for engine, value in calls if engine == "ocr")
     assert config["device"] == "gpu:0"
     assert config["text_detection_model_dir"] == str(detection)

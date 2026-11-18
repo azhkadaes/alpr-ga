@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
-import time
 
-from app.worker.burst import Candidate, choose_candidate, collect_frames, spaced_frames
+from app.worker.burst import Candidate, choose_candidate
 from app.worker.run import publish_vehicle
 from app.worker.vehicle_flow import FinalizedVehicle
 
@@ -51,22 +50,6 @@ def test_ambiguous_or_unusable_burst_has_no_winner():
                              candidate(plate="KT 1234 UA")])[1] == "ambiguous_plate"
     assert choose_candidate([candidate(width=10), candidate(clipped=True),
                              candidate(sharpness=0)])[1] == "no_acceptable_candidate"
-    assert spaced_frames(list(range(6))) == [0, 2, 5]
-
-
-def test_collection_discards_stale_frames():
-    first = datetime.now(timezone.utc)
-
-    class Capture:
-        def __init__(self):
-            self.items = [(first, "stale"), (first + timedelta(milliseconds=1), "fresh")]
-
-        def take(self):
-            return self.items.pop(0) if self.items else None
-
-    frames = collect_frames((first, "first"), Capture(), count=3, window_ms=100,
-                            sample_interval=0)
-    assert [frame for _, frame in frames] == ["first", "fresh"]
 
 
 class FakePublisher:
@@ -90,7 +73,7 @@ def test_publication_keeps_selected_image_and_ocr_attached_to_crossing():
     readings = (Candidate(now - timedelta(milliseconds=200), observation(image=b"first", sharpness=10)),
                 Candidate(now - timedelta(milliseconds=100), observation(image=b"selected", sharpness=90)))
     winner, issue = choose_candidate(readings)
-    event = FinalizedVehicle("passage-1", 8, "truk", now, 100, winner, issue, readings, winner.observation["image"])
+    event = FinalizedVehicle("passage-1", 8, "truk", now, winner, issue, readings, winner.observation["image"])
     publisher = FakePublisher()
     assert publish_vehicle(event, publisher, "test-v1", "CAM-01") == "KT 1234 US"
     paths = [path for _, path, _ in publisher.calls]
@@ -105,7 +88,7 @@ def test_publication_keeps_selected_image_and_ocr_attached_to_crossing():
 
 def test_unconfirmed_crossing_keeps_available_evidence_and_reports_failure():
     now = datetime.now(timezone.utc)
-    event = FinalizedVehicle("passage-2", 9, "truk", now, 0, None,
+    event = FinalizedVehicle("passage-2", 9, "truk", now, None,
                              "insufficient_confirmation", (candidate(),), b"review-image")
     publisher = FakePublisher()
     assert publish_vehicle(event, publisher, "test-v1", "CAM-01") is None

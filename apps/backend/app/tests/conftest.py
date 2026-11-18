@@ -12,7 +12,6 @@ if url:
         raise RuntimeError("Tests require a dedicated MySQL database ending in _test")
     os.environ["DATABASE_URL"] = url
 os.environ["COOKIE_SECURE"] = "false"
-os.environ["DEMO_MODE"] = "true"
 
 @pytest.fixture
 def system(tmp_path):

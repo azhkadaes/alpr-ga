@@ -8,9 +8,9 @@ every scenario.
 | Scenario | Expected result |
 | --- | --- |
 | Account login | Dashboard opens for a signed-in account. |
-| Security Officer permissions | Monitoring/logs/whitelist remain readable; whitelist mutations, account/device management, and demo controls are forbidden. |
-| Admin permissions | Whitelist add/edit/delete/toggle succeeds; Admin manages accounts/devices. |
-| Role change | Updated account sessions are revoked; its next login receives the assigned role. |
+| Security Officer permissions | Monitoring/logs/whitelist remain readable; whitelist mutations are forbidden. |
+| Admin permissions | Whitelist add/edit/delete/toggle succeeds. |
+| Role change | `app.cli set-role` revokes the account's sessions; its next login receives the assigned role. |
 | Active registered plate | Decision is `Diterima`; one command is issued and the simulator executes it once. |
 | Inactive registered plate | Decision is `Ditolak / ENTRY_DISABLED`; no command exists. |
 | Unknown valid plate | Decision is `Ditolak / PLATE_NOT_REGISTERED`; no command exists. |
@@ -24,8 +24,6 @@ every scenario.
 | Controller retry | Acknowledgement/execution is idempotent and does not execute twice. |
 | Expired controller command | The simulator cannot receive or execute the command. |
 | Snapshot authorization | Signed-in users can view it; signed-out users cannot. |
-| Snapshot expiration | Image is removed while the event remains with an expired state. |
-| CSV export | Active filters are preserved and spreadsheet formulas are escaped. |
 | Single readable frame | Manual review; no automatic access command. |
 | Distinct-frame agreement | Two matching readings belong to the same tracked vehicle; selected evidence matches published confidence and time. |
 | Ambiguous vote | Tied plates cannot authorize access. |

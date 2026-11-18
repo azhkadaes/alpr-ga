@@ -6,13 +6,11 @@ import {
   CheckCircle2,
   Clock3,
   Gauge,
-  RefreshCw,
   ScanLine,
   ShieldX,
   XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { ConfidenceBar, DecisionBadge, StatCard } from "@/components/anpr/indicators";
@@ -58,13 +56,9 @@ function MonitorPage() {
     health,
     failures,
     commands,
-    user,
-    simulateScan,
-    resetDemo,
   } = useAnpr();
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState(false);
-  const [scanPending, setScanPending] = useState(false);
   const latestEventId = latestEvent?.id;
 
   useEffect(() => {
@@ -97,43 +91,8 @@ function MonitorPage() {
     };
   }, [stats]);
 
-  async function handleSimulate() {
-    if (scanPending) return;
-    setScanPending(true);
-    try {
-      const log = await simulateScan();
-      toast[log.decision === "Diterima" ? "success" : "error"](`${log.plate} — ${log.decision}`, {
-        description: REASON_LABEL[log.reason],
-      });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Simulasi scan gagal.");
-    } finally {
-      setScanPending(false);
-    }
-  }
-
   return (
-    <AppShell
-      title="Inference Monitor"
-      subtitle="Ringkasan hasil pemindaian dan kondisi sistem"
-      actions={
-        user.demo_mode && user.role === "admin" ? (
-          <Button
-            onClick={handleSimulate}
-            disabled={scanPending}
-            aria-busy={scanPending}
-            variant="outline"
-            size="sm"
-            aria-label="Jalankan simulasi scan"
-            className="min-h-11 gap-2 rounded-lg font-medium shadow-none hover:shadow-none"
-          >
-            <ScanLine className="size-4" aria-hidden />
-            <span className="sm:hidden">Scan</span>
-            <span className="hidden sm:inline">Simulasi Scan</span>
-          </Button>
-        ) : null
-      }
-    >
+    <AppShell title="Inference Monitor" subtitle="Ringkasan hasil pemindaian dan kondisi sistem">
       <PassageStatus passage={currentPassage} online={online} updatedAt={monitorUpdatedAt} />
       <section className="mb-4 grid gap-4 lg:grid-cols-2" aria-label="Kondisi sistem">
         <div className="rounded-xl border bg-card p-4">
@@ -142,14 +101,9 @@ function MonitorPage() {
             <span className="text-xs text-muted-foreground">Perangkat terhubung</span>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {health.filter(
-              (device) => device.kind === "inference_worker" && device.deviceId !== "demo-worker",
-            ).length > 0 ? (
+            {health.some((device) => device.kind === "inference_worker") ? (
               health
-                .filter(
-                  (device) =>
-                    device.kind === "inference_worker" && device.deviceId !== "demo-worker",
-                )
+                .filter((device) => device.kind === "inference_worker")
                 .map((device) => (
                   <li
                     key={device.deviceId}
@@ -378,24 +332,9 @@ function MonitorPage() {
           <section className="rounded-xl border bg-card" aria-label="Aktivitas terkini">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <h2 className="text-sm font-semibold">Aktivitas Terkini</h2>
-              <div className="flex flex-wrap items-center gap-2">
-                {user.demo_mode && user.role === "admin" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void resetDemo().catch(() => {});
-                    }}
-                    className="gap-1.5"
-                  >
-                    <RefreshCw className="size-3.5" aria-hidden />
-                    Reset data demo
-                  </Button>
-                )}
-                <Button variant="outline" size="sm" asChild>
-                  <Link to="/logs">Lihat semua log</Link>
-                </Button>
-              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/logs">Lihat semua log</Link>
+              </Button>
             </div>
             <ul className="divide-y">
               {logs.slice(0, 6).map((log) => (
@@ -413,7 +352,7 @@ function MonitorPage() {
               ))}
               {events.length === 0 && (
                 <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  Belum ada aktivitas. Jalankan “Simulasi Scan” untuk memulai.
+                  Belum ada aktivitas. Menunggu worker.
                 </li>
               )}
             </ul>

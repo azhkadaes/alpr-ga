@@ -3,10 +3,11 @@ import os
 os.environ.setdefault("FLAGS_allocator_strategy", "auto_growth")
 import re
 from pathlib import Path
-from typing import Protocol, TypedDict
+from typing import TypedDict
 from PIL import Image, ImageDraw
 from app.worker.vehicle_flow import VehicleDetection
 from app.worker.ocr_text import select_plate_text
+from app.worker.settings import WorkerSettings
 
 class InferenceOutput(TypedDict):
     plate: str
@@ -20,27 +21,16 @@ class InferenceOutput(TypedDict):
     plate_height: int
     crop_clipped: bool
 
-class FailureOutput(TypedDict):
-    failure_type: str
-    ocr_status: str
-
-class InferenceAdapter(Protocol):
-    version: str
-    def detect_vehicles(self, frame) -> list[VehicleDetection]: ...
-    def infer(self, frame, vehicle_box=None) -> InferenceOutput | FailureOutput: ...
-
 class SimulatedAdapter:
     version = "simulated-v1"
-    def __init__(self, plate="KT 1234 US", confidence=.95, detection_threshold=.25):
+    def __init__(self, plate, confidence, detection_threshold):
         self.plate, self.confidence, self.detection_threshold = plate, confidence, detection_threshold
-    def detect_vehicle(self, frame):
-        return True
     def detect_vehicles(self, frame):
         if not frame:
             return []
         x = 640 * frame["x"]
         return [VehicleDetection((x - 112, 80, x + 112, 300), "truk", .98)]
-    def infer(self, frame, vehicle_box=None):
+    def infer(self, frame, vehicle_box):
         image = Image.new("RGB", (640, 360), "#18212d")
         ImageDraw.Draw(image).text((30, 160), "SIMULATED ALPR: " + self.plate, fill="white")
         output = io.BytesIO()
@@ -58,10 +48,10 @@ class InferenceSetupError(RuntimeError):
 
 class YoloPaddleAdapter:
     """YOLOv11 vehicle/plate models plus PaddleOCR 3.x. No implicit weight downloads."""
-    def __init__(self, vehicle_weights, plate_weights, version, vehicle_threshold=.25,
-                 plate_threshold=.25, ocr_threshold=0.0, *, ocr_det_dir=None, ocr_rec_dir=None,
-                 plate_class_names=("plate", "licenseplate", "licenceplate", "numberplate", "plat", "pelat"),
-                 ocr_det_name="PP-OCRv5_mobile_det", ocr_rec_name="en_PP-OCRv5_mobile_rec"):
+    def __init__(self, settings: WorkerSettings):
+        vehicle_weights, plate_weights = settings.vehicle_weights, settings.plate_weights
+        ocr_det_dir, ocr_rec_dir = settings.paddle_det_model_dir, settings.paddle_rec_model_dir
+        version = settings.model_version
         for path in (vehicle_weights, plate_weights):
             if not path or not Path(path).is_file():
                 raise InferenceSetupError("MODELS_MISSING")
@@ -92,7 +82,7 @@ class YoloPaddleAdapter:
         if missing:
             raise InferenceSetupError("MODEL_CLASSES_INVALID")
         self.vehicle_class_ids = [class_names[name] for name in required_classes]
-        expected = {re.sub(r"[^a-z0-9]", "", name.lower()) for name in plate_class_names}
+        expected = {re.sub(r"[^a-z0-9]", "", name.lower()) for name in settings.plate_class_names.split(",")}
         self.plate_class_ids = [int(index) for index, name in self.plate.names.items()
                                 if re.sub(r"[^a-z0-9]", "", str(name).lower()) in expected]
         if not self.plate_class_ids or self.plate.task != "detect":
@@ -102,39 +92,34 @@ class YoloPaddleAdapter:
         try:
             self.ocr = PaddleOCR(device="gpu:0", text_detection_model_dir=str(ocr_det_dir),
                                 text_recognition_model_dir=str(ocr_rec_dir),
-                                text_detection_model_name=ocr_det_name,
-                                text_recognition_model_name=ocr_rec_name,
+                                text_detection_model_name=settings.paddle_det_model_name,
+                                text_recognition_model_name=settings.paddle_rec_model_name,
                                 use_doc_orientation_classify=False,
                                 use_doc_unwarping=False, use_textline_orientation=False)
         except Exception as exc:
             raise InferenceSetupError("OCR_INITIALIZATION_FAILED") from exc
         self.version = version
-        self.vehicle_threshold = vehicle_threshold
-        self.plate_threshold = plate_threshold
-        self.ocr_threshold = ocr_threshold
-        self.vehicle_boxes = []
+        self.vehicle_threshold = settings.vehicle_detection_confidence_threshold
+        self.plate_threshold = settings.plate_detection_confidence_threshold
+        self.ocr_threshold = settings.ocr_recognition_threshold
 
     def detect_vehicles(self, frame):
         result = self.vehicle.predict(frame, device=0, classes=self.vehicle_class_ids,
                                       conf=self.vehicle_threshold, imgsz=640, iou=.45, verbose=False)[0]
-        self.vehicle_boxes = result.boxes.xyxy.cpu().tolist()
+        boxes = result.boxes.xyxy.cpu().tolist()
         class_ids = result.boxes.cls.cpu().tolist()
         scores = result.boxes.conf.cpu().tolist()
         return [VehicleDetection(tuple(box), str(self.vehicle.names[int(class_id)]), float(score))
-                for box, class_id, score in zip(self.vehicle_boxes, class_ids, scores)]
+                for box, class_id, score in zip(boxes, class_ids, scores)]
 
-    def detect_vehicle(self, frame):
-        return bool(self.detect_vehicles(frame))
-
-    def infer(self, frame, vehicle_box=None):
+    def infer(self, frame, vehicle_box):
         import cv2
         candidates = []
         height, width = frame.shape[:2]
-        for x1, y1, x2, y2 in ([vehicle_box] if vehicle_box is not None else self.vehicle_boxes):
-            x1, y1, x2, y2 = max(0,int(x1)), max(0,int(y1)), min(width,int(x2)), min(height,int(y2))
-            vehicle = frame[y1:y2, x1:x2]
-            if not vehicle.size:
-                continue
+        x1, y1, x2, y2 = vehicle_box
+        x1, y1, x2, y2 = max(0,int(x1)), max(0,int(y1)), min(width,int(x2)), min(height,int(y2))
+        vehicle = frame[y1:y2, x1:x2]
+        if vehicle.size:
             boxes = self.plate.predict(vehicle, device=0, classes=self.plate_class_ids,
                                       conf=self.plate_threshold, imgsz=832, iou=.45, verbose=False)[0].boxes
             for box, score in zip(boxes.xyxy.cpu().tolist(), boxes.conf.cpu().tolist()):

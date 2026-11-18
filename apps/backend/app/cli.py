@@ -1,4 +1,4 @@
-"""Bootstrap accounts/devices; never embeds default credentials."""
+"""Manage accounts, device keys and the approach line; never embeds default credentials."""
 import argparse
 import getpass
 import secrets
@@ -36,7 +36,7 @@ def main():
             camera.config = {**camera.config, "crossing": crossing.model_dump(mode="json")}
         elif args.command == "bootstrap":
             if db.scalar(select(User).where(User.username == args.username)):
-                raise SystemExit("Account already exists; use authenticated account management")
+                raise SystemExit("Account already exists; use set-role to change its role")
             password = getpass.getpass("Account password (minimum 12 characters): ")
             if len(password) < 12:
                 raise SystemExit("Password too short")
@@ -54,10 +54,15 @@ def main():
             from sqlalchemy import update
             db.execute(update(Session).where(Session.user_id == account.id).values(revoked_at=utcnow()))
         else:
-            if db.get(Device, args.device_id):
-                raise SystemExit("Device already exists; rotate through authenticated API")
             key = secrets.token_urlsafe(48)
-            db.add(Device(id=args.device_id, camera_id="CAM-01", kind=args.kind, key_hash=digest(key)))
+            device = db.get(Device, args.device_id)
+            if device is None:
+                db.add(Device(id=args.device_id, camera_id="CAM-01", kind=args.kind, key_hash=digest(key)))
+            elif device.kind != args.kind:
+                raise SystemExit(f"Device {args.device_id} is registered as {device.kind}, not {args.kind}")
+            else:
+                # Re-issuing replaces a lost key; the previous key stops working.
+                device.key_hash = digest(key)
         db.commit()
         if args.command == "device":
             print("Save this provisioning key securely; it will not be shown again:")

@@ -103,7 +103,7 @@ def test_crossing_extension_outside_configured_segment_does_not_emit():
 
 def test_simulation_can_wait_between_vehicles_without_false_crossings():
     from app.worker.adapters import SimulatedAdapter
-    adapter = SimulatedAdapter()
+    adapter = SimulatedAdapter("KT 1234 US", .95, .25)
     flow = VehicleFlow(((.5, 0), (.5, 1)))
     assert flow.process_frame(datetime.now(timezone.utc), (640, 360),
                               adapter.detect_vehicles(None), adapter.infer) == []

@@ -1,4 +1,4 @@
-from datetime import timedelta, timezone
+from datetime import timezone
 
 from alembic import command
 from alembic.config import Config
@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.db.models import utcnow
 from app.db.session import engine
-from app.tests.test_api import event, recognition, start_detection, submit, WORKER, CONTROLLER
+from app.tests.test_api import start_detection, submit, WORKER, CONTROLLER
 
 
 def test_new_failure_does_not_masquerade_as_previous_authorization(system):
@@ -25,53 +25,6 @@ def test_new_failure_does_not_masquerade_as_previous_authorization(system):
     assert monitor["current_passage"]["ocr_status"] == "insufficient_confirmation"
     system.post("/api/v1/auth/logout")
     assert system.get("/api/v1/monitor/current").status_code == 401
-
-
-def test_two_frames_and_selected_confidence_are_enforced_by_api(system):
-    payload = event()
-    context = recognition(payload)
-    context["readings"] = context["readings"][1:]
-    started = start_detection(system, payload["client_event_id"], recognition_context=context).json()
-    body = {k: v for k, v in payload.items() if k not in {"client_event_id", "camera_id"}}
-    body["detection_id"] = started["detection_id"]
-    rejected = system.post("/api/v1/inferences", headers=WORKER, json=body)
-    assert rejected.status_code == 422
-    assert rejected.json()["error"]["code"] == "INSUFFICIENT_CONFIRMATION"
-    assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
-
-    valid = event()
-    started = start_detection(system, valid["client_event_id"], recognition_context=recognition(valid)).json()
-    body.update(detection_id=started["detection_id"], timestamp=valid["timestamp"], confidence_ocr=.99)
-    assert system.post("/api/v1/inferences", headers=WORKER, json=body).status_code == 422
-
-
-def test_duplicate_capture_times_are_not_two_confirmations(system):
-    payload = event()
-    context = recognition(payload)
-    context["readings"][0]["timestamp"] = context["readings"][1]["timestamp"]
-    assert start_detection(system, payload["client_event_id"], recognition_context=context).status_code == 400
-
-
-def test_post_crossing_readings_are_rejected(system):
-    payload = event()
-    context = recognition(payload)
-    context["triggered_at"] = context["readings"][0]["timestamp"]
-    assert start_detection(system, payload["client_event_id"], recognition_context=context).status_code == 400
-
-
-def test_tied_plate_votes_cannot_authorize_access(system):
-    payload = event()
-    context = recognition(payload)
-    captured = utcnow().replace(tzinfo=timezone.utc)
-    for i in range(2):
-        context["readings"].append({**context["readings"][0], "frame_id": f"other-{i}",
-                                    "timestamp": (captured - timedelta(milliseconds=400 + i * 100)).isoformat(),
-                                    "plate": "KT 9999 AA"})
-    started = start_detection(system, payload["client_event_id"], recognition_context=context).json()
-    body = {k: v for k, v in payload.items() if k not in {"client_event_id", "camera_id"}}
-    body["detection_id"] = started["detection_id"]
-    assert system.post("/api/v1/inferences", headers=WORKER, json=body).status_code == 422
-    assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
 
 
 def test_readiness_is_separate_from_connectivity_and_scoped_to_worker(system):

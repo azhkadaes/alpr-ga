@@ -1,20 +1,18 @@
 import hashlib
 import io
-import secrets
-from datetime import timedelta, timezone
 from uuid import uuid4
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
-from app.core.auth import admin_user, current_user, worker, controller, device_auth, digest
+from app.core.auth import current_user, worker, controller, device_auth
 from app.core.config import settings
 from app.core.http import fail
 from app.db.models import *
 from app.db.session import get_db
-from app.schemas.requests import EventInput, FailureInput, Start, Ack, Simulation, Heartbeat
-from app.services.events import ingest, report_failure, start_detection, result, record, iso, wire_failure
-from app.services.monitor import current_monitor, device_health
+from app.schemas.requests import EventInput, FailureInput, Start, Ack, Heartbeat
+from app.services.events import ingest, report_failure, start_detection, record, iso, wire_failure
+from app.services.monitor import current_monitor
 
 router = APIRouter()
 
@@ -34,7 +32,6 @@ def inference(payload: EventInput, device=Depends(worker), db=Depends(get_db)):
     return data
 
 @router.post("/detections/start", status_code=201)
-@router.post("/detections", status_code=201, include_in_schema=False)
 def detection_started(payload: Start, device=Depends(worker), db=Depends(get_db)):
     data = start_detection(db, device, payload)
     db.commit()
@@ -46,23 +43,9 @@ def failure(payload: FailureInput, device=Depends(worker), db=Depends(get_db)):
     db.commit()
     return data
 
-@router.post("/detections/{detection_id}/duplicate", status_code=204)
-def duplicate(detection_id: int, device=Depends(worker), db=Depends(get_db)):
-    row = db.scalar(select(Detection).where(Detection.id == detection_id, Detection.device_id == device.id).with_for_update())
-    if not row:
-        fail(404, "NOT_FOUND", "Detection not found")
-    if row.status == "processing":
-        row.status = "duplicate"
-        db.commit()
-
 @router.get("/inference-failures")
 def failures(user=Depends(current_user), db=Depends(get_db)):
     return [wire_failure(db, row) for row in db.scalars(select(Failure).order_by(Failure.id.desc()).limit(100))]
-
-@router.get("/inferences/latest")
-def latest(user=Depends(current_user), db=Depends(get_db)):
-    event = db.scalar(select(Inference).order_by(Inference.id.desc()).limit(1))
-    return result(db, event) if event else Response(status_code=204)
 
 @router.post("/inferences/{inference_id}/displayed", status_code=204)
 def displayed(inference_id: int, user=Depends(current_user), db=Depends(get_db)):
@@ -89,10 +72,6 @@ def heartbeat(device_id: str, payload: Heartbeat | None = None, device=Depends(d
     db.commit()
     return {"device_id": device.id, "status": "online"}
 
-@router.get("/devices/health")
-def health(user=Depends(current_user), db=Depends(get_db)):
-    return [device_health(d) for d in db.scalars(select(Device))]
-
 @router.post("/detections/{detection_id}/snapshot", status_code=201)
 async def upload_snapshot(detection_id: int, request: Request, device=Depends(worker), db=Depends(get_db)):
     detection = db.scalar(select(Detection).where(Detection.id == detection_id,
@@ -118,17 +97,15 @@ async def upload_snapshot(detection_id: int, request: Request, device=Depends(wo
     checksum = hashlib.sha256(content).hexdigest()
     if detection.snapshot_id:
         current = db.get(Snapshot, detection.snapshot_id)
-        if current and current.sha256 == checksum and not current.expired:
-            return {"snapshot_id": current.id, "snapshot_url": f"/api/v1/snapshots/{current.id}",
-                    "expires_at": iso(current.expires_at)}
+        if current and current.sha256 == checksum:
+            return {"snapshot_id": current.id, "snapshot_url": f"/api/v1/snapshots/{current.id}"}
         fail(409, "CONFLICT", "Detection already has a different snapshot", "detection_id")
     identifier = str(uuid4())
     root = settings.snapshot_storage_path.resolve()
     root.mkdir(parents=True, exist_ok=True)
     path = root / (identifier + ".jpg")
     path.write_bytes(content)
-    snap = Snapshot(id=identifier, filename=path.name, sha256=hashlib.sha256(content).hexdigest(),
-                    expires_at=utcnow()+timedelta(days=settings.snapshot_retention_days))
+    snap = Snapshot(id=identifier, filename=path.name, sha256=checksum)
     db.add(snap)
     try:
         # Insert the referenced snapshot before updating the detection FK.
@@ -139,15 +116,13 @@ async def upload_snapshot(detection_id: int, request: Request, device=Depends(wo
         db.rollback()
         path.unlink(missing_ok=True)
         raise
-    return {"snapshot_id": identifier, "snapshot_url": f"/api/v1/snapshots/{identifier}", "expires_at": iso(snap.expires_at)}
+    return {"snapshot_id": identifier, "snapshot_url": f"/api/v1/snapshots/{identifier}"}
 
 @router.get("/snapshots/{snapshot_id}")
 def snapshot(snapshot_id: str, user=Depends(current_user), db=Depends(get_db)):
     snap = db.get(Snapshot, snapshot_id)
     if not snap:
         fail(404, "NOT_FOUND", "Snapshot not found")
-    if snap.expired or snap.expires_at <= utcnow():
-        fail(410, "SNAPSHOT_EXPIRED", "Snapshot expired")
     root = settings.snapshot_storage_path.resolve()
     path = (root / snap.filename).resolve()
     if not path.is_relative_to(root) or not path.is_file():
@@ -191,37 +166,3 @@ def acknowledge(command_id: str, payload: Ack, device=Depends(controller), db=De
         row.executed_at = utcnow()
     db.commit()
     return record(row)
-
-@router.post("/demo/inferences", status_code=201)
-def simulate(payload: Simulation, user=Depends(admin_user), db=Depends(get_db)):
-    if not settings.demo_mode:
-        fail(404, "NOT_FOUND", "Demo mode disabled")
-    device = db.get(Device, "demo-worker")
-    if not device:
-        device = Device(id="demo-worker", camera_id="CAM-01", kind="inference_worker", key_hash=digest(secrets.token_urlsafe(48)))
-        db.add(device)
-        db.flush()
-    detection = Detection(device_id=device.id, camera_id=device.camera_id, client_event_id=str(uuid4()))
-    db.add(detection)
-    db.flush()
-    event = EventInput(detection_id=detection.id, plate=payload.plate, confidence_ocr=payload.confidence_ocr, confidence_detection=.98,
-        timestamp=utcnow().replace(tzinfo=timezone.utc), response_ms=0,
-        model_version="simulated-dashboard", raw_ocr_text=payload.plate,
-        detection_threshold=settings.plate_detection_confidence_threshold)
-    data = ingest(db, device, event, dashboard_simulation=True)
-    db.commit()
-    return data
-
-@router.post("/demo/reset", status_code=204)
-def reset_demo(user=Depends(admin_user), db=Depends(get_db)):
-    if not settings.demo_mode:
-        fail(404, "NOT_FOUND", "Demo mode disabled")
-    # Only demo-worker records; never erase real operational data.
-    detection_ids = select(Detection.id).where(Detection.device_id == "demo-worker")
-    ids = select(Inference.id).where(Inference.detection_id.in_(detection_ids))
-    for model in (GateCommand, AccessLog):
-        db.query(model).filter(model.inference_id.in_(ids)).delete(synchronize_session=False)
-    db.query(Failure).filter(Failure.detection_id.in_(detection_ids)).delete(synchronize_session=False)
-    db.query(Inference).filter(Inference.detection_id.in_(detection_ids)).delete(synchronize_session=False)
-    db.query(Detection).filter(Detection.device_id == "demo-worker").delete(synchronize_session=False)
-    db.commit()

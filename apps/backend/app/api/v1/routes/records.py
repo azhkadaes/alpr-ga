@@ -1,13 +1,11 @@
-import csv
-import io
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func, or_
 from app.core.auth import admin_user, current_user
 from app.core.http import fail
-from app.db.models import AccessLog, Detection, Inference, Whitelist, utcnow
+from app.db.models import AccessLog, Inference, Whitelist, utcnow
 from app.db.session import get_db
 from app.schemas.requests import WhitelistCreate, WhitelistPatch
 from app.services.events import record, wire_log
@@ -42,12 +40,6 @@ def whitelist(q: str | None = None, status: bool | None = None,
     col = getattr(Whitelist, sort)
     stmt = stmt.order_by(col.desc() if order == "desc" else col.asc(), Whitelist.id)
     return page_result(db, stmt, page, page_size, lambda r: record(r[0], ("deleted_at", "plate_key")))
-
-@router.get("/whitelist/stats")
-def whitelist_stats(user=Depends(current_user), db=Depends(get_db)):
-    total = db.scalar(select(func.count()).select_from(Whitelist).where(Whitelist.deleted_at.is_(None)))
-    active = db.scalar(select(func.count()).select_from(Whitelist).where(Whitelist.deleted_at.is_(None), Whitelist.status.is_(True)))
-    return {"total": total, "aktif": active, "nonaktif": total-active}
 
 @router.post("/whitelist", status_code=201)
 def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends(get_db)):
@@ -135,20 +127,6 @@ class LogFilters:
 def logs(filters=Depends(LogFilters), page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
          user=Depends(current_user), db=Depends(get_db)):
     return page_result(db, filters.stmt, page, page_size, lambda r: wire_log(db, *r))
-
-@router.get("/logs/export.csv")
-def export_logs(filters=Depends(LogFilters), user=Depends(current_user), db=Depends(get_db)):
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["id", "inference_id", "timestamp", "plate", "owner", "confidence_ocr", "confidence_detection",
-                     "whitelist_verified", "decision", "reason", "response_ms", "camera_id"])
-    for log, event in db.execute(filters.stmt):
-        detection = db.get(Detection, event.detection_id)
-        values = [log.id, event.id, event.timestamp.isoformat()+"Z", event.plate, log.owner_name or "",
-                  event.confidence_ocr, event.confidence_detection, log.whitelist_verified, log.decision,
-                  log.reason, event.response_ms, detection.camera_id]
-        writer.writerow(["'"+v if isinstance(v, str) and v.startswith(("=", "+", "-", "@")) else v for v in values])
-    return Response(output.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=access-logs.csv"})
 
 @router.get("/logs/{log_id}")
 def log_detail(log_id: int, user=Depends(current_user), db=Depends(get_db)):

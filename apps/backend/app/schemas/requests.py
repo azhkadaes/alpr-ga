@@ -17,27 +17,8 @@ class Login(Strict):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
 
-class NewUser(Login):
-    password: str = Field(min_length=12, max_length=256)
-    role: Literal["admin", "security_officer"] = "security_officer"
-
-class UserPatch(Strict):
-    role: Literal["admin", "security_officer"] | None = None
-    active: bool | None = None
-    password: str | None = Field(None, min_length=12, max_length=256)
-
-class DeviceInput(Strict):
-    id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
-    kind: Literal["inference_worker", "gate_controller"]
-    camera_id: str = Field("CAM-01", max_length=80)
-    gate_id: str = Field("GATE-01", max_length=80)
-
-class DevicePatch(Strict):
-    active: bool | None = None
-    rotate_key: bool = False
-
 class EventInput(InferenceEventIn):
-    model_version: str | None = Field(None, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
     raw_ocr_text: str | None = Field(None, max_length=64)
     detection_threshold: float | None = Field(None, ge=0, le=1)
     @field_validator("timestamp")
@@ -72,18 +53,6 @@ class RecognitionContext(Strict):
     @classmethod
     def aware(cls, value):
         return EventInput.aware(value)
-
-    @model_validator(mode="after")
-    def distinct_frames(self):
-        if len({r.frame_id for r in self.readings}) != len(self.readings):
-            raise ValueError("Frame identifiers must be distinct")
-        if len({r.timestamp for r in self.readings}) != len(self.readings):
-            raise ValueError("Capture times must be distinct")
-        if any(r.timestamp > self.triggered_at for r in self.readings):
-            raise ValueError("Readings cannot occur after the crossing")
-        if self.selected_frame_id and self.selected_frame_id not in {r.frame_id for r in self.readings}:
-            raise ValueError("Selected frame must be included in readings")
-        return self
 
 
 class RuntimeState(Strict):
@@ -128,7 +97,7 @@ class Start(Strict):
 
 class FailureInput(Strict):
     detection_id: int = Field(ge=1)
-    failure_type: Literal["DETECTION_FAILED", "OCR_FAILED", "OCR_LOW_CONFIDENCE", "INVALID_RESULT", "WORKER_TIMEOUT", "PUBLISH_FAILED"]
+    failure_type: Literal["DETECTION_FAILED", "OCR_FAILED", "INVALID_RESULT"]
     detection_status: str = Field(max_length=40)
     ocr_status: str = Field(max_length=40)
     timestamp: datetime
@@ -154,7 +123,3 @@ class WhitelistPatch(Strict):
 class Ack(Strict):
     status: Literal["acknowledged", "executed", "failed"]
     message: str = Field("", max_length=255)
-
-class Simulation(Strict):
-    plate: str = "KT 1234 US"
-    confidence_ocr: float = Field(0.95, ge=0, le=1)

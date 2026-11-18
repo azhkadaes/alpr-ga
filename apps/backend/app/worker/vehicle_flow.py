@@ -45,7 +45,6 @@ class FinalizedVehicle:
     track_id: int
     class_name: str
     crossed_at: datetime
-    response_ms: int
     winner: Candidate | None
     issue: str | None
     readings: tuple[Candidate, ...] = ()
@@ -180,7 +179,6 @@ class VehicleFlow:
             outcomes.append(FinalizedVehicle(
                 event_id=track.event_id, track_id=track.id, class_name=track.class_name,
                 crossed_at=timestamp,
-                response_ms=max(0, round((timestamp - (winner.timestamp if winner else timestamp)).total_seconds() * 1000)),
                 winner=winner, issue=issue, readings=tuple(track.candidates),
                 evidence=winner.observation["image"] if winner else track.evidence,
             ))

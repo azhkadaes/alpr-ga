@@ -33,9 +33,7 @@ export function failureLabel(type: string | null, ocrStatus?: string | null): st
       {
         DETECTION_FAILED: "Pelat belum berhasil ditemukan.",
         OCR_FAILED: "Teks pelat belum dapat dibaca dengan jelas.",
-        OCR_LOW_CONFIDENCE: "Keyakinan pembacaan pelat belum memenuhi batas.",
         WORKER_TIMEOUT: "Batas waktu pemrosesan terlampaui.",
-        PUBLISH_FAILED: "Hasil belum berhasil dikirim ke server.",
         INVALID_RESULT: "Hasil belum cukup untuk keputusan otomatis.",
       } as Record<string, string>
     )[type ?? ""] ?? "Perlintasan memerlukan pemeriksaan manual."
@@ -50,7 +48,6 @@ export function passageLabel(status: string): string {
         completed: "Pemrosesan selesai",
         failed: "Perlu verifikasi manual",
         timed_out: "Waktu pemrosesan habis",
-        duplicate: "Perlintasan sudah diproses",
       } as Record<string, string>
     )[status] ?? "Status belum tersedia"
   );

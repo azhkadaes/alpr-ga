@@ -1,8 +1,6 @@
-import os
 import time
-from pathlib import Path
-from dotenv import load_dotenv
 from app.worker.publisher import Publisher
+from app.worker.settings import WorkerSettings
 
 def cycle(client, device_id):
     client.request("POST", f"devices/{device_id}/heartbeat")
@@ -14,11 +12,13 @@ def cycle(client, device_id):
         print("SIMULATED opening:", command["id"])
 
 def main():
-    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-    client = Publisher(os.getenv("API_BASE_URL", "http://127.0.0.1:8000/api/v1"), os.environ["CONTROLLER_API_KEY"])
+    settings = WorkerSettings()
+    if not settings.controller_api_key:
+        raise SystemExit("CONTROLLER_API_KEY is required")
+    client = Publisher(settings.api_base_url, settings.controller_api_key)
     while True:
         try:
-            cycle(client, os.getenv("CONTROLLER_DEVICE_ID", "controller-01"))
+            cycle(client, settings.controller_device_id)
         except Exception:
             print("Controller communication failed; no unconfirmed command executed")
         time.sleep(1)

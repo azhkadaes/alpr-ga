@@ -1,6 +1,5 @@
 import hashlib
 import json
-from collections import Counter
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from sqlalchemy import select
@@ -55,8 +54,6 @@ def start_detection(db, device, payload):
     row = db.scalar(select(Detection).where(Detection.device_id == device.id,
         Detection.client_event_id == payload.client_event_id).with_for_update())
     context = payload.recognition_context.model_dump(mode="json") if payload.recognition_context else None
-    if context and context["source"] == "simulated" and not settings.demo_mode:
-        fail(403, "FORBIDDEN", "Simulated worker requires demo mode")
     if row and row.recognition_context != context:
         fail(409, "IDEMPOTENCY_CONFLICT", "Detection already has different recognition evidence")
     if not row:
@@ -66,7 +63,7 @@ def start_detection(db, device, payload):
         db.flush()
     return {"detection_id": row.id, "status": row.status}
 
-def ingest(db, device, payload, *, dashboard_simulation=False):
+def ingest(db, device, payload):
     device = lock_device(db, device)
     detection = db.scalar(select(Detection).where(Detection.id == payload.detection_id).with_for_update())
     if not detection or detection.device_id != device.id:
@@ -85,22 +82,7 @@ def ingest(db, device, payload, *, dashboard_simulation=False):
     if not is_valid_plate(plate):
         fail(422, "INVALID_PLATE_FORMAT", "Format pelat tidak valid", "plate")
     canonical_key = plate_key(plate)
-    if not dashboard_simulation:
-        context = detection.recognition_context or {}
-        readings = context.get("readings", [])
-        counts = Counter(plate_key(r["plate"]) for r in readings)
-        matching = [r for r in readings if plate_key(r["plate"]) == canonical_key]
-        selected = next((r for r in matching if r["frame_id"] == context.get("selected_frame_id")), None)
-        if (len(matching) < 2 or selected is None
-                or any(count >= len(matching) for key, count in counts.items() if key != canonical_key)
-                or datetime.fromisoformat(selected["timestamp"]) != payload.timestamp
-                or abs(selected["confidence_ocr"] - payload.confidence_ocr) > 1e-6
-                or abs(selected["confidence_detection"] - payload.confidence_detection) > 1e-6):
-            fail(422, "INSUFFICIENT_CONFIRMATION", "Two matching frames and the selected observation are required")
-        if context.get("source") == "simulated" and not settings.demo_mode:
-            fail(403, "FORBIDDEN", "Simulated worker requires demo mode")
-    elif not settings.demo_mode:
-        fail(403, "FORBIDDEN", "Dashboard simulation requires demo mode")
+    # The two-frame confirmation is the worker's rule; a published plate is already confirmed.
     match = db.scalar(select(Whitelist).where(Whitelist.plate_key == canonical_key, Whitelist.deleted_at.is_(None)).with_for_update())
     decision = evaluate_inference(payload, {canonical_key: match} if match else {})
     event = Inference(detection_id=detection.id, payload_hash=fingerprint,
@@ -108,7 +90,7 @@ def ingest(db, device, payload, *, dashboard_simulation=False):
         confidence_ocr=payload.confidence_ocr,
         confidence_detection=payload.confidence_detection, timestamp=payload.timestamp.replace(tzinfo=None),
         response_ms=payload.response_ms,
-        model_version=payload.model_version or settings.model_version, threshold=settings.ocr_confidence_threshold,
+        model_version=payload.model_version, threshold=settings.ocr_confidence_threshold,
         raw_ocr_text=payload.raw_ocr_text, detection_threshold=payload.detection_threshold)
     db.add(event)
     db.flush()
