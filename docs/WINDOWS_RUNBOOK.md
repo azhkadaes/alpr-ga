@@ -181,6 +181,64 @@ reconciliation. Never assume all crossings were recorded while disconnected.
 The minimum crop size and sharpness checks are conservative starting values and
 need validation on real camera samples.
 
+## Stand-in clip
+
+Until real gate footage exists, the demo uses a stand-in clip in the ignored
+`data/standin/` folder:
+
+- `data/standin/clip.mp4`: 1920×1080, 29.97 fps, 441 frames (14.7 s), H.264.
+  SHA-256 `6406D44872D8E81164B21F22940F8A7FFBE1E7EEBB933CECA6FDD4A6408F445C`.
+- `data/standin/ground-truth.csv`: the clip's passages in crossing order with
+  their expected plates (`crossing_order,expected_plate`).
+- `data/standin/source/pexels-3637915-uhd.mp4`: the unmodified download,
+  3840×2160, 29.97 fps, 68.1 s. SHA-256
+  `D3AEAD581716362E1877FE566D1C07AF820092D79979499A7E2EB57DD4007F72`.
+
+Source: "Traffic flow in the street of Indonesia" by Tom Fisk, Pexels video
+3637915, https://www.pexels.com/video/traffic-flow-in-the-street-of-indonesia-3637915/,
+downloaded through https://www.pexels.com/download/video/3637915/.
+Licence: the Pexels License (https://www.pexels.com/license/): "All photos and
+videos on Pexels are free to use", "Attribution is not required" and "You can
+modify the photos and videos from Pexels". It forbids redistributing the video
+on other stock platforms, so keep the files out of Git and do not republish them.
+
+The clip is source frames 1582–2022 (52.8 s to 67.5 s), cut to the pixel
+window x 1000–2919, y 600–1679 without scaling and re-encoded with OpenCV. The
+cut keeps the plates at their recorded size while the worker can decode at real
+speed; the 4K source decodes at only about 20 fps on this laptop. It starts
+after a motorcyclist whose front plate is hidden has passed and ends before
+another approaching motorcyclist reaches the line. The elevated camera looks
+along a two-way road; vehicles approaching the camera move down the frame.
+Three cars approach and pass a horizontal approach line at y = 0.65 of the
+frame:
+
+| Crossing order | Expected plate | Approximate crossing time in the clip |
+| --- | --- | --- |
+| 1 | B 1020 ZFN | 0.9 s |
+| 2 | B 2082 TKE | 4.4 s |
+| 3 | B 1134 RFW | 14.4 s |
+
+The plates were read by eye from full-resolution frames. Everything else in the
+clip leaves the camera (motorcycles, a green angkot) or never reaches that line.
+Calibrate the approach line for this clip with `camera-config` as a line from
+(0.1, 0.65) to (0.85, 0.65); vehicles moving down the frame cross it from the
+negative to the positive side. Stopping the line short of the right edge
+keeps out a motorcycle parked there, whose box straddles y = 0.65 and would
+otherwise produce false crossings. Check the passage count against the
+ground-truth file.
+
+Check that the vehicle detector, the plate detector and PaddleOCR run together
+on the GPU on this clip (it needs the real model settings in `apps/backend/.env`):
+
+```powershell
+$env:PYTHONPATH = "apps/backend"
+.\.venv-worker\Scripts\python.exe -m app.worker.gpu_check --clip data/standin/clip.mp4
+```
+
+It prints the plates read every 0.2 s, the peak GPU memory of each runtime, and
+the whole-GPU memory seen by `nvidia-smi`. The last measured result is in
+`docs/MODEL_CHECKPOINTS.md`.
+
 ## Simulated gate semantics
 
 The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware. Replayed or historical decisions never create commands.

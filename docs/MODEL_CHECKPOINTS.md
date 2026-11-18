@@ -36,9 +36,35 @@ A fine-tuning experiment from the active checkpoint (2026-09-29 to 2026-10-07) d
 
 Both runs used `imgsz=640`, `batch=1`, `optimizer=AdamW`, `lr0=0.0001`, `lrf=0.01`, `seed=42` and the CCTV augmentation preset. The CPU run starts from the GPU run's epoch-3 weights with a fresh optimizer schedule. The GPU run stopped when the Windows GPU driver reset (`nvlddmkm` errors, then `LiveKernelEvent 141`), consistent with a TDR timeout rather than CUDA out-of-memory; long GPU training on this laptop can trigger it. A CPU epoch takes about 8 hours. The training log of `yolo11m_dataset_archive-8` reports valid mAP50 0.861 / mAP50-95 0.752, but a dataset-snapshot mismatch was not ruled out, so these numbers are not a like-for-like comparison with the active checkpoint.
 
-## Plate detector
+## Plate detector (stand-in)
 
-Expected runtime path: `models/plate/best.pt`. No matching plate-detector checkpoint has been identified in the reference repository. Its `models/qr/best.pt` is a QR model, **not** a plate detector. Leave the plate path empty until a plate detector with known provenance and validation is supplied. Real inference requires both weight files and must fail closed if either is absent.
+- Status: **stand-in**. It is not the thesis's plate detector and its results are not Bab 4 results. The thesis's own trained plate detector replaces it by overwriting `models/plate/best.pt` (then updating this section, its SHA-256 and `MODEL_VERSION`); no code changes.
+- Runtime path: `models/plate/best.pt` (local file, excluded from Git by `/models/`).
+- Source: Hugging Face `morsetechlab/yolov11-license-plate-detection`, file `license-plate-finetune-v1s.pt` (the YOLOv11 small variant) at revision `251a30d7daedca065f56e04b0af04052c907c68f`: https://huggingface.co/morsetechlab/yolov11-license-plate-detection
+- Licence: AGPL-3.0, declared as `license: agpl-3.0` in the model card at that revision. The weights are a fine-tune of Ultralytics YOLOv11 on the Roboflow Universe dataset `license-plate-recognition-rxg4e`. AGPL-3.0 allows reuse and modification; software that serves the model over a network must offer its source under the same licence.
+- SHA-256: `95E50C25AB7066DD0CA5AEC18FA80349676DB08697780D1149576461174D2381` (matches the Hugging Face LFS object id).
+- Size: 19,173,715 bytes.
+- Task and classes: `detect`, one class `License_Plate`, which matches `PLATE_CLASS_NAMES` as `licenseplate`. Loads with Ultralytics 8.4.90.
+- Known limits from its model card: its reported metrics come from a test split that overlaps the training split, so they overstate accuracy; it was trained primarily on car plates, and motorcycle plates are not guaranteed.
+
+The reference repository's `models/qr/best.pt` is a QR model, **not** a plate detector. Real inference requires both weight files and fails closed if either is absent.
+
+`MODEL_VERSION` in `apps/backend/.env.example` names the three models together: `vehicle-yolo11m-e26cd675+plate-standin-yolo11s-95e50c25+ocr-ppocrv5-mobile-en` (each part is a model and the start of its SHA-256 where it has one file).
+
+## Same-process GPU check on the stand-in clip
+
+`python -m app.worker.gpu_check --clip data/standin/clip.mp4` loads the vehicle detector, the stand-in plate detector and PaddleOCR (`PP-OCRv5_mobile_det`, `en_PP-OCRv5_mobile_rec`) through the worker's own adapter in one process. It then runs them every 0.2 s on the stand-in clip described in `docs/WINDOWS_RUNBOOK.md`. Measured on 2026-11-18 with the NVIDIA RTX 3050 Ti Laptop GPU (4,096 MiB), Torch 2.6.0+cu124, Paddle 3.3.1:
+
+| Measure | MiB |
+| --- | --- |
+| Torch peak allocated / reserved | 233 / 270 |
+| Paddle peak allocated / reserved | 144 / 273 |
+| Whole GPU before loading the models (`nvidia-smi`) | 96 |
+| Whole GPU peak while running (`nvidia-smi`) | 688 |
+
+Torch and Paddle keep separate allocators, so the `nvidia-smi` figure is the one that counts against the 4 GB; Windows reports no per-process figure, so it is the whole GPU, which was otherwise idle (0 MiB). All three models fit with about 3.4 GB to spare.
+
+What the models read: plate readings for each of the clip's three approaching cars, `B 1020 ZFN` (7 readings at OCR confidence 0.94–0.98, plus one at 0.00), `B 2082 TKE` (3 readings, 0.94–0.98) and `B 1134 RFW` (8 readings as `B1134 RFW`/`B 1134 RFW`, 0.79–0.96, plus 2 misread as `B 1134 RFV`). There were also stray readings from partial or departing vehicles (for example `A1AA`, `ZH 103`, `B13EY`, `BT13ZFW`) and the rear plate `F 4996 EJ` of a departing motorcycle. Of the vehicle boxes sampled, which include parked and departing vehicles, 229 had no plate detected and 114 had a plate that OCR could not turn into a valid plate. A dry run of the worker's tracker (`VehicleFlow`) on the same clip, with the approach line from the runbook, gave four crossings: `B 1020 ZFN` twice, because the vehicle detector labelled the car both `truk` and `bis` and each label got its own track; `B 2082 TKE` once, as a recognition failure, because only one reading fell inside the confirmation window; and `B 1134 RFW` once. These are stand-in results, not Bab 4 results.
 
 ## QR detector
 
