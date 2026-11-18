@@ -353,7 +353,7 @@ credentials remain separate from human roles.
 
 Migration `0008` gives existing accounts `security_officer` because migration
 `0006` discarded prior role assignments. Explicitly assign an administrator via
-the local CLI before restarting the upgraded API. See `docs/THESIS_ALIGNMENT.md`.
+the local CLI before restarting the upgraded API.
 
 ### Worker communication and failures
 
