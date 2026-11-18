@@ -56,7 +56,7 @@ def test_a_passage_count_different_from_the_ground_truth_fails_the_run(seconds):
 def test_false_rejects_false_accepts_and_recognition_failures_are_counted_apart():
     rows = truth(("KT 1234 US", "Diterima"), ("KT 1 A", "Diterima"), ("KT 9999 AA", "Ditolak"),
                  ("KT 5 B", "Ditolak"))
-    report = system_report(rows, [passage(10, "Ditolak"), passage(20, None, None, None, "WORKER_TIMEOUT"),
+    report = system_report(rows, [passage(10, "Ditolak"), passage(20, None, None, None, "TIMED_OUT"),
                                   passage(30, "Diterima", "KT 9999 AA"), passage(40, "Ditolak", "KT 5 B")])
     assert report["false_rejects"] == 1 and report["entitled"] == 2
     assert report["false_accepts"] == 1 and report["not_entitled"] == 2
@@ -127,7 +127,7 @@ def test_ocr_and_threshold_modes_still_read_csv(tmp_path, capsys):
 def test_system_report_reads_one_run_from_the_database(system, tmp_path, capsys):
     from app.db.session import SessionLocal
     run = [passage(10), passage(20, "Ditolak", "KT 9999 AA", latency_ms=1500),
-           passage(30, None, None, None, "WORKER_TIMEOUT"), passage(40, "Ditolak", "KT 5 B", latency_ms=2300)]
+           passage(30, None, None, None, "TIMED_OUT"), passage(40, "Ditolak", "KT 5 B", latency_ms=2300)]
     earlier_run = passage(-3600)
     with SessionLocal() as db:
         for p in [*run, earlier_run]:
@@ -144,7 +144,7 @@ def test_system_report_reads_one_run_from_the_database(system, tmp_path, capsys)
     print(out)
     assert "Jumlah lintasan: 4; baris ground truth: 4" in out
     assert "Ketepatan keputusan: 3 dari 4 lintasan; 75,00%" in out
-    assert "Kegagalan pengenalan (WORKER_TIMEOUT)" in out
+    assert "Kegagalan pengenalan (TIMED_OUT)" in out
     assert "Kesalahan penolakan: 0 dari 2 kendaraan berhak" in out
     assert "500 ms / 1.500 ms" in out
     assert "2 dari 4; 50,00%" in out
