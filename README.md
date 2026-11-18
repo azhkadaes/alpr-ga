@@ -25,6 +25,7 @@ application database in development, tests, and deployment.
 - `docs/CONTRACT_MATRIX.md`: contract-to-code traceability
 - `docs/WINDOWS_RUNBOOK.md`: complete Windows setup and operating commands
 - `docs/RESEARCH_EVALUATION.md`: detection, OCR, decision, and latency evaluation
+- `docs/CODING_STANDARDS.md`: the rules every change is reviewed against
 - `docker/docker-compose.yml`: MySQL, migration, API, and frontend services
 
 ## Implemented behavior
@@ -46,6 +47,26 @@ application database in development, tests, and deployment.
   crossing, with at least two matching distinct-frame readings and selected evidence
 - Independent visible-page monitor polling at 500 ms, secondary data at 5 s,
   and whitelist at 30 s; current failures stay separate from historical results
+
+## Roles and permissions
+
+| Operation | Admin | Security Officer |
+| --- | --- | --- |
+| Monitor the current passage, recognition failures and device health | Yes | Yes |
+| View the access log, snapshots and gate commands | Yes | Yes |
+| Read the whitelist | Yes | Yes |
+| Add, edit, deactivate, delete or restore whitelist entries | Yes | No |
+| Manage accounts, roles or device keys | No | No |
+| Publish passages or acknowledge gate commands | No | No |
+
+The API enforces these rules on every request, not only in the dashboard; the
+dashboard also hides whitelist changes from Security Officers. Accounts, roles
+and device keys are managed only from the command line with `python -m app.cli`:
+`bootstrap` creates an Admin unless given `--role security_officer`, `set-role`
+revokes the account's sessions and refuses to demote the last active Admin, and
+`device` issues a new key that replaces the old one. Only the worker's device
+key can publish passages, and only the gate controller's can acknowledge gate
+commands.
 
 ## Start on Windows
 
