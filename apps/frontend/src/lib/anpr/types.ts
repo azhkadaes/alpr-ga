@@ -24,9 +24,6 @@ export interface InferenceEvent {
   responseMs: number;
 }
 
-/** Payload accepted by the future public API (id is assigned server-side). */
-export type InferenceEventInput = Omit<InferenceEvent, "id">;
-
 export interface WhitelistEntry {
   id: number;
   nomorPelat: string;
@@ -39,10 +36,7 @@ export interface WhitelistEntry {
 export type Decision = "Diterima" | "Ditolak";
 
 export type DecisionReason =
-  | "WHITELIST_MATCH"
-  | "PLATE_NOT_REGISTERED"
-  | "ENTRY_DISABLED"
-  | "LOW_CONFIDENCE";
+  "WHITELIST_MATCH" | "PLATE_NOT_REGISTERED" | "ENTRY_DISABLED" | "LOW_CONFIDENCE";
 
 export interface AccessLog {
   id: number;
@@ -59,18 +53,6 @@ export interface AccessLog {
   cameraId: string;
   snapshotUrl: string;
 }
-
-export interface EvaluationResult {
-  decision: Decision;
-  reason: DecisionReason;
-  whitelistVerified: boolean;
-  ownerName: string | null;
-  /** Log record ready to persist (id assigned by the store). */
-  log: Omit<AccessLog, "id">;
-}
-
-/** Minimum OCR confidence before a match is trusted. */
-export const OCR_CONFIDENCE_THRESHOLD = 0.7;
 
 export const REASON_LABEL: Record<DecisionReason, string> = {
   WHITELIST_MATCH: "Pelat terdaftar dan aktif",

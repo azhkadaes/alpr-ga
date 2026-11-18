@@ -1,0 +1,6 @@
+-r requirements.txt
+ultralytics==8.4.90
+opencv-python==4.12.0.88
+numpy==2.2.6
+paddleocr==3.7.0
+# scripts/setup-worker.ps1 installs Torch/Paddle GPU wheels from their official indexes.

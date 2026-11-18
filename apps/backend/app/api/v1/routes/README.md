@@ -1,9 +1,8 @@
 # API routes
 
-This folder contains the public FastAPI endpoints for the ALPR gate access system.
+- `accounts.py`: dashboard sessions, local users, and devices
+- `records.py`: whitelist, access logs, CSV export, and daily statistics
+- `runtime.py`: worker ingestion, failures, health, snapshots, and gate commands
 
-Planned modules:
-- inferences.py
-- logs.py
-- stats.py
-- whitelist.py
+Routes validate authentication and wire data. Decision and ingestion workflows
+remain in `app.services`.

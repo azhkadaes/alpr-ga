@@ -32,7 +32,6 @@ export function DecisionBadge({ decision, className }: { decision: Decision; cla
   );
 }
 
-
 export function WhitelistBadge({ verified }: { verified: boolean }) {
   return (
     <span
@@ -119,7 +118,9 @@ export function StatCard({
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {icon && (
-          <span className={cn("flex size-9 items-center justify-center rounded-lg", TONE_CLASS[tone])}>
+          <span
+            className={cn("flex size-9 items-center justify-center rounded-lg", TONE_CLASS[tone])}
+          >
             {icon}
           </span>
         )}

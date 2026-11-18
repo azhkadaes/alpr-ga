@@ -1,10 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, MinusCircle, Pencil, Plus, Search, ShieldCheck, Trash2, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  MinusCircle,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { StatCard } from "@/components/anpr/indicators";
+import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -27,9 +37,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useAnpr } from "@/lib/anpr/store";
-import { isValidPlate, normalizePlate } from "@/lib/anpr/evaluate";
+import { normalizePlate } from "@/lib/anpr/evaluate";
 import type { WhitelistEntry } from "@/lib/anpr/types";
 import { cn } from "@/lib/utils";
 
@@ -60,9 +77,11 @@ interface FormState {
 }
 
 const EMPTY: FormState = { nomorPelat: "", namaPemilik: "", catatan: "", status: true };
+const PAGE_SIZE = 10;
 
 function WhitelistPage() {
   const {
+    user,
     whitelist,
     addWhitelist,
     updateWhitelist,
@@ -71,23 +90,36 @@ function WhitelistPage() {
     toggleWhitelist,
     plateExists,
   } = useAnpr();
+  const canManage = user.role === "admin";
 
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<WhitelistEntry | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [toDelete, setToDelete] = useState<WhitelistEntry | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [pendingToggles, setPendingToggles] = useState<Set<number>>(() => new Set());
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return whitelist.filter(
       (w) =>
-        !q ||
-        w.nomorPelat.toLowerCase().includes(q) ||
-        w.namaPemilik.toLowerCase().includes(q),
+        !q || w.nomorPelat.toLowerCase().includes(q) || w.namaPemilik.toLowerCase().includes(q),
     );
   }, [whitelist, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleEntries = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const firstVisible = filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
+  const lastVisible = Math.min(currentPage * PAGE_SIZE, filtered.length);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const stats = useMemo(
     () => ({
@@ -97,6 +129,16 @@ function WhitelistPage() {
     }),
     [whitelist],
   );
+
+  function updateField<K extends keyof FormState>(field: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
 
   function openCreate() {
     setEditing(null);
@@ -121,7 +163,7 @@ function WhitelistPage() {
     const next: Partial<Record<keyof FormState, string>> = {};
     const plate = normalizePlate(form.nomorPelat);
     if (!plate) next.nomorPelat = "Nomor pelat wajib diisi.";
-    else if (!isValidPlate(plate)) next.nomorPelat = "Format pelat tidak valid. Contoh: KT 1234 US";
+    else if (plate.length > 15) next.nomorPelat = "Maksimal 15 karakter.";
     else if (plateExists(plate, editing?.id)) next.nomorPelat = "Nomor pelat sudah terdaftar.";
 
     if (!form.namaPemilik.trim()) next.namaPemilik = "Nama pemilik wajib diisi.";
@@ -132,7 +174,7 @@ function WhitelistPage() {
     return Object.keys(next).length === 0;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validate()) return;
     const payload = {
@@ -141,24 +183,58 @@ function WhitelistPage() {
       catatan: form.catatan.trim() || undefined,
       status: form.status,
     };
-    if (editing) {
-      updateWhitelist(editing.id, payload);
-      toast.success(`${payload.nomorPelat} diperbarui`);
-    } else {
-      addWhitelist(payload);
-      toast.success(`${payload.nomorPelat} ditambahkan ke whitelist`);
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateWhitelist(editing.id, payload);
+        toast.success(`${payload.nomorPelat} diperbarui`);
+      } else {
+        await addWhitelist(payload);
+        toast.success(`${payload.nomorPelat} ditambahkan ke whitelist`);
+      }
+      setDialogOpen(false);
+    } catch {
+      /* Store displays the API error; keep form open. */
+    } finally {
+      setSaving(false);
     }
-    setDialogOpen(false);
   }
 
-  function confirmDelete() {
+  async function handleToggle(entry: WhitelistEntry) {
+    setPendingToggles((current) => new Set(current).add(entry.id));
+    try {
+      await toggleWhitelist(entry.id);
+    } catch {
+      /* Store displays the API error. */
+    } finally {
+      setPendingToggles((current) => {
+        const next = new Set(current);
+        next.delete(entry.id);
+        return next;
+      });
+    }
+  }
+
+  async function confirmDelete() {
     if (!toDelete) return;
     const entry = toDelete;
-    removeWhitelist(entry.id);
-    setToDelete(null);
-    toast.success(`${entry.nomorPelat} dihapus`, {
-      action: { label: "Batalkan", onClick: () => restoreWhitelist(entry) },
-    });
+    setDeleting(true);
+    try {
+      await removeWhitelist(entry.id);
+      setToDelete(null);
+      toast.success(`${entry.nomorPelat} dihapus`, {
+        action: {
+          label: "Batalkan",
+          onClick: () => {
+            void restoreWhitelist(entry).catch(() => {});
+          },
+        },
+      });
+    } catch {
+      /* Store displays the API error. */
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -166,27 +242,61 @@ function WhitelistPage() {
       title="Whitelist Kendaraan"
       subtitle="Kendaraan yang berhak melewati gerbang"
       actions={
-        <Button onClick={openCreate} className="min-h-11 gap-2">
-          <Plus className="size-4" aria-hidden />
-          <span className="hidden sm:inline">Tambah Kendaraan</span>
-        </Button>
+        canManage ? (
+          <Button
+            onClick={openCreate}
+            variant="outline"
+            size="sm"
+            aria-label="Tambah kendaraan ke whitelist"
+            className="min-h-11 gap-2 rounded-lg font-medium shadow-none hover:shadow-none"
+          >
+            <Plus className="size-4" aria-hidden />
+            <span className="sm:hidden">Tambah</span>
+            <span className="hidden sm:inline">Tambah Kendaraan</span>
+          </Button>
+        ) : null
       }
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Total kendaraan" value={stats.total} icon={<Users className="size-4" aria-hidden />} />
-          <StatCard label="Status aktif" value={stats.aktif} tone="success" icon={<ShieldCheck className="size-4" aria-hidden />} />
-          <StatCard label="Status nonaktif" value={stats.nonaktif} tone="warning" icon={<MinusCircle className="size-4" aria-hidden />} />
+          <StatCard
+            label="Total kendaraan"
+            value={stats.total}
+            icon={<Users className="size-4" aria-hidden />}
+          />
+          <StatCard
+            label="Status aktif"
+            value={stats.aktif}
+            tone="success"
+            icon={<ShieldCheck className="size-4" aria-hidden />}
+          />
+          <StatCard
+            label="Status nonaktif"
+            value={stats.nonaktif}
+            tone="warning"
+            icon={<MinusCircle className="size-4" aria-hidden />}
+          />
         </div>
 
         <div className="rounded-xl border bg-card">
           <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Daftar Whitelist</h2>
+            <div>
+              <h2 className="text-sm font-semibold">Daftar Whitelist</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground" role="status" aria-live="polite">
+                Menampilkan {filtered.length} dari {whitelist.length} kendaraan
+              </p>
+            </div>
             <div className="relative ml-auto w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Cari pelat atau pemilik..."
                 aria-label="Cari kendaraan"
                 className="pl-9"
@@ -194,8 +304,11 @@ function WhitelistPage() {
             </div>
           </div>
 
+          <p className="border-b px-4 py-2 text-xs text-muted-foreground sm:hidden">
+            Geser tabel ke samping untuk melihat kolom lainnya.
+          </p>
           <div className="overflow-x-auto">
-            <Table>
+            <Table className="min-w-[620px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-14">ID</TableHead>
@@ -203,14 +316,16 @@ function WhitelistPage() {
                   <TableHead>Nama Pemilik</TableHead>
                   <TableHead className="hidden lg:table-cell">Catatan</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  {canManage && <TableHead className="text-right">Aksi</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((entry) => (
+                {visibleEntries.map((entry) => (
                   <TableRow key={entry.id}>
                     <TableCell className="font-mono text-muted-foreground">#{entry.id}</TableCell>
-                    <TableCell className="whitespace-nowrap font-mono font-semibold">{entry.nomorPelat}</TableCell>
+                    <TableCell className="whitespace-nowrap font-mono font-semibold">
+                      {entry.nomorPelat}
+                    </TableCell>
                     <TableCell>{entry.namaPemilik}</TableCell>
                     <TableCell className="hidden max-w-56 truncate text-muted-foreground lg:table-cell">
                       {entry.catatan ?? "—"}
@@ -218,14 +333,20 @@ function WhitelistPage() {
                     <TableCell>
                       <button
                         type="button"
-                        onClick={() => toggleWhitelist(entry.id)}
+                        onClick={() => void handleToggle(entry)}
+                        disabled={!canManage || pendingToggles.has(entry.id)}
+                        aria-busy={pendingToggles.has(entry.id)}
                         aria-pressed={entry.status}
-                        aria-label={`Ubah status ${entry.nomorPelat}`}
+                        aria-label={
+                          canManage
+                            ? `${entry.status ? "Nonaktifkan" : "Aktifkan"} ${entry.nomorPelat}`
+                            : `${entry.nomorPelat}: ${entry.status ? "Aktif" : "Nonaktif"}`
+                        }
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
+                          "inline-flex min-h-9 min-w-24 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 motion-reduce:transition-none",
                           entry.status
-                            ? "bg-success-muted text-success hover:bg-success-muted/70"
-                            : "bg-muted text-muted-foreground hover:bg-muted/70",
+                            ? "border-success/30 bg-success-muted text-success hover:bg-success-muted/70"
+                            : "border-border bg-muted text-muted-foreground hover:bg-muted/70",
                         )}
                       >
                         {entry.status ? (
@@ -236,47 +357,98 @@ function WhitelistPage() {
                         {entry.status ? "Aktif" : "Nonaktif"}
                       </button>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="min-h-11 min-w-11"
-                          onClick={() => openEdit(entry)}
-                          aria-label={`Ubah data ${entry.nomorPelat}`}
-                        >
-                          <Pencil className="size-4" aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="min-h-11 min-w-11 text-danger hover:text-danger"
-                          onClick={() => setToDelete(entry)}
-                          aria-label={`Hapus ${entry.nomorPelat}`}
-                        >
-                          <Trash2 className="size-4" aria-hidden />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canManage && (
+                      <TableCell className="py-1">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="min-h-11 min-w-11"
+                            onClick={() => openEdit(entry)}
+                            aria-label={`Ubah data ${entry.nomorPelat}`}
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="min-h-11 min-w-11 text-danger hover:text-danger"
+                            onClick={() => setToDelete(entry)}
+                            aria-label={`Hapus ${entry.nomorPelat}`}
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                      {whitelist.length === 0
-                        ? "Belum ada kendaraan terdaftar."
-                        : "Tidak ada data yang sesuai dengan pencarian."}
+                    <TableCell colSpan={canManage ? 6 : 5} className="px-4 py-12 text-center">
+                      <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+                        <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                          <Search className="size-5" aria-hidden />
+                        </div>
+                        <p className="text-sm font-medium text-foreground">
+                          {whitelist.length === 0
+                            ? "Belum ada kendaraan terdaftar"
+                            : "Kendaraan tidak ditemukan"}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {whitelist.length === 0
+                            ? canManage
+                              ? "Tambahkan kendaraan untuk mulai mengelola akses whitelist."
+                              : "Hubungi Admin untuk mendaftarkan kendaraan."
+                            : "Coba kata kunci lain atau bersihkan pencarian."}
+                        </p>
+                        {whitelist.length === 0 && canManage ? (
+                          <Button variant="outline" onClick={openCreate} className="mt-2">
+                            <Plus className="size-4" aria-hidden />
+                            Tambah kendaraan
+                          </Button>
+                        ) : whitelist.length > 0 ? (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setSearch("");
+                              setPage(1);
+                            }}
+                            className="mt-2"
+                          >
+                            Bersihkan pencarian
+                          </Button>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </div>
+          {filtered.length > PAGE_SIZE && (
+            <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-center text-sm text-muted-foreground sm:text-left">
+                Menampilkan {firstVisible}–{lastVisible} dari {filtered.length} kendaraan
+              </p>
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                className="mx-auto sm:mx-0"
+              />
+            </div>
+          )}
         </div>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          if (!saving) setDialogOpen(open);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
           <form onSubmit={handleSubmit} noValidate>
             <DialogHeader>
               <DialogTitle>{editing ? "Ubah Kendaraan" : "Tambah Kendaraan"}</DialogTitle>
@@ -291,15 +463,18 @@ function WhitelistPage() {
                 <Input
                   id="nomorPelat"
                   value={form.nomorPelat}
-                  maxLength={12}
-                  onChange={(e) => setForm({ ...form, nomorPelat: e.target.value.toUpperCase() })}
+                  maxLength={15}
+                  disabled={saving}
+                  onChange={(e) => updateField("nomorPelat", e.target.value.toUpperCase())}
                   placeholder="KT 1234 US"
                   className="font-mono uppercase"
                   aria-invalid={Boolean(errors.nomorPelat)}
                   aria-describedby={errors.nomorPelat ? "err-pelat" : undefined}
                 />
                 {errors.nomorPelat && (
-                  <p id="err-pelat" className="text-sm text-danger">{errors.nomorPelat}</p>
+                  <p id="err-pelat" className="text-sm text-danger">
+                    {errors.nomorPelat}
+                  </p>
                 )}
               </div>
 
@@ -309,13 +484,16 @@ function WhitelistPage() {
                   id="namaPemilik"
                   value={form.namaPemilik}
                   maxLength={80}
-                  onChange={(e) => setForm({ ...form, namaPemilik: e.target.value })}
+                  disabled={saving}
+                  onChange={(e) => updateField("namaPemilik", e.target.value)}
                   placeholder="Budi Santoso"
                   aria-invalid={Boolean(errors.namaPemilik)}
                   aria-describedby={errors.namaPemilik ? "err-nama" : undefined}
                 />
                 {errors.namaPemilik && (
-                  <p id="err-nama" className="text-sm text-danger">{errors.namaPemilik}</p>
+                  <p id="err-nama" className="text-sm text-danger">
+                    {errors.namaPemilik}
+                  </p>
                 )}
               </div>
 
@@ -325,47 +503,73 @@ function WhitelistPage() {
                   id="catatan"
                   value={form.catatan}
                   maxLength={140}
-                  onChange={(e) => setForm({ ...form, catatan: e.target.value })}
+                  disabled={saving}
+                  aria-invalid={Boolean(errors.catatan)}
+                  aria-describedby={errors.catatan ? "err-catatan" : undefined}
+                  onChange={(e) => updateField("catatan", e.target.value)}
                   placeholder="Kendaraan dinas"
                 />
-                {errors.catatan && <p className="text-sm text-danger">{errors.catatan}</p>}
+                {errors.catatan && (
+                  <p id="err-catatan" className="text-sm text-danger">
+                    {errors.catatan}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between rounded-lg border bg-surface px-3 py-2.5">
                 <div>
-                  <Label htmlFor="status" className="cursor-pointer">Status aktif</Label>
-                  <p className="text-xs text-muted-foreground">Nonaktif = akses ditolak di gerbang.</p>
+                  <Label htmlFor="status" className="cursor-pointer">
+                    Status aktif
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Nonaktif = akses ditolak di gerbang.
+                  </p>
                 </div>
                 <Switch
                   id="status"
                   checked={form.status}
-                  onCheckedChange={(v) => setForm({ ...form, status: v })}
+                  onCheckedChange={(v) => updateField("status", v)}
+                  disabled={saving}
                 />
               </div>
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDialogOpen(false)}
+                disabled={saving}
+              >
                 Batal
               </Button>
-              <Button type="submit">{editing ? "Simpan Perubahan" : "Tambah"}</Button>
+              <Button type="submit" disabled={saving} aria-busy={saving}>
+                {saving ? "Menyimpan…" : editing ? "Simpan Perubahan" : "Tambah Kendaraan"}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={Boolean(toDelete)} onOpenChange={(open) => !open && setToDelete(null)}>
+      <AlertDialog
+        open={Boolean(toDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setToDelete(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus {toDelete?.nomorPelat}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Kendaraan milik {toDelete?.namaPemilik} akan dihapus dari whitelist dan otomatis
-              ditolak di gerbang. Tindakan ini bisa dibatalkan lewat notifikasi.
+              Kendaraan milik {toDelete?.namaPemilik} akan dihapus dari whitelist. Pembatalan
+              tersedia melalui notifikasi setelah penghapusan berhasil.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>Hapus</AlertDialogAction>
+            <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} disabled={deleting}>
+              {deleting ? "Menghapus…" : "Hapus kendaraan"}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -1,8 +1,6 @@
 /** Deterministic formatting helpers (no locale surprises between SSR and client). */
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

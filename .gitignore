@@ -8,12 +8,14 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.npm-cache/
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .env
 data/
+/models/
 dist
 dist-ssr
 .output
@@ -36,3 +38,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.venv-worker/
+
+# Thesis manuscripts and local agent config
+/undergrad-thesis-azhka.docx
+/Draft_Revisi_Bab_3_dan_Bab_4_ALPR.docx
+.codex/

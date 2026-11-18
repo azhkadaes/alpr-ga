@@ -46,6 +46,39 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const incoming = new URL(request.url);
+    const proxyTarget =
+      typeof process !== "undefined" ? process.env["API_PROXY_TARGET"] : undefined;
+    if (proxyTarget && incoming.pathname.startsWith("/api/")) {
+      const upstream = new URL(proxyTarget);
+      upstream.pathname = incoming.pathname;
+      upstream.search = incoming.search;
+      const headers = new Headers(request.headers);
+      for (const header of ["host", "connection", "keep-alive", "transfer-encoding", "upgrade"])
+        headers.delete(header);
+      try {
+        const init: RequestInit & { duplex: "half" } = {
+          method: request.method,
+          headers,
+          redirect: "manual",
+          duplex: "half",
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+        };
+        if (request.method !== "GET" && request.method !== "HEAD") init.body = request.body;
+        return await fetch(upstream, init);
+      } catch {
+        return Response.json(
+          {
+            error: {
+              code: "NETWORK_ERROR",
+              message: "Server API belum dapat dihubungi",
+              field: null,
+            },
+          },
+          { status: 503 },
+        );
+      }
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

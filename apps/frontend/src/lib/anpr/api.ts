@@ -3,21 +3,26 @@
  *
  * This is the single place where the backend's snake_case payloads are mapped
  * to the camelCase shapes the UI already uses. Nothing else in the app should
- * call `fetch`. Today the UI still reads from the local store; switching to the
- * backend means calling these functions from `store.tsx` — no component changes.
+ * call `fetch`. The store uses these functions to read persisted backend data.
  */
 
-import type { AccessLog, Decision, InferenceEvent, InferenceEventInput, WhitelistEntry } from "./types";
+import type { AccessLog, Decision, InferenceEvent, WhitelistEntry } from "./types";
 
 export const API_BASE_URL: string =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "/api/v1";
 
 export type ApiErrorCode =
+  | "FORBIDDEN"
+  | "CONFLICT"
+  | "EVENT_CLOSED"
+  | "SNAPSHOT_EXPIRED"
+  | "IDEMPOTENCY_CONFLICT"
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
   | "NOT_FOUND"
   | "PLATE_DUPLICATE"
   | "INVALID_PLATE_FORMAT"
+  | "INSUFFICIENT_CONFIRMATION"
   | "RATE_LIMITED"
   | "INTERNAL_ERROR"
   | "NETWORK_ERROR";
@@ -40,6 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
+      credentials: "include",
       ...init,
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
@@ -52,8 +58,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const payload: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const err = (payload as { error?: { code?: ApiErrorCode; message?: string; field?: string } } | null)
-      ?.error;
+    const err = (
+      payload as { error?: { code?: ApiErrorCode; message?: string; field?: string } } | null
+    )?.error;
     throw new ApiError(
       err?.code ?? "INTERNAL_ERROR",
       err?.message ?? "Terjadi kesalahan pada server",
@@ -117,12 +124,6 @@ export interface DailyStats {
   accepted: number;
   rejected: number;
   avgResponseMs: number;
-}
-
-export interface WhitelistStats {
-  total: number;
-  aktif: number;
-  nonaktif: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -220,23 +221,79 @@ const logParams = (query: LogQuery) => ({
 });
 
 export const api = {
-  /** POST /inferences — used by the ANPR device; also backs "Simulasi Scan". */
-  async createInference(input: InferenceEventInput): Promise<InferenceResult> {
-    const w = await request<{ event: WireEvent; log: WireLog; gate_open: boolean }>("/inferences", {
-      method: "POST",
-      body: JSON.stringify({
-        plate: input.plate,
-        confidence_ocr: input.confidenceOcr,
-        confidence_detection: input.confidenceDetection,
-        timestamp: input.timestamp,
-        camera_id: input.cameraId,
-        snapshot_url: input.snapshotUrl,
-        response_ms: input.responseMs,
-      }),
-    });
+  me: (signal?: AbortSignal) => request<User>("/auth/me", { signal: signal ?? null }),
+  login: (username: string, password: string) =>
+    request<User>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  logout: () => request<void>("/auth/logout", { method: "POST" }),
+  async monitor(signal?: AbortSignal): Promise<MonitorState> {
+    const w = await request<WireMonitor>("/monitor/current", { signal: signal ?? null });
+    const passage = w.current_passage;
+    return {
+      checkedAt: w.checked_at,
+      currentPassage: passage
+        ? {
+            id: passage.id,
+            cameraId: passage.camera_id,
+            status: passage.status,
+            startedAt: passage.started_at,
+            inferenceId: passage.inference_id,
+            failureType: passage.failure_type,
+            ocrStatus: passage.ocr_status,
+            snapshotUrl: passage.snapshot_url,
+            commandStatus: passage.command_status,
+            confirmationCount: passage.confirmation_count,
+            source: passage.recognition_context?.source ?? null,
+          }
+        : null,
+      lastResult: w.last_result
+        ? {
+            event: toEvent(w.last_result.event),
+            log: toLog(w.last_result.log),
+            gateOpen: w.last_result.gate_open,
+          }
+        : null,
+      devices: w.devices.map(toHealth),
+    };
+  },
+  health: async (): Promise<DeviceHealth[]> =>
+    (await request<WireHealth[]>("/devices/health")).map(toHealth),
+  failures: async (signal?: AbortSignal): Promise<FailureEvent[]> =>
+    (await request<WireFailure[]>("/inference-failures", { signal: signal ?? null })).map((w) => ({
+      id: w.id,
+      cameraId: w.camera_id,
+      failureType: w.failure_type,
+      timestamp: w.timestamp,
+    })),
+  commands: async (signal?: AbortSignal): Promise<GateCommand[]> =>
+    (await request<WireCommand[]>("/gate-commands", { signal: signal ?? null })).map((w) => ({
+      id: w.id,
+      inferenceId: w.inference_id,
+      status: w.status,
+      issuedAt: w.issued_at,
+    })),
+  displayed: (id: number) => request<void>(`/inferences/${id}/displayed`, { method: "POST" }),
+  async simulate(plate?: string): Promise<InferenceResult> {
+    const w = await request<{ event: WireEvent; log: WireLog; gate_open: boolean }>(
+      "/demo/inferences",
+      { method: "POST", body: JSON.stringify(plate ? { plate } : {}) },
+    );
     return { event: toEvent(w.event), log: toLog(w.log), gateOpen: w.gate_open };
   },
-
+  users: () => request<User[]>("/users"),
+  createUser: (username: string, password: string) =>
+    request<User>("/users", { method: "POST", body: JSON.stringify({ username, password }) }),
+  updateUser: (id: number, active: boolean) =>
+    request<User>(`/users/${id}`, { method: "PATCH", body: JSON.stringify({ active }) }),
+  devices: () => request<DeviceRecord[]>("/devices"),
+  rotateDevice: (id: string) =>
+    request<DeviceRecord>(`/devices/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ rotate_key: true }),
+    }),
+  createDevice: (id: string, kind: string) =>
+    request<DeviceRecord>("/devices", { method: "POST", body: JSON.stringify({ id, kind }) }),
+  updateDevice: (id: string, active: boolean) =>
+    request<DeviceRecord>(`/devices/${id}`, { method: "PATCH", body: JSON.stringify({ active }) }),
   /** GET /inferences/latest — live feed + latest result cards. */
   async latestInference(): Promise<InferenceResult | null> {
     const w = await request<{ event: WireEvent; log: WireLog; gate_open: boolean } | undefined>(
@@ -246,11 +303,14 @@ export const api = {
   },
 
   /** GET /logs — access log table, filters, pagination. */
-  async listLogs(query: LogQuery = {}): Promise<Page<AccessLog>> {
-    return toPage(await request<WirePage<WireLog>>(`/logs${qs(logParams(query))}`), toLog);
+  async listLogs(query: LogQuery = {}, signal?: AbortSignal): Promise<Page<AccessLog>> {
+    return toPage(
+      await request<WirePage<WireLog>>(`/logs${qs(logParams(query))}`, { signal: signal ?? null }),
+      toLog,
+    );
   },
 
-  /** GET /logs/{id} — detail drawer. */
+  /** GET /logs/{log_id} — refresh the selected log before showing its detail. */
   async getLog(id: number): Promise<AccessLog> {
     return toLog(await request<WireLog>(`/logs/${id}`));
   },
@@ -261,14 +321,14 @@ export const api = {
   },
 
   /** GET /stats/daily — monitor stat cards. */
-  async dailyStats(date?: string): Promise<DailyStats> {
+  async dailyStats(date?: string, signal?: AbortSignal): Promise<DailyStats> {
     const w = await request<{
       date: string;
       total_scans: number;
       accepted: number;
       rejected: number;
       avg_response_ms: number;
-    }>(`/stats/daily${qs({ date })}`);
+    }>(`/stats/daily${qs({ date })}`, { signal: signal ?? null });
     return {
       date: w.date,
       totalScans: w.total_scans,
@@ -281,16 +341,13 @@ export const api = {
   /** GET /whitelist — whitelist table. */
   async listWhitelist(
     query: { q?: string; status?: boolean; page?: number; pageSize?: number } = {},
+    signal?: AbortSignal,
   ): Promise<Page<WhitelistEntry>> {
     const w = await request<WirePage<WireWhitelist>>(
       `/whitelist${qs({ q: query.q, status: query.status, page: query.page, page_size: query.pageSize })}`,
+      { signal: signal ?? null },
     );
     return toPage(w, toWhitelist);
-  },
-
-  /** GET /whitelist/stats — the three stat cards. */
-  whitelistStats(): Promise<WhitelistStats> {
-    return request<WhitelistStats>("/whitelist/stats");
   },
 
   /** POST /whitelist — "Tambah Kendaraan" dialog. */
@@ -302,16 +359,30 @@ export const api = {
       }),
     );
   },
+  async restoreWhitelist(entry: WhitelistEntry): Promise<WhitelistEntry> {
+    return toWhitelist(
+      await request<WireWhitelist>("/whitelist", {
+        method: "POST",
+        body: JSON.stringify({ ...fromWhitelist(entry), id: entry.id }),
+      }),
+    );
+  },
 
   /** PATCH /whitelist/{id} — edit dialog and the status toggle. */
-  async updateWhitelist(id: number, data: Partial<Omit<WhitelistEntry, "id">>): Promise<WhitelistEntry> {
+  async updateWhitelist(
+    id: number,
+    data: Partial<Omit<WhitelistEntry, "id">>,
+  ): Promise<WhitelistEntry> {
     const body: Record<string, unknown> = {};
     if (data.nomorPelat !== undefined) body["nomor_pelat"] = data.nomorPelat;
     if (data.namaPemilik !== undefined) body["nama_pemilik"] = data.namaPemilik;
     if (data.status !== undefined) body["status"] = data.status;
     if (data.catatan !== undefined) body["catatan"] = data.catatan ?? null;
     return toWhitelist(
-      await request<WireWhitelist>(`/whitelist/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+      await request<WireWhitelist>(`/whitelist/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
     );
   },
 
@@ -325,3 +396,116 @@ export const api = {
     return request<void>("/demo/reset", { method: "POST" });
   },
 };
+
+export interface User {
+  id: number;
+  username: string;
+  role: "admin" | "security_officer";
+  active: boolean;
+  demo_mode?: boolean;
+}
+interface WireHealth {
+  device_id: string;
+  camera_id: string;
+  kind: string;
+  status: string;
+  last_heartbeat?: string | null;
+  runtime?: RuntimeState | null;
+  runtime_reported_at?: string | null;
+}
+export interface DeviceHealth {
+  deviceId: string;
+  cameraId: string;
+  kind: string;
+  status: string;
+  lastHeartbeat?: string | null;
+  runtime?: RuntimeState | null;
+  runtimeReportedAt?: string | null;
+}
+export interface RuntimeState {
+  state: "starting" | "ready" | "blocked" | "degraded" | "stopped";
+  code: string;
+  camera_state: "waiting" | "streaming" | "disconnected" | "simulated";
+  last_frame_at?: string | null;
+  torch_gpu: boolean;
+  paddle_gpu: boolean;
+}
+export interface CurrentPassage {
+  id: number;
+  cameraId: string;
+  status: string;
+  startedAt: string;
+  inferenceId: number | null;
+  failureType: string | null;
+  ocrStatus: string | null;
+  snapshotUrl: string | null;
+  commandStatus: string | null;
+  confirmationCount: number | null;
+  source: "real" | "simulated" | null;
+}
+export interface MonitorState {
+  checkedAt: string;
+  currentPassage: CurrentPassage | null;
+  lastResult: InferenceResult | null;
+  devices: DeviceHealth[];
+}
+interface WireMonitor {
+  checked_at: string;
+  current_passage: {
+    id: number;
+    camera_id: string;
+    status: string;
+    started_at: string;
+    inference_id: number | null;
+    failure_type: string | null;
+    ocr_status: string | null;
+    snapshot_url: string | null;
+    command_status: string | null;
+    confirmation_count: number | null;
+    recognition_context: { source: "real" | "simulated" } | null;
+  } | null;
+  last_result: { event: WireEvent; log: WireLog; gate_open: boolean } | null;
+  devices: WireHealth[];
+}
+const toHealth = (w: WireHealth): DeviceHealth => ({
+  deviceId: w.device_id,
+  cameraId: w.camera_id,
+  kind: w.kind,
+  status: w.status,
+  lastHeartbeat: w.last_heartbeat ?? null,
+  runtime: w.runtime ?? null,
+  runtimeReportedAt: w.runtime_reported_at ?? null,
+});
+interface WireFailure {
+  id: number;
+  camera_id: string;
+  failure_type: string;
+  timestamp: string;
+}
+export interface FailureEvent {
+  id: number;
+  cameraId: string;
+  failureType: string;
+  timestamp: string;
+}
+interface WireCommand {
+  id: string;
+  inference_id: number;
+  status: string;
+  issued_at: string;
+}
+export interface GateCommand {
+  id: string;
+  inferenceId: number;
+  status: string;
+  issuedAt: string;
+}
+export interface DeviceRecord {
+  id: string;
+  kind: string;
+  active: boolean;
+  api_key?: string;
+}
+export function snapshotUrl(url: string): string {
+  return url.startsWith("/api/v1/") ? `${API_BASE_URL}${url.slice(7)}` : url;
+}

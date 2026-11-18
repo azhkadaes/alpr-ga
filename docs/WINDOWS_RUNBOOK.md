@@ -1,0 +1,207 @@
+# Windows development and operation
+
+## Prerequisites
+
+Install Python 3.13 for the native worker profile, Node.js 22.14+, Git, Docker
+Desktop, and an NVIDIA driver compatible with both GPU runtimes. The containers
+use MySQL 8.4 and Python 3.12 for the API. GPU worker dependencies remain native
+on Windows. Both engines must execute on GPU in the same process.
+
+## Configure
+
+Copy `apps/backend/.env.example` to `apps/backend/.env`. The API, worker, and
+controller resolve that file regardless of the current working directory. Keep
+real passwords, device keys, RTSP credentials, and weights outside Git. Use an
+RTSP URL through `CCTV_SOURCE`; it is read only by the native inference worker.
+For local inference, place approved weights at repository-root
+`models/vehicle/best.pt` and `models/plate/best.pt`. The `models/` directory is
+ignored by Git. Worker model paths resolve relative to the repository root even
+when the worker starts from another directory.
+
+## Containerized application
+
+From the repository root, copy `docker/.env.example` to `docker/.env`, set unique
+URL-safe database passwords and the allowed browser origin, then run:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml up --build -d frontend
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli bootstrap --username operator
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli device --device-id worker-01 --kind inference_worker
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli device --device-id controller-01 --kind gate_controller
+```
+
+Open `http://localhost:5173`. Database health, the one-shot migration, API
+readiness, and frontend startup run in that order. `BACKEND_PORT` and
+`FRONTEND_PORT` change host ports when needed; update `ALLOWED_ORIGINS` to match.
+The production Node server proxies `/api/` to the backend internally, including
+session cookies and authenticated snapshots. The database is not host-published.
+Named volumes retain MySQL data and snapshots across ordinary restarts. Back up
+both before any real upgrade. Removing volumes destroys their data.
+
+`DEMO_MODE=false` is the container default. Set it to true only for synthetic
+worker/dashboard checks. Never point acceptance tests at a live database.
+
+For a disposable MySQL test run, use a separate Compose project and private test
+environment file with `MYSQL_DATABASE` ending in `_test`:
+
+```powershell
+docker compose -p alpr-verification --env-file PATH_TO_PRIVATE_TEST_ENV -f docker/docker-compose.yml --profile test up --build --abort-on-container-exit --exit-code-from backend-tests backend-tests
+```
+
+## Database and API
+
+From PowerShell at the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r apps/backend/requirements.txt
+$env:PYTHONPATH = "apps/backend"
+alembic -c apps/backend/alembic.ini upgrade head
+python -m app.cli bootstrap --username operator
+python -m app.cli device --device-id worker-01 --kind inference_worker
+python -m app.cli device --device-id controller-01 --kind gate_controller
+uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000
+```
+
+### Upgrading existing accounts to thesis roles
+
+Migration `0008` assigns existing users `security_officer`. After running
+`alembic upgrade head`, use the local CLI to name the intended administrator
+before starting the API:
+
+```powershell
+python -m app.cli set-role --username YOUR_EXISTING_ADMIN_USERNAME --role admin
+```
+
+Replace the username with an existing account; this command does not create one.
+For a new installation, `bootstrap` creates an Admin by default, or accepts
+`--role security_officer`. Existing account sessions are revoked by `set-role`.
+
+Store the two one-time device keys securely in the worker/controller environment. Production cookies require HTTPS and `COOKIE_SECURE=true`.
+
+## Frontend
+
+```powershell
+npm.cmd install --prefix apps/frontend
+npm.cmd --prefix apps/frontend run dev
+```
+
+The development proxy sends `/api` to `VITE_API_PROXY_TARGET`, defaulting to `http://127.0.0.1:8000`.
+
+## Simulated integration
+
+Add `WORKER_API_KEY` and `CONTROLLER_API_KEY` to the process environment, then run:
+
+```powershell
+$env:PYTHONPATH = "apps/backend"
+python -m app.worker.run --adapter simulated
+python -m app.worker.controller
+```
+
+Use `--once` for one simulated event and `--failure OCR_FAILED --once` for a manual-verification event. Simulation is visibly labeled and does not represent measured model performance.
+
+## Real inference
+
+Use `scripts/setup-worker.ps1` to create the isolated `.venv-worker`, install
+the explicit GPU wheels and worker dependencies, and execute the same-process
+GPU check. A successful install or compiled-CUDA flag alone is insufficient.
+The runtime profile and its actual verification status are recorded in
+`INTEGRATION-IMPLEMENTATION.md`.
+
+Set `CCTV_SOURCE`, `VEHICLE_WEIGHTS`, `PLATE_WEIGHTS`, and a non-simulated
+`MODEL_VERSION`. Supply existing local PaddleOCR detection and recognition model
+directories through `PADDLE_DET_MODEL_DIR` and `PADDLE_REC_MODEL_DIR`. The plate
+checkpoint must be a plate detector with a class matching `PLATE_CLASS_NAMES`;
+vehicle or QR weights cannot substitute for it. The vehicle checkpoint must
+contain `mobil`, `motor`, `truk`, and `bis` classes.
+
+To provision the official pretrained OCR profile after installing worker dependencies:
+
+```powershell
+.\.venv-worker\Scripts\python.exe scripts/setup-ocr.py
+```
+
+This downloads `PP-OCRv5_mobile_det` and `en_PP-OCRv5_mobile_rec` from the official
+model host, copies them to `models/ocr/detection` and `models/ocr/recognition`,
+and runs a synthetic plate OCR check on GPU in the same process as Torch.
+It saves model file hashes and readings in the ignored
+`data/integration-verification/ocr-pretrained.json`. Existing differing model
+files are preserved and cause setup to stop. Set `PADDLE_DET_MODEL_NAME` and
+`PADDLE_REC_MODEL_NAME` to these names, respectively. Real worker startup loads
+these local files; it does not download models or send camera images to a service.
+The synthetic check is not a real-camera accuracy measurement.
+
+Calibrate the normalized virtual line **before the physical barrier** in the
+actual camera scene. For example only, this vertical center line permits
+left-to-right movement:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-config --camera-id CAM-01 --line 0.5 0 0.5 1 --direction positive_to_negative
+```
+
+Changing endpoint order reverses the signed sides. Test entry/exit movements
+with labeled footage before use. The example is not site calibration. Run:
+
+```powershell
+$env:PYTHONPATH = "D:\oikn\alpr-ga\apps\backend"
+.\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real
+```
+
+The real adapter refuses to start without both weight files and NVIDIA support in PyTorch and Paddle. It loads both models once and uses a one-frame buffer.
+Vehicle detection, plate detection, OCR recognition, and final acceptance use
+separate environment thresholds. The worker stores the plate detector threshold
+and original OCR text with each observation.
+The worker associates detections by class and bounding-box overlap, samples OCR
+for each tracked vehicle every 200 ms, and retains at most six readings from the
+last 800 ms. Two matching normalized plates from **distinct captured frames**
+are mandatory. Ties, single readings and unusable crops require manual review.
+One event is emitted on the configured directional segment crossing. The
+selected observation supplies the uploaded evidence, OCR text, timestamp and
+confidence values. Failed attempts retain available evidence separately.
+The overlap tracker is a prototype association method; occlusion, missed
+detections and identity switches require real-footage qualification. It is not
+a durable identity across worker restarts. Publishing uses bounded retries;
+there is no offline event queue, so a prolonged API outage requires manual
+reconciliation. Never assume all crossings were recorded while disconnected.
+The minimum crop size and sharpness checks are conservative starting values and
+need validation on real camera samples.
+
+## Simulated gate semantics
+
+The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware. Replayed or historical decisions never create commands.
+
+## Retention
+
+Run the cleanup daily with Windows Task Scheduler:
+
+```powershell
+$env:PYTHONPATH = "D:\oikn\alpr-ga\apps\backend"
+D:\oikn\alpr-ga\.venv\Scripts\python.exe -m app.services.maintenance
+```
+
+Snapshots expire after 365 days, business records after 730 days, and routine diagnostics after 30 days. Apply equivalent expiry to backups.
+
+## Verification
+
+```powershell
+$env:ALPR_TEST_DATABASE_URL = "mysql+pymysql://test-user:test-password@127.0.0.1:3306/alpr_test"
+cd apps/backend
+..\..\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+..\..\.venv\Scripts\python.exe -m pytest -q
+cd ../frontend
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run lint
+npm.cmd run build
+```
+
+The test database name must end in `_test`. Tests refuse other database names.
+
+Frontend monitor tests use React/jsdom and the real HTTP adapter with controlled
+responses. For Chrome integration tests against an isolated synthetic stack,
+set `ALPR_BROWSER_URL` and `ALPR_BROWSER_ACCOUNT_FILE` (a private JSON file with
+`username` and `password`), then run `npm.cmd run test:browser`. The fixture must
+include an unreadable newest passage, an earlier successful result, and the
+synthetic whitelist row named in the test. These tests do not measure model
+accuracy or camera latency.
