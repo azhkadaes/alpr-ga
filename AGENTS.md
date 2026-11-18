@@ -22,3 +22,7 @@ The five default labels, each named after its role: `needs-triage`, `needs-info`
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Coding standards
+
+Write and review every change against `docs/CODING_STANDARDS.md`.
