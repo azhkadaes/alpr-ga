@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import pytest
-from app.services.inference.decision import evaluate_inference, normalize_plate, plate_key, is_valid_plate
+from app.services.inference.decision import decide_access, normalize_plate, plate_key, is_valid_plate
 
 @pytest.mark.parametrize("confidence,entry,reason", [
     (.699, None, "LOW_CONFIDENCE"), (.70, None, "PLATE_NOT_REGISTERED"),
@@ -8,11 +8,11 @@ from app.services.inference.decision import evaluate_inference, normalize_plate,
     (.71, True, "WHITELIST_MATCH"), (.69, False, "LOW_CONFIDENCE"),
 ])
 def test_decision_order(confidence, entry, reason):
-    match = {} if entry is None else {"KT1234US": SimpleNamespace(status=entry, nama_pemilik="Owner")}
-    result = evaluate_inference(SimpleNamespace(plate=" kt  1234 us ", confidence_ocr=confidence), match)
+    match = None if entry is None else SimpleNamespace(status=entry, nama_pemilik="Owner")
+    result = decide_access(confidence, match)
     assert result["reason"] == reason
     assert result["decision"] == ("Diterima" if reason == "WHITELIST_MATCH" else "Ditolak")
-    assert result["whitelist_verified"] == (entry is not None)
+    assert result["owner_name"] == (None if entry is None else "Owner")
 
 def test_plate():
     assert normalize_plate(" kt  1234 us ") == "KT 1234 US"

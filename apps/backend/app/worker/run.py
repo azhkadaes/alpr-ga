@@ -16,38 +16,41 @@ from app.worker.vehicle_flow import VehicleFlow
 log = logging.getLogger("alpr.worker")
 
 
-def publish_vehicle(outcome, publisher, model_version, camera_id, *, simulated=False):
+UNCONFIRMED_REASONS = {"no_acceptable_candidate", "ambiguous_plate", "insufficient_confirmation"}
+
+
+def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False):
+    """Publish one crossing as a passage: start it, upload its snapshot, then close it.
+
+    Returns the confirmed plate, or None for a recognition failure."""
     readings = usable_candidates(outcome.readings)
     context = {
         "track_id": str(outcome.track_id), "vehicle_class": outcome.class_name,
         "source": "simulated" if simulated else "real",
-        "triggered_at": outcome.crossed_at.isoformat(),
         "selected_frame_id": outcome.winner.timestamp.isoformat() if outcome.winner else None,
         "readings": [{"frame_id": c.timestamp.isoformat(), "timestamp": c.timestamp.isoformat(),
                       "plate": c.plate, "confidence_ocr": c.observation["confidence_ocr"],
                       "confidence_detection": c.observation["confidence_detection"]} for c in readings],
+        "unconfirmed_reason": outcome.issue if outcome.issue in UNCONFIRMED_REASONS else None,
     }
-    started = publisher.request("POST", "detections/start", json={
-        "client_event_id": outcome.event_id, "camera_id": camera_id, "recognition_context": context})
-    detection_id = started["detection_id"]
+    started = publisher.request("POST", "passages", json={
+        "client_passage_id": outcome.client_passage_id, "camera_id": camera_id,
+        "crossed_at": outcome.crossed_at.isoformat()})
+    passage_id = started["passage_id"]
     if outcome.evidence:
-        publisher.request("POST", f"detections/{detection_id}/snapshot", content=outcome.evidence,
+        publisher.request("POST", f"passages/{passage_id}/snapshot", content=outcome.evidence,
                           headers={"Content-Type": "image/jpeg"})
-    timestamp = outcome.winner.timestamp if outcome.winner else outcome.crossed_at
-    common = {"detection_id": detection_id, "timestamp": timestamp.isoformat(),
-              "response_ms": max(0, round((datetime.now(timezone.utc) - timestamp).total_seconds() * 1000))}
     if outcome.winner is None:
         failure = outcome.issue if outcome.issue in {"DETECTION_FAILED", "OCR_FAILED"} else "INVALID_RESULT"
-        publisher.request("POST", "inference-failures", json={**common,
-            "failure_type": failure, "detection_status": "vehicle_crossed",
-            "ocr_status": outcome.issue or "unreadable"})
+        publisher.request("POST", f"passages/{passage_id}/recognition-failure", json={
+            "failure_type": failure, "recognition_context": context})
         return None
     observation = outcome.winner.observation
-    publisher.request("POST", "inferences", json={**common,
-        "plate": outcome.winner.plate, "confidence_ocr": observation["confidence_ocr"],
+    publisher.request("POST", f"passages/{passage_id}/confirmed-plate", json={
+        "plate": outcome.winner.plate, "raw_ocr_text": observation["raw_ocr_text"],
+        "confidence_ocr": observation["confidence_ocr"],
         "confidence_detection": observation["confidence_detection"],
-        "raw_ocr_text": observation["raw_ocr_text"], "detection_threshold": observation["detection_threshold"],
-        "model_version": model_version})
+        "model_version": model_version, "recognition_context": context})
     return outcome.winner.plate
 
 
@@ -148,11 +151,11 @@ def main():
                     report("ready", "SIMULATED" if not capture else "READY",
                            camera_state="simulated" if not capture else "streaming")
                 for outcome in outcomes:
-                    publish_vehicle(outcome, publisher, adapter.version, camera, simulated=not capture)
+                    publish_passage(outcome, publisher, adapter.version, camera, simulated=not capture)
                     if args.once:
                         return 0
             except Exception:
-                log.warning("Passage processing failed; check runtime status and detection timeout")
+                log.warning("Passage processing failed; check runtime status and passage timeout")
                 if runtime[0]["code"] != "INFERENCE_FAILED":
                     report("degraded", "INFERENCE_FAILED")
     except InferenceSetupError as exc:

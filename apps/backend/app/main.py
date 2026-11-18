@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from app.api.v1.routes import accounts, records, runtime
+from app.api.v1.routes import accounts, passages, records, runtime
 from app.core.config import settings, BACKEND_ROOT
 from app.db.session import engine
 from app.services.maintenance import tick
@@ -62,7 +62,7 @@ async def unexpected_error(request: Request, exc):
     logger.error("Request failed: %s", type(exc).__name__)
     return JSONResponse({"error": {"code": "INTERNAL_ERROR", "message": "Internal server error", "field": None}}, status_code=500)
 
-for router in (accounts.router, records.router, runtime.router):
+for router in (accounts.router, passages.router, records.router, runtime.router):
     app.include_router(router, prefix="/api/v1")
 
 @app.get("/health/live")

@@ -5,13 +5,12 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from app.core.auth import current_user, digest, limit, origin_check, passwords
 from app.core.config import settings
-from app.core.http import fail
+from app.core.http import fail, row_dict
 from app.db.models import User, Session, utcnow
 from app.db.session import get_db
 from app.schemas.requests import Login
-from app.services.events import record
 
-router = APIRouter()
+router = APIRouter(tags=["Authentication"])
 _dummy = passwords.hash(secrets.token_urlsafe(32))
 
 @router.post("/auth/login")
@@ -38,11 +37,11 @@ def login(payload: Login, request: Request, response: Response, db=Depends(get_d
     response.set_cookie(settings.session_cookie_name, token, httponly=True, secure=settings.cookie_secure,
                         samesite="strict", max_age=settings.session_ttl_seconds, path="/")
     response.headers["Cache-Control"] = "no-store"
-    return record(user, ("password_hash",))
+    return row_dict(user, ("password_hash",))
 
 @router.get("/auth/me")
 def me(user=Depends(current_user)):
-    return record(user, ("password_hash",))
+    return row_dict(user, ("password_hash",))
 
 @router.post("/auth/logout", status_code=204)
 def logout(request: Request, response: Response, user=Depends(current_user), db=Depends(get_db)):

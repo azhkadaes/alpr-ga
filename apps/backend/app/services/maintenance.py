@@ -1,5 +1,5 @@
 from app.db.session import SessionLocal
-from app.services.events import expire_pending
+from app.services.passages import expire_pending
 
 def tick():
     with SessionLocal() as db:

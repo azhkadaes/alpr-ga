@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import io
+
+from PIL import Image
 
 from app.worker.burst import Candidate, choose_candidate
-from app.worker.run import publish_vehicle
+from app.worker.run import publish_passage
 from app.worker.vehicle_flow import FinalizedVehicle
 
 
@@ -58,8 +61,8 @@ class FakePublisher:
 
     def request(self, method, path, **kwargs):
         self.calls.append((method, path, kwargs))
-        if path == "detections/start":
-            return {"detection_id": 41}
+        if path == "passages":
+            return {"passage_id": 41, "status": "processing"}
         return {}
 
 
@@ -68,30 +71,82 @@ def test_repeated_capture_does_not_count_twice():
     assert choose_candidate([reading, reading])[1] == "insufficient_confirmation"
 
 
-def test_publication_keeps_selected_image_and_ocr_attached_to_crossing():
+def test_confirmed_plate_is_published_as_one_passage_with_its_crossing_time_and_image():
     now = datetime.now(timezone.utc)
     readings = (Candidate(now - timedelta(milliseconds=200), observation(image=b"first", sharpness=10)),
                 Candidate(now - timedelta(milliseconds=100), observation(image=b"selected", sharpness=90)))
     winner, issue = choose_candidate(readings)
-    event = FinalizedVehicle("passage-1", 8, "truk", now, winner, issue, readings, winner.observation["image"])
+    crossing = FinalizedVehicle("passage-1", 8, "truk", now, winner, issue, readings, winner.observation["image"])
     publisher = FakePublisher()
-    assert publish_vehicle(event, publisher, "test-v1", "CAM-01") == "KT 1234 US"
-    paths = [path for _, path, _ in publisher.calls]
-    assert paths == ["detections/start", "detections/41/snapshot", "inferences"]
-    context = publisher.calls[0][2]["json"]["recognition_context"]
+    assert publish_passage(crossing, publisher, "test-v1", "CAM-01") == "KT 1234 US"
+    assert [path for _, path, _ in publisher.calls] == [
+        "passages", "passages/41/snapshot", "passages/41/confirmed-plate"]
+    assert publisher.calls[0][2]["json"] == {"client_passage_id": "passage-1", "camera_id": "CAM-01",
+                                             "crossed_at": now.isoformat()}
+    assert publisher.calls[1][2]["content"] == b"selected"
+    plate = publisher.calls[2][2]["json"]
+    assert (plate["plate"], plate["raw_ocr_text"], plate["model_version"]) == ("KT 1234 US", "kt 1234 us", "test-v1")
+    context = plate["recognition_context"]
     assert context["track_id"] == "8"
     assert len({reading["timestamp"] for reading in context["readings"]}) == 2
     assert context["selected_frame_id"] == winner.timestamp.isoformat()
-    assert publisher.calls[1][2]["content"] == b"selected"
-    assert publisher.calls[2][2]["json"]["timestamp"] == winner.timestamp.isoformat()
+    assert context["unconfirmed_reason"] is None
 
 
-def test_unconfirmed_crossing_keeps_available_evidence_and_reports_failure():
+def test_unconfirmed_plate_is_published_as_a_recognition_failure_with_its_evidence():
     now = datetime.now(timezone.utc)
-    event = FinalizedVehicle("passage-2", 9, "truk", now, None,
-                             "insufficient_confirmation", (candidate(),), b"review-image")
+    crossing = FinalizedVehicle("passage-2", 9, "truk", now, None,
+                                "insufficient_confirmation", (candidate(),), b"review-image")
     publisher = FakePublisher()
-    assert publish_vehicle(event, publisher, "test-v1", "CAM-01") is None
+    assert publish_passage(crossing, publisher, "test-v1", "CAM-01") is None
     assert [path for _, path, _ in publisher.calls] == [
-        "detections/start", "detections/41/snapshot", "inference-failures"]
-    assert publisher.calls[-1][2]["json"]["ocr_status"] == "insufficient_confirmation"
+        "passages", "passages/41/snapshot", "passages/41/recognition-failure"]
+    assert publisher.calls[1][2]["content"] == b"review-image"
+    failure = publisher.calls[-1][2]["json"]
+    assert failure["failure_type"] == "INVALID_RESULT"
+    assert failure["recognition_context"]["unconfirmed_reason"] == "insufficient_confirmation"
+
+
+def test_unread_plate_keeps_the_worker_failure_type():
+    crossing = FinalizedVehicle("passage-3", 10, "mobil", datetime.now(timezone.utc), None, "OCR_FAILED")
+    publisher = FakePublisher()
+    assert publish_passage(crossing, publisher, "test-v1", "CAM-01") is None
+    assert [path for _, path, _ in publisher.calls] == ["passages", "passages/41/recognition-failure"]
+    failure = publisher.calls[-1][2]["json"]
+    assert failure["failure_type"] == "OCR_FAILED"
+    assert failure["recognition_context"]["unconfirmed_reason"] is None
+
+
+class ApiPublisher:
+    """Sends the worker's requests to the test API with the worker's device key."""
+    def __init__(self, client):
+        self.client = client
+
+    def request(self, method, path, headers=None, **kwargs):
+        response = self.client.request(method, f"/api/v1/{path}",
+                                       headers={"X-Device-Key": "test-worker-key", **(headers or {})}, **kwargs)
+        response.raise_for_status()
+        return response.json()
+
+
+def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
+    image = io.BytesIO()
+    Image.new("RGB", (20, 20)).save(image, "JPEG")
+    now = datetime.now(timezone.utc)
+    readings = (Candidate(now - timedelta(milliseconds=200), observation(image=image.getvalue())),
+                Candidate(now - timedelta(milliseconds=100), observation(image=image.getvalue())))
+    winner, _ = choose_candidate(readings)
+    accepted = FinalizedVehicle("vehicle-1", 1, "truk", now, winner, None, readings, winner.observation["image"])
+    unconfirmed = FinalizedVehicle("vehicle-2", 2, "mobil", now, None, "ambiguous_plate", (), image.getvalue())
+    publisher = ApiPublisher(system)
+    assert publish_passage(accepted, publisher, "test-v1", "CAM-01") == "KT 1234 US"
+    assert publish_passage(unconfirmed, publisher, "test-v1", "CAM-01") is None
+    # A retried publish after a lost response must not create a second passage.
+    assert publish_passage(accepted, publisher, "test-v1", "CAM-01") == "KT 1234 US"
+    logs = system.get("/api/v1/logs").json()
+    assert logs["total"] == 1
+    assert logs["items"][0]["decision"] == "Diterima"
+    assert logs["items"][0]["timestamp"] == now.isoformat().replace("+00:00", "Z")
+    failures = system.get("/api/v1/inference-failures").json()
+    assert [(f["failure_type"], f["ocr_status"]) for f in failures] == [("INVALID_RESULT", "ambiguous_plate")]
+    assert len(system.get("/api/v1/gate-commands").json()) == 1

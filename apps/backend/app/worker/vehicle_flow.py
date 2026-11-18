@@ -24,7 +24,7 @@ class VehicleDetection:
 @dataclass
 class Track:
     id: int
-    event_id: str
+    client_passage_id: str
     bbox: tuple[float, float, float, float]
     class_name: str
     first_seen: datetime
@@ -41,7 +41,7 @@ class Track:
 
 @dataclass(frozen=True)
 class FinalizedVehicle:
-    event_id: str
+    client_passage_id: str
     track_id: int
     class_name: str
     crossed_at: datetime
@@ -177,7 +177,7 @@ class VehicleFlow:
                 issue = track.failure_type
             track.emitted = True
             outcomes.append(FinalizedVehicle(
-                event_id=track.event_id, track_id=track.id, class_name=track.class_name,
+                client_passage_id=track.client_passage_id, track_id=track.id, class_name=track.class_name,
                 crossed_at=timestamp,
                 winner=winner, issue=issue, readings=tuple(track.candidates),
                 evidence=winner.observation["image"] if winner else track.evidence,

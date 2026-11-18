@@ -4,7 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.v1.routes import accounts, records, runtime
+from app.api.v1.routes import accounts, passages, records, runtime
 from app.core.auth import admin_user, current_user
 from app.db.session import get_db
 
@@ -16,7 +16,7 @@ from app.db.session import get_db
 ])
 def test_officer_cannot_call_admin_routes(method, path, body):
     app = FastAPI()
-    for router in (accounts.router, records.router, runtime.router):
+    for router in (accounts.router, passages.router, records.router, runtime.router):
         app.include_router(router)
     app.dependency_overrides[current_user] = lambda: SimpleNamespace(role="security_officer")
     app.dependency_overrides[get_db] = lambda: None

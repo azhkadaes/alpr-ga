@@ -5,54 +5,55 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator, model_valida
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, protected_namespaces=())
 
-class InferenceEventIn(Strict):
-    detection_id: int = Field(ge=1)
-    plate: str = Field(min_length=2, max_length=15)
-    confidence_ocr: float = Field(ge=0, le=1)
-    confidence_detection: float = Field(ge=0, le=1)
-    timestamp: datetime
-    response_ms: int = Field(ge=0)
+def aware(value):
+    if value.tzinfo is None:
+        raise ValueError("timestamp must include timezone")
+    return value.astimezone(timezone.utc)
 
 class Login(Strict):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
 
-class EventInput(InferenceEventIn):
-    model_version: str = Field(min_length=1, max_length=100)
-    raw_ocr_text: str | None = Field(None, max_length=64)
-    detection_threshold: float | None = Field(None, ge=0, le=1)
-    @field_validator("timestamp")
-    @classmethod
-    def aware(cls, value):
-        if value.tzinfo is None:
-            raise ValueError("timestamp must include timezone")
-        return value.astimezone(timezone.utc)
+class PassageStart(Strict):
+    client_passage_id: str = Field(min_length=1, max_length=80,
+        description="The worker's own id for the passage; republishing with it is idempotent")
+    camera_id: str = Field(min_length=1, max_length=80)
+    crossed_at: datetime = Field(description="Time of the frame in which the vehicle crossed the approach line")
+    _aware = field_validator("crossed_at")(aware)
 
-class FrameReading(Strict):
+class PlateReading(Strict):
     frame_id: str = Field(min_length=1, max_length=80)
     timestamp: datetime
     plate: str = Field(min_length=2, max_length=15)
     confidence_ocr: float = Field(ge=0, le=1)
     confidence_detection: float = Field(ge=0, le=1)
-
-    @field_validator("timestamp")
-    @classmethod
-    def aware(cls, value):
-        return EventInput.aware(value)
+    _aware = field_validator("timestamp")(aware)
 
 
 class RecognitionContext(Strict):
     track_id: str = Field(min_length=1, max_length=80)
     vehicle_class: Literal["mobil", "motor", "truk", "bis"]
     source: Literal["real", "simulated"]
-    triggered_at: datetime
     selected_frame_id: str | None = Field(None, max_length=80)
-    readings: list[FrameReading] = Field(default_factory=list, max_length=6)
+    readings: list[PlateReading] = Field(default_factory=list, max_length=6)
+    # Why the readings did not confirm a plate; the dashboard explains it to the officer.
+    unconfirmed_reason: Literal["no_acceptable_candidate", "ambiguous_plate",
+                                "insufficient_confirmation"] | None = None
 
-    @field_validator("triggered_at")
-    @classmethod
-    def aware(cls, value):
-        return EventInput.aware(value)
+
+class ConfirmedPlate(Strict):
+    plate: str = Field(min_length=2, max_length=15)
+    raw_ocr_text: str | None = Field(None, max_length=64)
+    confidence_ocr: float = Field(ge=0, le=1)
+    confidence_detection: float = Field(ge=0, le=1)
+    model_version: str = Field(min_length=1, max_length=100)
+    recognition_context: RecognitionContext
+
+
+class RecognitionFailure(Strict):
+    failure_type: Literal["DETECTION_FAILED", "OCR_FAILED", "INVALID_RESULT"] = Field(
+        description="DETECTION_FAILED: no plate found; OCR_FAILED: plate unreadable; INVALID_RESULT: plate unconfirmed")
+    recognition_context: RecognitionContext
 
 
 class RuntimeState(Strict):
@@ -69,7 +70,7 @@ class RuntimeState(Strict):
     @field_validator("last_frame_at")
     @classmethod
     def aware(cls, value):
-        return EventInput.aware(value) if value else None
+        return aware(value) if value else None
 
 
 class Heartbeat(Strict):
@@ -89,23 +90,6 @@ class CrossingConfig(Strict):
             raise ValueError("Line endpoints must differ")
         return self
 
-
-class Start(Strict):
-    client_event_id: str = Field(min_length=1, max_length=80)
-    camera_id: str = Field(min_length=1, max_length=80)
-    recognition_context: RecognitionContext | None = None
-
-class FailureInput(Strict):
-    detection_id: int = Field(ge=1)
-    failure_type: Literal["DETECTION_FAILED", "OCR_FAILED", "INVALID_RESULT"]
-    detection_status: str = Field(max_length=40)
-    ocr_status: str = Field(max_length=40)
-    timestamp: datetime
-    response_ms: int = Field(0, ge=0)
-    @field_validator("timestamp")
-    @classmethod
-    def aware(cls, value):
-        return EventInput.aware(value)
 
 class WhitelistCreate(Strict):
     id: int | None = Field(None, ge=1)

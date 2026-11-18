@@ -9,7 +9,7 @@ def cycle(client, device_id):
         # are not redelivered; uncertain execution fails closed after restart.
         client.request("POST", f"gate-commands/{command['id']}/ack", json={"status":"acknowledged","message":"Simulator accepted"})
         client.request("POST", f"gate-commands/{command['id']}/ack", json={"status":"executed","message":"SIMULATED gate opening; no hardware"})
-        print("SIMULATED opening:", command["id"])
+        print(f"SIMULATED opening for passage {command['passage_id']}: gate command {command['id']}")
 
 def main():
     settings = WorkerSettings()

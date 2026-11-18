@@ -1,17 +1,16 @@
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
-from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, select, func, or_
 from app.core.auth import admin_user, current_user
-from app.core.http import fail
-from app.db.models import AccessLog, Inference, Whitelist, utcnow
+from app.core.http import fail, row_dict
+from app.db.models import Passage, Whitelist, utcnow
 from app.db.session import get_db
 from app.schemas.requests import WhitelistCreate, WhitelistPatch
-from app.services.events import record, wire_log
+from app.services.dashboard import DECISION_MS, log_view
 from app.services.inference.decision import normalize_plate, plate_key, is_valid_plate
 
-router = APIRouter()
+router = APIRouter(tags=["Whitelist and access log"])
 LOCAL = timezone(timedelta(hours=8))
 
 def plate(value):
@@ -39,7 +38,7 @@ def whitelist(q: str | None = None, status: bool | None = None,
         stmt = stmt.where(Whitelist.status == status)
     col = getattr(Whitelist, sort)
     stmt = stmt.order_by(col.desc() if order == "desc" else col.asc(), Whitelist.id)
-    return page_result(db, stmt, page, page_size, lambda r: record(r[0], ("deleted_at", "plate_key")))
+    return page_result(db, stmt, page, page_size, lambda r: row_dict(r[0], ("deleted_at", "plate_key")))
 
 @router.post("/whitelist", status_code=201)
 def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends(get_db)):
@@ -63,7 +62,7 @@ def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends
         db.add(row)
     db.flush()
     db.commit()
-    return record(row, ("deleted_at", "plate_key"))
+    return row_dict(row, ("deleted_at", "plate_key"))
 
 @router.patch("/whitelist/{entry_id}")
 def update_whitelist(entry_id: int, payload: WhitelistPatch, user=Depends(admin_user), db=Depends(get_db)):
@@ -86,7 +85,7 @@ def update_whitelist(entry_id: int, payload: WhitelistPatch, user=Depends(admin_
     for k, v in values.items():
         setattr(row, k, v)
     db.commit()
-    return record(row, ("deleted_at", "plate_key"))
+    return row_dict(row, ("deleted_at", "plate_key"))
 
 @router.delete("/whitelist/{entry_id}", status_code=204)
 def delete_whitelist(entry_id: int, user=Depends(admin_user), db=Depends(get_db)):
@@ -98,21 +97,23 @@ def delete_whitelist(entry_id: int, user=Depends(admin_user), db=Depends(get_db)
     db.commit()
 
 def log_query(q=None, decision=None, date_from=None, date_to=None, sort="timestamp", order="desc"):
-    stmt = select(AccessLog, Inference).join(Inference, Inference.id == AccessLog.inference_id)
+    # The access log lists passages with an access decision.
+    stmt = select(Passage).where(Passage.status == "decided")
     if q:
-        stmt = stmt.where(or_(Inference.plate.contains(q, autoescape=True),
-                              Inference.plate_key.contains(plate_key(q), autoescape=True),
-                              AccessLog.owner_name.contains(q, autoescape=True)))
+        stmt = stmt.where(or_(Passage.plate.contains(q, autoescape=True),
+                              Passage.plate_key.contains(plate_key(q), autoescape=True),
+                              Passage.owner_name.contains(q, autoescape=True)))
     if decision:
-        stmt = stmt.where(AccessLog.decision == decision)
+        stmt = stmt.where(Passage.decision == decision)
     if date_from:
         start = datetime.combine(date_from, datetime.min.time(), LOCAL).astimezone(timezone.utc).replace(tzinfo=None)
-        stmt = stmt.where(Inference.timestamp >= start)
+        stmt = stmt.where(Passage.crossed_at >= start)
     if date_to:
         end = datetime.combine(date_to + timedelta(days=1), datetime.min.time(), LOCAL).astimezone(timezone.utc).replace(tzinfo=None)
-        stmt = stmt.where(Inference.timestamp < end)
-    col = getattr(Inference, sort)
-    return stmt.order_by(col.desc() if order == "desc" else col.asc(), AccessLog.id.desc())
+        stmt = stmt.where(Passage.crossed_at < end)
+    col = {"timestamp": Passage.crossed_at, "plate": Passage.plate,
+           "confidence_ocr": Passage.confidence_ocr, "response_ms": DECISION_MS}[sort]
+    return stmt.order_by(col.desc() if order == "desc" else col.asc(), Passage.id.desc())
 
 class LogFilters:
     def __init__(self, q: str | None = None, decision: Literal["Diterima", "Ditolak"] | None = None,
@@ -126,21 +127,21 @@ class LogFilters:
 @router.get("/logs")
 def logs(filters=Depends(LogFilters), page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
          user=Depends(current_user), db=Depends(get_db)):
-    return page_result(db, filters.stmt, page, page_size, lambda r: wire_log(db, *r))
+    return page_result(db, filters.stmt, page, page_size, lambda r: log_view(r[0]))
 
 @router.get("/logs/{log_id}")
 def log_detail(log_id: int, user=Depends(current_user), db=Depends(get_db)):
-    row = db.execute(select(AccessLog, Inference).join(Inference).where(AccessLog.id == log_id)).first()
-    if not row:
+    passage = db.scalar(select(Passage).where(Passage.id == log_id, Passage.status == "decided"))
+    if not passage:
         fail(404, "NOT_FOUND", "Log not found")
-    return wire_log(db, *row)
+    return log_view(passage)
 
 @router.get("/stats/daily")
 def daily(date: date | None = None, user=Depends(current_user), db=Depends(get_db)):
     day = date or datetime.now(LOCAL).date()
-    stmt = log_query(date_from=day, date_to=day).order_by(None).subquery()
+    stmt = log_query(date_from=day, date_to=day).with_only_columns(Passage.decision, DECISION_MS.label("decision_ms")).order_by(None).subquery()
     # A summed comparison is typed Boolean by SQLAlchemy and would collapse to 0 or 1.
     accepted_count = func.sum(case((stmt.c.decision == "Diterima", 1), else_=0))
-    total, accepted, average = db.execute(select(func.count(), accepted_count, func.avg(stmt.c.response_ms)).select_from(stmt)).one()
+    total, accepted, average = db.execute(select(func.count(), accepted_count, func.avg(stmt.c.decision_ms)).select_from(stmt)).one()
     return {"date": day.isoformat(), "total_scans": total, "accepted": int(accepted or 0),
             "rejected": total-int(accepted or 0), "avg_response_ms": round(average or 0)}

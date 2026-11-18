@@ -63,7 +63,7 @@ def admin_user(user=Depends(current_user)):
 def worker(device=Depends(device_auth)):
     if device.kind != "inference_worker":
         fail(403, "FORBIDDEN", "Inference worker required")
-    limit(("inference", device.id), 300)
+    limit(("passage-publishing", device.id), 300)
     return device
 
 def controller(device=Depends(device_auth)):
