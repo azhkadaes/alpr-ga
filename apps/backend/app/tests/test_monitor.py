@@ -3,55 +3,72 @@ from datetime import timedelta
 from app.db.models import Device, Passage, utcnow
 from app.db.session import SessionLocal
 from app.services.maintenance import tick
-from app.tests.test_api import CONTROLLER, WORKER, jpeg, publish, send_failure, send_plate, start, upload_snapshot
+from app.tests.test_api import (CONTROLLER, WORKER, confirmed_plate, jpeg, moment, publish, send_failure, send_plate,
+                                start, upload_snapshot)
 
-EVENT_FIELDS = {"id", "plate", "confidence_ocr", "confidence_detection", "timestamp", "camera_id",
-                "snapshot_url", "response_ms"}
-LOG_FIELDS = EVENT_FIELDS | {"inference_id", "whitelist_verified", "owner_name", "decision", "reason"}
+PASSAGE_FIELDS = {"id", "camera_id", "status", "crossed_at", "snapshot_url", "confirmed_plate", "confidence_ocr",
+                  "confidence_detection", "access_decision", "reason", "owner_name", "failure_type",
+                  "unconfirmed_reason", "source", "confirmation_count", "gate_command_status", "passage_latency_ms"}
 
 
-def test_dashboard_reads_the_decided_passage_in_its_existing_shapes(system):
+def test_monitor_shows_the_decided_passage(system):
     started = start(system).json()
     upload_snapshot(system, started["passage_id"], jpeg())
     passage_id = send_plate(system, started["passage_id"]).json()["passage_id"]
     monitor = system.get("/api/v1/monitor/current").json()
-    result = monitor["last_result"]
-    assert set(result) == {"event", "log", "gate_open"}
-    assert set(result["event"]) == EVENT_FIELDS
-    assert set(result["log"]) == LOG_FIELDS
-    assert result["gate_open"] is True
-    assert result["event"]["id"] == result["log"]["inference_id"] == passage_id
-    assert result["log"]["whitelist_verified"] is True
-    assert result["event"]["snapshot_url"].startswith("/api/v1/snapshots/")
+    assert set(monitor) == {"checked_at", "current_passage", "last_decided_passage", "devices"}
     current = monitor["current_passage"]
-    assert (current["id"], current["status"], current["inference_id"]) == (passage_id, "completed", passage_id)
-    assert current["confirmation_count"] == 2
-    assert current["command_status"] == "issued"
-    logs = system.get("/api/v1/logs").json()
-    assert set(logs) == {"items", "total", "page", "page_size"}
-    assert logs["items"] == [result["log"]]
-    assert system.get(f"/api/v1/logs/{passage_id}").json() == result["log"]
-    assert system.get("/api/v1/gate-commands").json()[0]["inference_id"] == passage_id
+    assert set(current) == PASSAGE_FIELDS
+    assert current == monitor["last_decided_passage"]
+    assert (current["id"], current["status"], current["confirmed_plate"]) == (passage_id, "decided", "KT 1234 US")
+    assert (current["access_decision"], current["reason"], current["owner_name"]) == (
+        "Diterima", "WHITELIST_MATCH", "Owner")
+    assert current["snapshot_url"].startswith("/api/v1/snapshots/")
+    assert (current["confirmation_count"], current["source"]) == (2, "real")
+    assert current["gate_command_status"] == "issued"
+    assert current["passage_latency_ms"] is None
+    assert system.get("/api/v1/gate-commands").json()[0]["passage_id"] == passage_id
 
-    assert system.post(f"/api/v1/inferences/{passage_id}/displayed").status_code == 204
+
+def test_marking_a_passage_displayed_records_its_passage_latency(system):
+    passage_id = publish(system, crossed_at=moment(1.5)).json()["passage_id"]
+    assert system.post(f"/api/v1/passages/{passage_id}/displayed").status_code == 204
     with SessionLocal() as db:
-        assert db.get(Passage, passage_id).displayed_at is not None
-    assert system.post("/api/v1/inferences/999999/displayed").status_code == 404
+        first = db.get(Passage, passage_id).displayed_at
+    assert first is not None
+    # The first display wins: a second browser or a refresh does not move it.
+    assert system.post(f"/api/v1/passages/{passage_id}/displayed").status_code == 204
+    with SessionLocal() as db:
+        assert db.get(Passage, passage_id).displayed_at == first
+    latency = system.get("/api/v1/monitor/current").json()["current_passage"]["passage_latency_ms"]
+    assert 1500 <= latency < 5000
+    assert system.post("/api/v1/passages/999999/displayed").status_code == 404
 
 
-def test_new_failure_does_not_masquerade_as_previous_authorization(system):
+def test_new_failure_does_not_masquerade_as_previous_access_decision(system):
     accepted = publish(system).json()
     failed_id = start(system).json()["passage_id"]
     assert send_failure(system, failed_id).status_code == 200
     monitor = system.get("/api/v1/monitor/current").json()
-    assert monitor["last_result"]["event"]["id"] == accepted["passage_id"]
-    assert monitor["current_passage"]["id"] == failed_id
-    assert monitor["current_passage"]["status"] == "failed"
-    assert monitor["current_passage"]["inference_id"] is None
-    assert monitor["current_passage"]["ocr_status"] == "insufficient_confirmation"
-    assert system.post(f"/api/v1/inferences/{failed_id}/displayed").status_code == 404
+    assert monitor["last_decided_passage"]["id"] == accepted["passage_id"]
+    current = monitor["current_passage"]
+    assert (current["id"], current["status"], current["access_decision"]) == (failed_id, "failed", None)
+    assert (current["failure_type"], current["unconfirmed_reason"]) == ("PLATE_UNREADABLE", "insufficient_confirmation")
+    assert system.post(f"/api/v1/passages/{failed_id}/displayed").status_code == 404
     system.post("/api/v1/auth/logout")
     assert system.get("/api/v1/monitor/current").status_code == 401
+
+
+def test_recognition_failures_list_the_passages_that_need_manual_handling(system):
+    publish(system)
+    unreadable = start(system).json()["passage_id"]
+    send_failure(system, unreadable, "PLATE_UNREADABLE", None)
+    no_plate = start(system).json()["passage_id"]
+    send_failure(system, no_plate, "NO_PLATE_FOUND", None)
+    failures = system.get("/api/v1/recognition-failures").json()
+    assert all(set(f) == PASSAGE_FIELDS for f in failures)
+    assert [(f["id"], f["status"], f["failure_type"]) for f in failures] == [
+        (no_plate, "failed", "NO_PLATE_FOUND"), (unreadable, "failed", "PLATE_UNREADABLE")]
 
 
 def test_timed_out_passage_shows_as_timed_out(system):
@@ -61,7 +78,25 @@ def test_timed_out_passage_shows_as_timed_out(system):
         db.commit()
     tick()
     current = system.get("/api/v1/monitor/current").json()["current_passage"]
-    assert (current["status"], current["failure_type"]) == ("timed_out", "WORKER_TIMEOUT")
+    assert (current["status"], current["failure_type"]) == ("expired", "TIMED_OUT")
+    assert system.get("/api/v1/recognition-failures").json()[0]["failure_type"] == "TIMED_OUT"
+
+
+def test_todays_stats_average_the_passage_latency_of_displayed_passages(system):
+    empty = system.get("/api/v1/stats/daily").json()
+    assert (empty["passages"], empty["average_passage_latency_ms"]) == (0, None)
+    shown = publish(system, crossed_at=moment(2)).json()["passage_id"]
+    other = publish(system, crossed_at=moment(1)).json()["passage_id"]
+    publish(system, confirmed_plate("KT 9999 AA"), crossed_at=moment(1))  # never displayed: not in the average
+    send_failure(system, start(system).json()["passage_id"])
+    with SessionLocal() as db:
+        for passage_id, latency_ms in ((shown, 400), (other, 1000)):
+            passage = db.get(Passage, passage_id)
+            passage.displayed_at = passage.crossed_at + timedelta(milliseconds=latency_ms)
+        db.commit()
+    stats = system.get("/api/v1/stats/daily").json()
+    assert stats == {"date": stats["date"], "passages": 4, "accepted": 2, "rejected": 1,
+                     "average_passage_latency_ms": 700}
 
 
 def test_worker_health_follows_its_heartbeat(system):

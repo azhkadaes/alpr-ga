@@ -100,7 +100,7 @@ python -m app.worker.run --adapter simulated
 python -m app.worker.controller
 ```
 
-Use `--once` for one simulated event and `--failure OCR_FAILED --once` for a manual-verification event. Simulation is visibly labeled and does not represent measured model performance.
+Use `--once` for one simulated passage and `--failure PLATE_UNREADABLE --once` (or `NO_PLATE_FOUND`) for a recognition failure that needs manual verification. Simulation is visibly labeled and does not represent measured model performance.
 
 ## Real inference
 

@@ -103,17 +103,17 @@ def test_unconfirmed_plate_is_published_as_a_recognition_failure_with_its_eviden
         "passages", "passages/41/snapshot", "passages/41/recognition-failure"]
     assert publisher.calls[1][2]["content"] == b"review-image"
     failure = publisher.calls[-1][2]["json"]
-    assert failure["failure_type"] == "INVALID_RESULT"
+    assert failure["failure_type"] == "PLATE_UNREADABLE"
     assert failure["recognition_context"]["unconfirmed_reason"] == "insufficient_confirmation"
 
 
-def test_unread_plate_keeps_the_worker_failure_type():
-    crossing = FinalizedVehicle("passage-3", 10, "mobil", datetime.now(timezone.utc), None, "OCR_FAILED")
+def test_plate_not_found_keeps_the_worker_failure_type():
+    crossing = FinalizedVehicle("passage-3", 10, "mobil", datetime.now(timezone.utc), None, "NO_PLATE_FOUND")
     publisher = FakePublisher()
     assert publish_passage(crossing, publisher, "test-v1", "CAM-01") is None
     assert [path for _, path, _ in publisher.calls] == ["passages", "passages/41/recognition-failure"]
     failure = publisher.calls[-1][2]["json"]
-    assert failure["failure_type"] == "OCR_FAILED"
+    assert failure["failure_type"] == "NO_PLATE_FOUND"
     assert failure["recognition_context"]["unconfirmed_reason"] is None
 
 
@@ -147,6 +147,6 @@ def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
     assert logs["total"] == 1
     assert logs["items"][0]["decision"] == "Diterima"
     assert logs["items"][0]["timestamp"] == now.isoformat().replace("+00:00", "Z")
-    failures = system.get("/api/v1/inference-failures").json()
-    assert [(f["failure_type"], f["ocr_status"]) for f in failures] == [("INVALID_RESULT", "ambiguous_plate")]
+    failures = system.get("/api/v1/recognition-failures").json()
+    assert [(f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [("PLATE_UNREADABLE", "ambiguous_plate")]
     assert len(system.get("/api/v1/gate-commands").json()) == 1

@@ -90,7 +90,7 @@ failed in transit, and repeating a call with the same values returns the same
 response without creating a second passage. A repeat with different values is
 rejected with `409 IDEMPOTENCY_CONFLICT`. A passage that is not closed within
 `PASSAGE_TIMEOUT_SECONDS` (5 s) becomes a recognition failure (status `expired`,
-failure type `WORKER_TIMEOUT`), and later calls for it are rejected with
+failure type `TIMED_OUT`), and later calls for it are rejected with
 `409 PASSAGE_CLOSED`.
 
 Before publishing, the worker reads its camera and approach line from

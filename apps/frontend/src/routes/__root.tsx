@@ -79,7 +79,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Dashboard kontrol akses gerbang berbasis ANPR: monitoring inferensi pelat, log akses, dan whitelist kendaraan.",
+          "Dashboard kontrol akses gerbang berbasis ANPR: monitoring perlintasan kendaraan, log akses, dan whitelist kendaraan.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

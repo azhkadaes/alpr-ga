@@ -1,4 +1,5 @@
 import type { DeviceHealth } from "./api";
+import type { PassageStatus, RecognitionFailureType, UnconfirmedReason } from "./types";
 
 const runtimeLabels: Record<string, string> = {
   STARTING: "Menyiapkan model",
@@ -25,30 +26,32 @@ export function runtimeLabel(device: DeviceHealth): string {
   return runtimeLabels[device.runtime.code] ?? "Worker perlu diperiksa";
 }
 
-export function failureLabel(type: string | null, ocrStatus?: string | null): string {
-  if (ocrStatus === "insufficient_confirmation") return "Belum ada dua pembacaan pelat yang cocok.";
-  if (ocrStatus === "ambiguous_plate") return "Pembacaan pelat saling bertentangan.";
+export function failureLabel(
+  type: RecognitionFailureType | null,
+  unconfirmedReason?: UnconfirmedReason | null,
+): string {
+  if (unconfirmedReason === "insufficient_confirmation")
+    return "Belum ada dua pembacaan pelat yang cocok.";
+  if (unconfirmedReason === "ambiguous_plate") return "Pembacaan pelat saling bertentangan.";
+  if (unconfirmedReason === "no_acceptable_candidate")
+    return "Tidak ada pembacaan pelat yang cukup jelas.";
+  if (!type) return "Perlintasan memerlukan pemeriksaan manual.";
   return (
-    (
-      {
-        DETECTION_FAILED: "Pelat belum berhasil ditemukan.",
-        OCR_FAILED: "Teks pelat belum dapat dibaca dengan jelas.",
-        WORKER_TIMEOUT: "Batas waktu pemrosesan terlampaui.",
-        INVALID_RESULT: "Hasil belum cukup untuk keputusan otomatis.",
-      } as Record<string, string>
-    )[type ?? ""] ?? "Perlintasan memerlukan pemeriksaan manual."
-  );
+    {
+      NO_PLATE_FOUND: "Pelat tidak ditemukan pada kendaraan.",
+      PLATE_UNREADABLE: "Teks pelat belum dapat dibaca dengan jelas.",
+      TIMED_OUT: "Batas waktu pemrosesan terlampaui.",
+    } satisfies Record<RecognitionFailureType, string>
+  )[type];
 }
 
-export function passageLabel(status: string): string {
+export function passageLabel(status: PassageStatus): string {
   return (
-    (
-      {
-        processing: "Sedang diproses",
-        completed: "Pemrosesan selesai",
-        failed: "Perlu verifikasi manual",
-        timed_out: "Waktu pemrosesan habis",
-      } as Record<string, string>
-    )[status] ?? "Status belum tersedia"
-  );
+    {
+      processing: "Sedang diproses",
+      decided: "Keputusan akses tersedia",
+      failed: "Perlu verifikasi manual",
+      expired: "Waktu pemrosesan habis",
+    } satisfies Record<PassageStatus, string>
+  )[status];
 }

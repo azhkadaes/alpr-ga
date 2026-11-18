@@ -1,4 +1,4 @@
-import type { CurrentPassage } from "@/lib/anpr/api";
+import type { Passage } from "@/lib/anpr/types";
 import { failureLabel, passageLabel } from "@/lib/anpr/monitor-labels";
 import { formatDateTime } from "@/lib/format";
 import { SnapshotImage } from "./snapshot-image";
@@ -8,11 +8,11 @@ export function PassageStatus({
   online,
   updatedAt,
 }: {
-  passage: CurrentPassage | null;
+  passage: Passage | null;
   online: boolean;
   updatedAt: string | null;
 }) {
-  const needsReview = passage?.status === "failed" || passage?.status === "timed_out";
+  const needsReview = passage?.status === "failed" || passage?.status === "expired";
   return (
     <section className="mb-4 rounded-xl border bg-card p-4" aria-label="Perlintasan saat ini">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -24,7 +24,7 @@ export function PassageStatus({
           </p>
           {passage && (
             <p className="mt-1 text-xs text-muted-foreground">
-              #{passage.id} · {passage.cameraId} · {formatDateTime(passage.startedAt)}
+              #{passage.id} · {passage.cameraId} · {formatDateTime(passage.crossedAt)}
             </p>
           )}
         </div>
@@ -58,7 +58,7 @@ export function PassageStatus({
                   failed: "Gagal",
                   expired: "Kedaluwarsa",
                 } as Record<string, string>
-              )[passage.commandStatus ?? ""] ?? "Belum ada perintah"}
+              )[passage.gateCommandStatus ?? ""] ?? "Belum ada perintah"}
             </dd>
           </div>
         </dl>
@@ -66,8 +66,8 @@ export function PassageStatus({
       {needsReview && (
         <div className="mt-3 rounded-lg bg-warning-muted p-3 text-sm text-warning">
           <p>
-            {failureLabel(passage.failureType, passage.ocrStatus)} Keputusan akses otomatis belum
-            tersedia untuk perlintasan ini.
+            {failureLabel(passage.failureType, passage.unconfirmedReason)} Keputusan akses otomatis
+            belum tersedia untuk perlintasan ini.
           </p>
           {passage.snapshotUrl && (
             <SnapshotImage

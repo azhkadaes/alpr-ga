@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import case, select, func, or_
+from sqlalchemy import case, literal_column, select, func, or_
 from app.core.auth import admin_user, current_user
 from app.core.http import fail, row_dict
 from app.db.models import Passage, Whitelist, utcnow
@@ -12,6 +12,10 @@ from app.services.inference.decision import normalize_plate, plate_key, is_valid
 
 router = APIRouter(tags=["Whitelist and access log"])
 LOCAL = timezone(timedelta(hours=8))
+
+def day_start(day):
+    """The start of a local calendar day, as the naive UTC the database stores."""
+    return datetime.combine(day, datetime.min.time(), LOCAL).astimezone(timezone.utc).replace(tzinfo=None)
 
 def plate(value):
     normalized = normalize_plate(value)
@@ -106,11 +110,9 @@ def log_query(q=None, decision=None, date_from=None, date_to=None, sort="timesta
     if decision:
         stmt = stmt.where(Passage.decision == decision)
     if date_from:
-        start = datetime.combine(date_from, datetime.min.time(), LOCAL).astimezone(timezone.utc).replace(tzinfo=None)
-        stmt = stmt.where(Passage.crossed_at >= start)
+        stmt = stmt.where(Passage.crossed_at >= day_start(date_from))
     if date_to:
-        end = datetime.combine(date_to + timedelta(days=1), datetime.min.time(), LOCAL).astimezone(timezone.utc).replace(tzinfo=None)
-        stmt = stmt.where(Passage.crossed_at < end)
+        stmt = stmt.where(Passage.crossed_at < day_start(date_to + timedelta(days=1)))
     col = {"timestamp": Passage.crossed_at, "plate": Passage.plate,
            "confidence_ocr": Passage.confidence_ocr, "response_ms": DECISION_MS}[sort]
     return stmt.order_by(col.desc() if order == "desc" else col.asc(), Passage.id.desc())
@@ -136,12 +138,19 @@ def log_detail(log_id: int, user=Depends(current_user), db=Depends(get_db)):
         fail(404, "NOT_FOUND", "Log not found")
     return log_view(passage)
 
-@router.get("/stats/daily")
+@router.get("/stats/daily", summary="A day's passages, rejections and average passage latency")
 def daily(date: date | None = None, user=Depends(current_user), db=Depends(get_db)):
+    """Counts the passages that crossed the approach line on the given local day (today by default).
+
+    The average passage latency covers that day's displayed passages (ADR 0001)."""
     day = date or datetime.now(LOCAL).date()
-    stmt = log_query(date_from=day, date_to=day).with_only_columns(Passage.decision, DECISION_MS.label("decision_ms")).order_by(None).subquery()
+    passages = select(Passage).where(Passage.crossed_at >= day_start(day),
+                                     Passage.crossed_at < day_start(day + timedelta(days=1))).subquery()
     # A summed comparison is typed Boolean by SQLAlchemy and would collapse to 0 or 1.
-    accepted_count = func.sum(case((stmt.c.decision == "Diterima", 1), else_=0))
-    total, accepted, average = db.execute(select(func.count(), accepted_count, func.avg(stmt.c.decision_ms)).select_from(stmt)).one()
-    return {"date": day.isoformat(), "total_scans": total, "accepted": int(accepted or 0),
-            "rejected": total-int(accepted or 0), "avg_response_ms": round(average or 0)}
+    def count(decision):
+        return func.coalesce(func.sum(case((passages.c.decision == decision, 1), else_=0)), 0)
+    latency = func.timestampdiff(literal_column("MICROSECOND"), passages.c.crossed_at, passages.c.displayed_at) / 1000
+    total, accepted, rejected, average = db.execute(select(
+        func.count(), count("Diterima"), count("Ditolak"), func.avg(latency)).select_from(passages)).one()
+    return {"date": day.isoformat(), "passages": total, "accepted": int(accepted), "rejected": int(rejected),
+            "average_passage_latency_ms": round(average) if average is not None else None}

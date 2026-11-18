@@ -41,7 +41,7 @@ def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=F
         publisher.request("POST", f"passages/{passage_id}/snapshot", content=outcome.evidence,
                           headers={"Content-Type": "image/jpeg"})
     if outcome.winner is None:
-        failure = outcome.issue if outcome.issue in {"DETECTION_FAILED", "OCR_FAILED"} else "INVALID_RESULT"
+        failure = "NO_PLATE_FOUND" if outcome.issue == "NO_PLATE_FOUND" else "PLATE_UNREADABLE"
         publisher.request("POST", f"passages/{passage_id}/recognition-failure", json={
             "failure_type": failure, "recognition_context": context})
         return None
@@ -61,7 +61,7 @@ def main():
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--plate", default="KT 1234 US")
     parser.add_argument("--confidence", type=float, default=.95)
-    parser.add_argument("--failure", choices=["DETECTION_FAILED", "OCR_FAILED"])
+    parser.add_argument("--failure", choices=["NO_PLATE_FOUND", "PLATE_UNREADABLE"])
     args = parser.parse_args()
     if args.failure and args.adapter != "simulated":
         parser.error("--failure is only available with the simulated adapter")

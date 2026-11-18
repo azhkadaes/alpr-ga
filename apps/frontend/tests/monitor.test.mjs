@@ -12,17 +12,45 @@ const original = {
   clearInterval: globalThis.clearInterval,
   now: Date.now,
 };
-const monitor = (id = 1) => ({
+const passage = (id, values = {}) => ({
+  id,
+  camera_id: "CAM-01",
+  status: "failed",
+  crossed_at: new Date().toISOString(),
+  snapshot_url: null,
+  confirmed_plate: null,
+  confidence_ocr: null,
+  confidence_detection: null,
+  access_decision: null,
+  reason: null,
+  owner_name: null,
+  failure_type: "PLATE_UNREADABLE",
+  unconfirmed_reason: "insufficient_confirmation",
+  source: "real",
+  confirmation_count: 1,
+  gate_command_status: null,
+  passage_latency_ms: null,
+  ...values,
+});
+const decided = (id) =>
+  passage(id, {
+    status: "decided",
+    confirmed_plate: "KT 1234 US",
+    confidence_ocr: 0.95,
+    confidence_detection: 0.98,
+    access_decision: "Diterima",
+    reason: "WHITELIST_MATCH",
+    owner_name: "Owner",
+    failure_type: null,
+    unconfirmed_reason: null,
+    confirmation_count: 2,
+    gate_command_status: "executed",
+    passage_latency_ms: 640,
+  });
+const monitor = (id = 1, lastDecided = null) => ({
   checked_at: new Date().toISOString(),
-  current_passage: {
-    id,
-    status: "failed",
-    camera_id: "CAM-01",
-    started_at: new Date().toISOString(),
-    confirmation_count: 0,
-    recognition_context: null,
-  },
-  last_result: null,
+  current_passage: passage(id),
+  last_decided_passage: lastDecided,
   devices: [],
 });
 const json = (value, status = 200) =>
@@ -71,7 +99,14 @@ beforeEach(() => {
     if (url.endsWith("/auth/me")) return json({ id: 1, username: "test", role: "admin" });
     if (url.endsWith("/monitor/current")) return json(monitor());
     if (url.includes("/logs") || url.includes("/whitelist")) return json({ items: [], total: 0 });
-    if (url.includes("/stats")) return json({ total: 0, accepted: 0, rejected: 0 });
+    if (url.includes("/stats"))
+      return json({
+        date: "2026-11-18",
+        passages: 0,
+        accepted: 0,
+        rejected: 0,
+        average_passage_latency_ms: null,
+      });
     return json([]);
   };
   globalThis.fetch = (url, init) => {
@@ -99,13 +134,50 @@ test("monitor refreshes at 500 ms while secondary and whitelist reads keep their
   const count = (part) => calls.filter(({ url }) => url.includes(part)).length;
   await advance();
   assert.equal(count("/monitor/current"), 2);
-  assert.equal(count("/logs"), 1);
+  for (const secondary of ["/logs", "/stats/daily", "/recognition-failures", "/gate-commands"])
+    assert.equal(count(secondary), 1, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(4500);
-  assert.equal(count("/logs"), 2);
+  for (const secondary of ["/logs", "/stats/daily", "/recognition-failures", "/gate-commands"])
+    assert.equal(count(secondary), 2, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(25000);
   assert.equal(count("/whitelist"), 2);
+});
+
+test("a new recognition failure is the current passage while the last access decision stays separate", async () => {
+  const base = respond;
+  respond = (url) => {
+    if (url.endsWith("/monitor/current")) return json(monitor(2, decided(1)));
+    if (url.endsWith("/recognition-failures")) return json([passage(2)]);
+    if (url.endsWith("/gate-commands"))
+      return json([
+        { id: "c1", passage_id: 1, status: "executed", issued_at: "2026-11-18T00:00:00Z" },
+      ]);
+    if (url.includes("/stats"))
+      return json({
+        date: "2026-11-18",
+        passages: 2,
+        accepted: 1,
+        rejected: 0,
+        average_passage_latency_ms: 640,
+      });
+    return base(url);
+  };
+  await mount();
+  assert.equal(state.currentPassage.id, 2);
+  assert.equal(state.currentPassage.failureType, "PLATE_UNREADABLE");
+  assert.equal(state.currentPassage.unconfirmedReason, "insufficient_confirmation");
+  assert.equal(state.currentPassage.accessDecision, null);
+  assert.equal(state.lastDecidedPassage.id, 1);
+  assert.equal(state.lastDecidedPassage.accessDecision, "Diterima");
+  assert.equal(state.lastDecidedPassage.passageLatencyMs, 640);
+  assert.deepEqual(
+    state.recognitionFailures.map((failure) => failure.id),
+    [2],
+  );
+  assert.equal(state.gateCommands[0].passageId, 1);
+  assert.equal(state.stats.averagePassageLatencyMs, 640);
 });
 
 test("slow secondary data and a partial error do not hold up the current passage", async () => {

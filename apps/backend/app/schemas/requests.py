@@ -51,8 +51,9 @@ class ConfirmedPlate(Strict):
 
 
 class RecognitionFailure(Strict):
-    failure_type: Literal["DETECTION_FAILED", "OCR_FAILED", "INVALID_RESULT"] = Field(
-        description="DETECTION_FAILED: no plate found; OCR_FAILED: plate unreadable; INVALID_RESULT: plate unconfirmed")
+    failure_type: Literal["NO_PLATE_FOUND", "PLATE_UNREADABLE"] = Field(
+        description="NO_PLATE_FOUND: no plate found on the vehicle; PLATE_UNREADABLE: plate unreadable or "
+                    "unconfirmed (the recognition context's unconfirmed_reason says which)")
     recognition_context: RecognitionContext
 
 

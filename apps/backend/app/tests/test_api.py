@@ -41,7 +41,7 @@ def send_plate(client, passage_id, payload=None):
                        json=payload or confirmed_plate())
 
 
-def send_failure(client, passage_id, failure_type="INVALID_RESULT", reason="insufficient_confirmation"):
+def send_failure(client, passage_id, failure_type="PLATE_UNREADABLE", reason="insufficient_confirmation"):
     return client.post(f"/api/v1/passages/{passage_id}/recognition-failure", headers=WORKER, json={
         "failure_type": failure_type, "recognition_context": recognition_context(unconfirmed_reason=reason)})
 
@@ -130,11 +130,11 @@ def test_unconfirmed_plate_is_a_recognition_failure(system):
     failed = send_failure(system, passage_id)
     assert failed.status_code == 200, failed.text
     assert failed.json() == {"passage_id": passage_id, "status": "failed", "decision": None, "reason": None,
-                             "owner_name": None, "failure_type": "INVALID_RESULT", "gate_command_issued": False}
+                             "owner_name": None, "failure_type": "PLATE_UNREADABLE", "gate_command_issued": False}
     assert send_plate(system, passage_id).status_code == 409
-    failures = system.get("/api/v1/inference-failures").json()
-    assert [(f["id"], f["failure_type"], f["ocr_status"]) for f in failures] == [
-        (passage_id, "INVALID_RESULT", "insufficient_confirmation")]
+    failures = system.get("/api/v1/recognition-failures").json()
+    assert [(f["id"], f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [
+        (passage_id, "PLATE_UNREADABLE", "insufficient_confirmation")]
     assert system.get("/api/v1/logs").json()["total"] == 0
     assert count(GateCommand) == 0
 
@@ -148,9 +148,9 @@ def test_passage_not_completed_in_time_becomes_a_timed_out_recognition_failure(s
     tick()
     with SessionLocal() as db:
         passage = db.get(Passage, passage_id)
-        assert (passage.status, passage.failure_type, passage.decision) == ("expired", "WORKER_TIMEOUT", None)
+        assert (passage.status, passage.failure_type, passage.decision) == ("expired", "TIMED_OUT", None)
         assert passage.decided_at is not None
-    assert system.get("/api/v1/inference-failures").json()[0]["failure_type"] == "WORKER_TIMEOUT"
+    assert system.get("/api/v1/recognition-failures").json()[0]["failure_type"] == "TIMED_OUT"
     assert send_plate(system, passage_id).status_code == 409
     assert send_failure(system, passage_id).status_code == 409
     assert count(GateCommand) == 0
@@ -176,7 +176,7 @@ def test_republishing_a_passage_is_idempotent(system):
     failed_id = start(system).json()["passage_id"]
     failure = send_failure(system, failed_id)
     assert send_failure(system, failed_id).json() == failure.json()
-    assert send_failure(system, failed_id, "OCR_FAILED", None).status_code == 409
+    assert send_failure(system, failed_id, "NO_PLATE_FOUND", None).status_code == 409
     assert upload_snapshot(system, failed_id, jpeg()).json()["error"]["code"] == "PASSAGE_CLOSED"
 
 
@@ -219,7 +219,7 @@ def test_snapshot_is_served_only_to_signed_in_users(system):
     assert system.get(url).status_code == 401
 
 
-def test_whitelist_access_log_and_stats(system):
+def test_whitelist_and_access_log(system):
     assert system.post("/api/v1/whitelist", json={"nomor_pelat": " kt  1234 us ", "nama_pemilik": "Other"}).status_code == 409
     assert system.post("/api/v1/whitelist", json={"nomor_pelat": "KT1234US", "nama_pemilik": "Other"}).status_code == 409
     entry = system.get("/api/v1/whitelist").json()["items"][0]
@@ -235,11 +235,6 @@ def test_whitelist_access_log_and_stats(system):
     assert system.get("/api/v1/logs", params={"date_from": yesterday, "date_to": yesterday}).json()["total"] == 0
     for sort in ("timestamp", "plate", "confidence_ocr", "response_ms"):
         assert system.get("/api/v1/logs", params={"sort": sort}).json()["total"] == 3
-    stats = system.get("/api/v1/stats/daily")
-    assert stats.status_code == 200, stats.text
-    assert {k: stats.json()[k] for k in ("total_scans", "accepted", "rejected")} == {
-        "total_scans": 3, "accepted": 2, "rejected": 1}
-    assert stats.json()["avg_response_ms"] >= 0
     assert system.get("/api/v1/logs/999999").status_code == 404
     assert system.delete(f"/api/v1/whitelist/{entry['id']}").status_code == 204
     restore = {k: entry[k] for k in ("id", "nomor_pelat", "nama_pemilik", "status", "catatan")}

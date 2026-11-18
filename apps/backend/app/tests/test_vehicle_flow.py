@@ -85,7 +85,7 @@ def test_one_readable_frame_and_one_failure_do_not_confirm_plate():
     flow.process_frame(now, (100, 100), [vehicle(40)],
                        lambda _: plate_observation("KT 1234 US"))
     passages = flow.process_frame(now + timedelta(milliseconds=200), (100, 100), [vehicle(60)],
-                                lambda _: {"failure_type": "OCR_FAILED"})
+                                lambda _: {"failure_type": "PLATE_UNREADABLE"})
     assert len(passages) == 1
     assert passages[0].winner is None
     assert passages[0].issue == "insufficient_confirmation"

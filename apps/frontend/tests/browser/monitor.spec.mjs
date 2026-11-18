@@ -58,7 +58,7 @@ test("signed-in monitor distinguishes failed passage from history and fits deskt
   await page.getByRole("button", { name: "Buka navigasi" }).click();
   const navigation = page.getByRole("dialog");
   await expect(navigation).toBeVisible();
-  await navigation.getByRole("link", { name: "Inference Monitor", exact: true }).click();
+  await navigation.getByRole("link", { name: "Monitor Perlintasan", exact: true }).click();
   await expect(navigation).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const theme of ["light", "dark"]) {

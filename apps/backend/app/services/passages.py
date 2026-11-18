@@ -115,6 +115,6 @@ def expire_pending(db):
     # An unfinished passage still reaches the security officer, as a timed-out recognition failure.
     for passage in db.scalars(select(Passage).where(Passage.status == "processing",
             Passage.received_at < now - timedelta(seconds=settings.passage_timeout_seconds)).with_for_update()):
-        passage.status, passage.failure_type, passage.decided_at = "expired", "WORKER_TIMEOUT", now
+        passage.status, passage.failure_type, passage.decided_at = "expired", "TIMED_OUT", now
     for cmd in db.scalars(select(GateCommand).where(GateCommand.status.in_(["issued", "delivered", "acknowledged"]), GateCommand.expires_at <= now).with_for_update()):
         cmd.status = "expired"

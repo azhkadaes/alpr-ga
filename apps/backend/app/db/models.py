@@ -70,7 +70,7 @@ class Passage(Base):
 
     A passage is decided when it has an access decision. It is failed when the
     worker reports a recognition failure, and expired when it was not completed
-    within the timeout (failure type WORKER_TIMEOUT). Failed and expired
+    within the timeout (failure type TIMED_OUT). Failed and expired
     passages are both recognition failures and need manual handling.
     """
     __tablename__ = "passages"

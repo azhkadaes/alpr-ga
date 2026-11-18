@@ -26,13 +26,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Inference Monitor — Gerbang OIKN" },
+      { title: "Monitor Perlintasan — Gerbang OIKN" },
       {
         name: "description",
         content:
-          "Pantau hasil inferensi ANPR secara real time: snapshot CCTV, confidence OCR, verifikasi whitelist, dan keputusan akses gerbang.",
+          "Pantau perlintasan kendaraan secara real time: snapshot CCTV, pelat terkonfirmasi, confidence OCR, dan keputusan akses gerbang.",
       },
-      { property: "og:title", content: "Inference Monitor — Gerbang OIKN" },
+      { property: "og:title", content: "Monitor Perlintasan — Gerbang OIKN" },
       {
         property: "og:description",
         content: "Monitor kontrol akses gerbang berbasis pengenalan pelat nomor otomatis.",
@@ -47,19 +47,17 @@ function MonitorPage() {
     hydrated,
     online,
     currentPassage,
+    lastDecidedPassage: decided,
     monitorUpdatedAt,
-    latestEvent,
-    latestResult,
-    events,
     logs,
     stats,
     health,
-    failures,
-    commands,
+    recognitionFailures,
+    gateCommands,
   } = useAnpr();
   const [now, setNow] = useState(() => Date.now());
   const [flash, setFlash] = useState(false);
-  const latestEventId = latestEvent?.id;
+  const decidedId = decided?.id;
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -67,32 +65,35 @@ function MonitorPage() {
   }, []);
 
   useEffect(() => {
-    if (latestEventId === undefined) return;
+    if (decidedId === undefined) return;
     setFlash(true);
     const id = setTimeout(() => setFlash(false), 900);
     return () => clearTimeout(id);
-  }, [latestEventId]);
+  }, [decidedId]);
 
-  const isCurrentResult = currentPassage?.inferenceId === latestEventId;
-  const evaluation = latestResult ? { ...latestResult.log, log: latestResult.log } : null;
+  const isCurrentPassage = currentPassage?.id === decidedId;
   useEffect(() => {
-    if (latestEventId === undefined) return;
+    if (decidedId === undefined) return;
+    // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
     const frame = requestAnimationFrame(() => {
-      void api.displayed(latestEventId).catch(() => {});
+      void api.markPassageDisplayed(decidedId).catch(() => {});
     });
     return () => cancelAnimationFrame(frame);
-  }, [latestEventId]);
+  }, [decidedId]);
 
   const today = useMemo(() => {
     return {
-      total: stats?.totalScans ?? 0,
+      passages: stats?.passages ?? 0,
       rejected: stats?.rejected ?? 0,
-      avg: stats?.avgResponseMs ?? 0,
+      averageLatency: stats?.averagePassageLatencyMs ?? null,
     };
   }, [stats]);
 
   return (
-    <AppShell title="Inference Monitor" subtitle="Ringkasan hasil pemindaian dan kondisi sistem">
+    <AppShell
+      title="Monitor Perlintasan"
+      subtitle="Perlintasan terkini, keputusan akses dan kondisi sistem"
+    >
       <PassageStatus passage={currentPassage} online={online} updatedAt={monitorUpdatedAt} />
       <section className="mb-4 grid gap-4 lg:grid-cols-2" aria-label="Kondisi sistem">
         <div className="rounded-xl border bg-card p-4">
@@ -135,14 +136,14 @@ function MonitorPage() {
                 role="status"
               >
                 <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                Worker belum terhubung; hasil inferensi terbaru mungkin tidak tersedia.
+                Worker belum terhubung; perlintasan terbaru mungkin tidak tersedia.
               </li>
             )}
           </ul>
           <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
-            Perintah kontrol terakhir:{" "}
+            Perintah gerbang terakhir:{" "}
             <span className="font-medium text-foreground">
-              {commands[0]?.status ?? "Belum ada"}
+              {gateCommands[0]?.status ?? "Belum ada"}
             </span>
             . Keputusan akses ditampilkan terpisah dari status eksekusi gerbang.
           </p>
@@ -153,37 +154,41 @@ function MonitorPage() {
             <span
               className={cn(
                 "rounded-full px-2.5 py-1 text-xs font-semibold",
-                failures.length ? "bg-warning-muted text-warning" : "bg-success-muted text-success",
+                recognitionFailures.length
+                  ? "bg-warning-muted text-warning"
+                  : "bg-success-muted text-success",
               )}
             >
-              {failures.length} item
+              {recognitionFailures.length} item
             </span>
           </div>
-          {failures.length ? (
+          {recognitionFailures.length ? (
             <ul className="grid gap-2">
-              {failures.slice(0, 3).map((failure) => (
+              {recognitionFailures.slice(0, 3).map((failure) => (
                 <li
                   key={failure.id}
                   className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-warning-muted px-3 py-2 text-sm text-warning"
                 >
-                  <span className="font-medium">{failureLabel(failure.failureType)}</span>
+                  <span className="font-medium">
+                    {failureLabel(failure.failureType, failure.unconfirmedReason)}
+                  </span>
                   <span className="font-mono text-xs text-muted-foreground">
-                    {formatDateTime(failure.timestamp)}
+                    {formatDateTime(failure.crossedAt)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="rounded-lg bg-surface px-3 py-3 text-sm text-muted-foreground">
-              Tidak ada kegagalan yang perlu ditinjau.
+              Tidak ada kegagalan pengenalan yang perlu ditinjau.
             </p>
           )}
         </div>
       </section>
-      {!hydrated || !latestEvent || !evaluation ? (
+      {!hydrated || !decided ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           {hydrated ? (
-            <p className="rounded border p-6">Belum ada hasil inferensi. Menunggu worker.</p>
+            <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
           ) : (
             <Skeleton className="h-[380px] rounded-xl" />
           )}
@@ -198,43 +203,40 @@ function MonitorPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
                 <div>
-                  <h2 className="text-sm font-semibold">Snapshot hasil lengkap terakhir</h2>
+                  <h2 className="text-sm font-semibold">Snapshot keputusan akses terakhir</h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {isCurrentResult
+                    {isCurrentPassage
                       ? "Bukti hasil perlintasan saat ini"
                       : "Bukti hasil sebelumnya; lihat status perlintasan saat ini di atas"}
                   </p>
                 </div>
                 <span className="rounded-md bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-                  {latestEvent.cameraId}
+                  {decided.cameraId}
                 </span>
               </div>
               <div className="relative bg-muted">
                 <SnapshotImage
-                  src={latestEvent.snapshotUrl}
-                  alt={`Snapshot kendaraan dengan pelat ${latestEvent.plate}`}
+                  src={decided.snapshotUrl ?? ""}
+                  alt={`Snapshot kendaraan dengan pelat ${decided.confirmedPlate}`}
                   className="aspect-[16/9] w-full object-cover"
                 />
                 <span className="absolute bottom-2 left-2 rounded-md border bg-background/90 px-2.5 py-1.5 font-mono text-xs text-foreground shadow-sm">
-                  {formatDateTime(latestEvent.timestamp)}
+                  {formatDateTime(decided.crossedAt)}
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-                <span className="text-xs text-muted-foreground">Pelat terbaca</span>
+                <span className="text-xs text-muted-foreground">Pelat terkonfirmasi</span>
                 <span className="rounded-md bg-surface px-3 py-1.5 font-mono text-sm font-semibold tracking-wider">
-                  {latestEvent.plate}
+                  {decided.confirmedPlate}
                 </span>
               </div>
             </section>
 
-            {/* Result + decision */}
+            {/* Confirmed plate + access decision */}
             <div className="flex flex-col gap-4">
-              <section
-                className="rounded-xl border bg-card p-4"
-                aria-label="Hasil inferensi terkini"
-              >
+              <section className="rounded-xl border bg-card p-4" aria-label="Pelat terkonfirmasi">
                 <h2 className="text-sm font-semibold">
-                  {isCurrentResult ? "Hasil perlintasan saat ini" : "Hasil lengkap sebelumnya"}
+                  {isCurrentPassage ? "Pelat perlintasan saat ini" : "Pelat perlintasan sebelumnya"}
                 </h2>
                 <p
                   className={cn(
@@ -242,27 +244,28 @@ function MonitorPage() {
                     flash && "border-primary",
                   )}
                 >
-                  {latestEvent.plate}
+                  {decided.confirmedPlate}
                 </p>
                 <div className="mt-4 flex flex-col gap-3">
-                  <ConfidenceBar label="Confidence OCR" value={latestEvent.confidenceOcr} />
-                  <ConfidenceBar
-                    label="Confidence Deteksi"
-                    value={latestEvent.confidenceDetection}
-                  />
+                  <ConfidenceBar label="Confidence OCR" value={decided.confidenceOcr} />
+                  <ConfidenceBar label="Confidence Deteksi" value={decided.confidenceDetection} />
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-lg bg-surface p-2.5">
-                    <dt className="text-xs text-muted-foreground">Inference ID</dt>
-                    <dd className="font-mono font-medium">#{latestEvent.id}</dd>
+                    <dt className="text-xs text-muted-foreground">ID Perlintasan</dt>
+                    <dd className="font-mono font-medium">#{decided.id}</dd>
                   </div>
                   <div className="rounded-lg bg-surface p-2.5">
-                    <dt className="text-xs text-muted-foreground">Latency</dt>
-                    <dd className="font-mono font-medium tabular">{latestEvent.responseMs} ms</dd>
+                    <dt className="text-xs text-muted-foreground">Latensi perlintasan</dt>
+                    <dd className="font-mono font-medium tabular">
+                      {decided.passageLatencyMs === null
+                        ? "Mengukur..."
+                        : `${decided.passageLatencyMs} ms`}
+                    </dd>
                   </div>
                   <div className="col-span-2 rounded-lg bg-surface p-2.5">
                     <dt className="text-xs text-muted-foreground">Pemilik terdaftar</dt>
-                    <dd className="font-medium">{evaluation.ownerName ?? "Tidak ditemukan"}</dd>
+                    <dd className="font-medium">{decided.ownerName ?? "Tidak ditemukan"}</dd>
                   </div>
                 </dl>
               </section>
@@ -270,33 +273,31 @@ function MonitorPage() {
               <section
                 className={cn(
                   "rounded-xl border p-4 text-center",
-                  evaluation.decision === "Diterima"
+                  decided.accessDecision === "Diterima"
                     ? "border-success/40 bg-success-muted"
                     : "border-danger/40 bg-danger-muted",
                 )}
                 aria-live="polite"
               >
                 <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {isCurrentResult
-                    ? "Keputusan perlintasan saat ini"
-                    : "Keputusan hasil sebelumnya"}
+                  {isCurrentPassage
+                    ? "Keputusan akses perlintasan saat ini"
+                    : "Keputusan akses perlintasan sebelumnya"}
                 </h2>
                 <p
                   className={cn(
                     "mt-2 flex items-center justify-center gap-2 text-2xl font-bold",
-                    evaluation.decision === "Diterima" ? "text-success" : "text-danger",
+                    decided.accessDecision === "Diterima" ? "text-success" : "text-danger",
                   )}
                 >
-                  {evaluation.decision === "Diterima" ? (
+                  {decided.accessDecision === "Diterima" ? (
                     <CheckCircle2 className="size-7" aria-hidden />
                   ) : (
                     <ShieldX className="size-7" aria-hidden />
                   )}
-                  Akses {evaluation.decision}
+                  Akses {decided.accessDecision}
                 </p>
-                <p className="mt-1.5 text-sm text-foreground/80">
-                  {REASON_LABEL[evaluation.reason]}
-                </p>
+                <p className="mt-1.5 text-sm text-foreground/80">{REASON_LABEL[decided.reason]}</p>
               </section>
             </div>
           </div>
@@ -304,8 +305,8 @@ function MonitorPage() {
           {/* Stats */}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
-              label="Total scan hari ini"
-              value={today.total}
+              label="Perlintasan hari ini"
+              value={today.passages}
               icon={<ScanLine className="size-4" aria-hidden />}
               tone="neutral"
             />
@@ -313,22 +314,22 @@ function MonitorPage() {
               label="Akses ditolak"
               value={today.rejected}
               hint={
-                today.total
-                  ? `${Math.round((today.rejected / today.total) * 100)}% dari total`
-                  : "Belum ada scan"
+                today.passages
+                  ? `${Math.round((today.rejected / today.passages) * 100)}% dari perlintasan`
+                  : "Belum ada perlintasan"
               }
               icon={<XCircle className="size-4" aria-hidden />}
               tone="danger"
             />
             <StatCard
-              label="Rata-rata latency"
-              value={`${today.avg} ms`}
+              label="Rata-rata latensi perlintasan"
+              value={today.averageLatency === null ? "Belum ada" : `${today.averageLatency} ms`}
               icon={<Gauge className="size-4" aria-hidden />}
               tone="success"
             />
           </div>
 
-          {/* Recent events */}
+          {/* Recent access log entries */}
           <section className="rounded-xl border bg-card" aria-label="Aktivitas terkini">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <h2 className="text-sm font-semibold">Aktivitas Terkini</h2>
@@ -350,7 +351,7 @@ function MonitorPage() {
                   <DecisionBadge decision={log.decision} />
                 </li>
               ))}
-              {events.length === 0 && (
+              {logs.length === 0 && (
                 <li className="px-4 py-8 text-center text-sm text-muted-foreground">
                   Belum ada aktivitas. Menunggu worker.
                 </li>

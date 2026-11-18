@@ -7,13 +7,16 @@ from app.core.http import fail, iso, row_dict
 from app.db.models import Camera, Device, GateCommand, Passage, Snapshot, utcnow
 from app.db.session import get_db
 from app.schemas.requests import Ack, Heartbeat
-from app.services.dashboard import current_monitor, failure_view, gate_command_view
+from app.services.dashboard import monitor_view, recognition_failures
 
 router = APIRouter()
 
-@router.get("/monitor/current", tags=["Dashboard"])
+@router.get("/monitor/current", tags=["Dashboard"], summary="The current passage and device health")
 def monitor(user=Depends(current_user), db=Depends(get_db)):
-    return current_monitor(db)
+    """The newest passage, the last passage with an access decision, and the health of the worker and gate.
+
+    The dashboard polls this every 500 ms while it is visible."""
+    return monitor_view(db)
 
 @router.get("/worker/config", tags=["Worker passages"], summary="Read the camera and approach line")
 def worker_config(device=Depends(worker), db=Depends(get_db)):
@@ -21,14 +24,17 @@ def worker_config(device=Depends(worker), db=Depends(get_db)):
     camera = db.get(Camera, device.camera_id)
     return {"camera_id": camera.id, "crossing": camera.config.get("crossing")}
 
-@router.get("/inference-failures", tags=["Dashboard"], summary="Recent recognition failures")
+@router.get("/recognition-failures", tags=["Dashboard"], summary="Recent recognition failures")
 def failures(user=Depends(current_user), db=Depends(get_db)):
-    rows = db.scalars(select(Passage).where(Passage.failure_type.is_not(None)).order_by(Passage.id.desc()).limit(100))
-    return [failure_view(row) for row in rows]
+    """The newest 100 passages that need manual handling, newest first."""
+    return recognition_failures(db)
 
-@router.post("/inferences/{passage_id}/displayed", status_code=204, tags=["Dashboard"],
-             summary="Mark a decided passage as displayed")
+@router.post("/passages/{passage_id}/displayed", status_code=204, tags=["Dashboard"],
+             summary="Mark a passage's access decision as displayed")
 def displayed(passage_id: int, user=Depends(current_user), db=Depends(get_db)):
+    """Record when the dashboard first showed the passage's access decision; passage latency ends here (ADR 0001).
+
+    The first display wins, so another browser or a later refresh does not move it."""
     passage = db.scalar(select(Passage).where(Passage.id == passage_id, Passage.status == "decided").with_for_update())
     if not passage:
         fail(404, "NOT_FOUND", "Passage not found")
@@ -66,7 +72,7 @@ def snapshot(snapshot_id: str, user=Depends(current_user), db=Depends(get_db)):
 
 @router.get("/gate-commands", tags=["Dashboard"], summary="Recent gate commands")
 def commands(user=Depends(current_user), db=Depends(get_db)):
-    return [gate_command_view(c) for c in db.scalars(select(GateCommand).order_by(GateCommand.issued_at.desc()).limit(100))]
+    return [row_dict(c) for c in db.scalars(select(GateCommand).order_by(GateCommand.issued_at.desc()).limit(100))]
 
 @router.get("/gate-commands/pending", tags=["Gate controller"], summary="Fetch pending gate commands")
 def pending(device=Depends(controller), db=Depends(get_db)):

@@ -15,9 +15,9 @@ every scenario.
 | Inactive registered plate | Decision is `Ditolak / ENTRY_DISABLED`; no command exists. |
 | Unknown valid plate | Decision is `Ditolak / PLATE_NOT_REGISTERED`; no command exists. |
 | OCR confidence below threshold | Decision is `Ditolak / LOW_CONFIDENCE`; no command exists. |
-| Unconfirmed plate | The passage is a recognition failure (`INVALID_RESULT`); manual verification is shown. |
-| Plate not found or unreadable | The recognition failure is stored and shown; no gate command exists. |
-| Passage timeout | Five seconds after a passage starts without a confirmed plate or recognition failure, it becomes a timed-out recognition failure (`WORKER_TIMEOUT`). |
+| Unconfirmed plate | The passage is a recognition failure (`PLATE_UNREADABLE`, with the unconfirmed reason); manual verification is shown. |
+| Plate not found or unreadable | The recognition failure (`NO_PLATE_FOUND` or `PLATE_UNREADABLE`) is stored and shown; no gate command exists. |
+| Passage timeout | Five seconds after a passage starts without a confirmed plate or recognition failure, it becomes a timed-out recognition failure (`TIMED_OUT`). |
 | Quiet camera | No timeout is created without a started passage. |
 | Worker disconnect | Status changes to disconnected after 30 seconds without heartbeat. |
 | Network retry | Republishing with the same client passage id creates only one passage. |

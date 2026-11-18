@@ -11,32 +11,28 @@ import {
   api,
   ApiError,
   type User,
-  type InferenceResult,
   type DailyStats,
   type DeviceHealth,
-  type FailureEvent,
   type GateCommand,
-  type CurrentPassage,
 } from "./api";
 import { normalizePlate } from "./evaluate";
-import type { AccessLog, WhitelistEntry } from "./types";
+import type { AccessLog, DecidedPassage, Passage, WhitelistEntry } from "./types";
 import { toast } from "sonner";
 
 interface StoreValue {
   user: User;
   hydrated: boolean;
   online: boolean;
-  latestEvent: InferenceResult["event"] | null;
-  latestResult: InferenceResult | null;
-  events: InferenceResult["event"][];
+  currentPassage: Passage | null;
+  lastDecidedPassage: DecidedPassage | null;
   logs: AccessLog[];
   whitelist: WhitelistEntry[];
   stats: DailyStats | null;
   health: DeviceHealth[];
-  failures: FailureEvent[];
-  commands: GateCommand[];
+  recognitionFailures: Passage[];
+  gateCommands: GateCommand[];
+  /** Changes whenever a new access decision arrives, so pages can reload what depends on it. */
   revision: number;
-  currentPassage: CurrentPassage | null;
   monitorUpdatedAt: string | null;
   sectionErrors: Record<string, string>;
   retrySections: () => Promise<void>;
@@ -56,16 +52,16 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [online, setOnline] = useState(false);
-  const [latestResult, setLatest] = useState<InferenceResult | null>(null);
+  const [lastDecidedPassage, setLastDecidedPassage] = useState<DecidedPassage | null>(null);
   const [logs, setLogs] = useState<AccessLog[]>([]);
   const [whitelist, setWhitelist] = useState<WhitelistEntry[]>([]);
   const [stats, setStats] = useState<DailyStats | null>(null);
   const [health, setHealth] = useState<DeviceHealth[]>([]);
-  const [failures, setFailures] = useState<FailureEvent[]>([]);
-  const [commands, setCommands] = useState<GateCommand[]>([]);
+  const [recognitionFailures, setRecognitionFailures] = useState<Passage[]>([]);
+  const [gateCommands, setGateCommands] = useState<GateCommand[]>([]);
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);
-  const [currentPassage, setCurrentPassage] = useState<CurrentPassage | null>(null);
+  const [currentPassage, setCurrentPassage] = useState<Passage | null>(null);
   const [monitorUpdatedAt, setMonitorUpdatedAt] = useState<string | null>(null);
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
   const [monitorError, setMonitorError] = useState("");
@@ -73,7 +69,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const monitorRequest = useRef<AbortController | null>(null);
   const secondaryRequest = useRef<AbortController | null>(null);
   const whitelistRequest = useRef<AbortController | null>(null);
-  const latestId = useRef<number | null>(null);
+  const lastDecidedId = useRef<number | null>(null);
   const timestampUpdated = useRef(0);
 
   function replaceChanged<T>(setter: (action: (previous: T) => T) => void, value: T) {
@@ -92,16 +88,16 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     generation.current++;
     abortReads();
-    latestId.current = null;
+    lastDecidedId.current = null;
     setUser(null);
-    setLatest(null);
+    setLastDecidedPassage(null);
     setCurrentPassage(null);
     setLogs([]);
     setStats(null);
     setWhitelist([]);
     setHealth([]);
-    setFailures([]);
-    setCommands([]);
+    setRecognitionFailures([]);
+    setGateCommands([]);
     setHydrated(false);
     setOnline(false);
     setMonitorUpdatedAt(null);
@@ -133,11 +129,11 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     try {
       const data = await api.monitor(request.signal);
       if (request.signal.aborted || epoch !== generation.current) return;
-      replaceChanged(setLatest, data.lastResult);
+      replaceChanged(setLastDecidedPassage, data.lastDecidedPassage);
       replaceChanged(setCurrentPassage, data.currentPassage);
       replaceChanged(setHealth, data.devices);
-      if (latestId.current !== (data.lastResult?.event.id ?? null)) {
-        latestId.current = data.lastResult?.event.id ?? null;
+      if (lastDecidedId.current !== (data.lastDecidedPassage?.id ?? null)) {
+        lastDecidedId.current = data.lastDecidedPassage?.id ?? null;
         setRevision((v) => v + 1);
       }
       if (Date.now() - timestampUpdated.current >= 5000) {
@@ -177,14 +173,14 @@ export function AnprProvider({ children }: { children: ReactNode }) {
           (value: unknown) => replaceChanged(setStats, value as DailyStats),
         ],
         [
-          "failures",
-          () => api.failures(request.signal),
-          (value: unknown) => replaceChanged(setFailures, value as FailureEvent[]),
+          "recognitionFailures",
+          () => api.recognitionFailures(request.signal),
+          (value: unknown) => replaceChanged(setRecognitionFailures, value as Passage[]),
         ],
         [
-          "commands",
-          () => api.commands(request.signal),
-          (value: unknown) => replaceChanged(setCommands, value as GateCommand[]),
+          "gateCommands",
+          () => api.gateCommands(request.signal),
+          (value: unknown) => replaceChanged(setGateCommands, value as GateCommand[]),
         ],
       ] as const;
       const results = await Promise.allSettled(resources.map(([, read]) => read()));
@@ -356,17 +352,15 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     user,
     hydrated,
     online,
-    latestResult,
-    latestEvent: latestResult?.event ?? null,
-    events: latestResult ? [latestResult.event] : [],
+    currentPassage,
+    lastDecidedPassage,
     logs,
     whitelist,
     stats,
     health,
-    failures,
-    commands,
+    recognitionFailures,
+    gateCommands,
     revision,
-    currentPassage,
     monitorUpdatedAt,
     sectionErrors,
     retrySections: async () => {
@@ -410,8 +404,8 @@ export function AnprProvider({ children }: { children: ReactNode }) {
                 {
                   logs: "Aktivitas",
                   stats: "Statistik",
-                  failures: "Daftar verifikasi",
-                  commands: "Status gerbang",
+                  recognitionFailures: "Daftar verifikasi",
+                  gateCommands: "Status gerbang",
                   whitelist: "Whitelist",
                 } as Record<string, string>
               )[name]

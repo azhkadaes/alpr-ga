@@ -28,7 +28,7 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { title: "Inference Monitor", url: "/", icon: Activity },
+  { title: "Monitor Perlintasan", url: "/", icon: Activity },
   { title: "Log Akses", url: "/logs", icon: ScrollText },
   { title: "Whitelist Kendaraan", url: "/whitelist", icon: ShieldCheck },
 ];

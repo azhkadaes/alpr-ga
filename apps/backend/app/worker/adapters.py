@@ -130,9 +130,9 @@ class YoloPaddleAdapter:
                     candidates.append((score, vehicle[b:d,a:c], clipped))
         if not candidates:
             ok, encoded = cv2.imencode(".jpg", frame)
-            return {"failure_type": "DETECTION_FAILED", "ocr_status": "not_started",
+            return {"failure_type": "NO_PLATE_FOUND",
                     "image": encoded.tobytes() if ok else None}
-        # Single lane: take the most confident plate candidate for this event.
+        # Single lane: take the most confident plate candidate for this vehicle.
         confidence, crop, clipped = max(candidates, key=lambda item: item[0])
         sharpness = float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
         thumb_height = min(height, 120)
@@ -155,7 +155,7 @@ class YoloPaddleAdapter:
             scores.extend(float(s) for s in payload.get("rec_scores", []))
         selected = select_plate_text(texts, scores)
         if selected is None:
-            return {"failure_type": "OCR_FAILED", "ocr_status": "unreadable_or_ambiguous", "image": image}
+            return {"failure_type": "PLATE_UNREADABLE", "image": image}
         return {"plate": selected.plate, "raw_ocr_text": selected.raw_text, "confidence_ocr": selected.confidence,
                 "confidence_detection": confidence, "detection_threshold": self.plate_threshold,
                 "image": image, "sharpness": sharpness,

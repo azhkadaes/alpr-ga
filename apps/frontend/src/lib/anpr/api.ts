@@ -6,7 +6,7 @@
  * call `fetch`. The store uses these functions to read persisted backend data.
  */
 
-import type { AccessLog, Decision, InferenceEvent, WhitelistEntry } from "./types";
+import type { AccessLog, DecidedPassage, Decision, Passage, WhitelistEntry } from "./types";
 
 export const API_BASE_URL: string =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "/api/v1";
@@ -14,7 +14,6 @@ export const API_BASE_URL: string =
 export type ApiErrorCode =
   | "FORBIDDEN"
   | "CONFLICT"
-  | "EVENT_CLOSED"
   | "IDEMPOTENCY_CONFLICT"
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
@@ -74,7 +73,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /* Wire shapes (snake_case, exactly as the API returns them)          */
 /* ------------------------------------------------------------------ */
 
-interface WireEvent {
+interface WireLog {
   id: number;
   plate: string;
   confidence_ocr: number;
@@ -83,15 +82,63 @@ interface WireEvent {
   camera_id: string;
   snapshot_url: string;
   response_ms: number;
-}
-
-interface WireLog extends Omit<WireEvent, "id"> {
-  id: number;
   inference_id: number;
   whitelist_verified: boolean;
   owner_name: string | null;
   decision: Decision;
   reason: AccessLog["reason"];
+}
+
+interface WirePassage {
+  id: number;
+  camera_id: string;
+  status: Passage["status"];
+  crossed_at: string;
+  snapshot_url: string | null;
+  confirmed_plate: string | null;
+  confidence_ocr: number | null;
+  confidence_detection: number | null;
+  access_decision: Passage["accessDecision"];
+  reason: Passage["reason"];
+  owner_name: string | null;
+  failure_type: Passage["failureType"];
+  unconfirmed_reason: Passage["unconfirmedReason"];
+  source: Passage["source"];
+  confirmation_count: number | null;
+  gate_command_status: string | null;
+  passage_latency_ms: number | null;
+}
+
+interface WireMonitor {
+  checked_at: string;
+  current_passage: WirePassage | null;
+  last_decided_passage: WirePassage | null;
+  devices: WireHealth[];
+}
+
+interface WireHealth {
+  device_id: string;
+  camera_id: string;
+  kind: string;
+  status: string;
+  last_heartbeat?: string | null;
+  runtime?: RuntimeState | null;
+  runtime_reported_at?: string | null;
+}
+
+interface WireGateCommand {
+  id: string;
+  passage_id: number;
+  status: string;
+  issued_at: string;
+}
+
+interface WireDailyStats {
+  date: string;
+  passages: number;
+  accepted: number;
+  rejected: number;
+  average_passage_latency_ms: number | null;
 }
 
 interface WireWhitelist {
@@ -109,6 +156,10 @@ interface WirePage<T> {
   page_size: number;
 }
 
+/* ------------------------------------------------------------------ */
+/* Browser shapes                                                      */
+/* ------------------------------------------------------------------ */
+
 export interface Page<T> {
   items: T[];
   total: number;
@@ -116,27 +167,90 @@ export interface Page<T> {
   pageSize: number;
 }
 
+export interface User {
+  id: number;
+  username: string;
+  role: "admin" | "security_officer";
+  active: boolean;
+}
+
+export interface RuntimeState {
+  state: "starting" | "ready" | "blocked" | "degraded" | "stopped";
+  code: string;
+  camera_state: "waiting" | "streaming" | "disconnected" | "simulated";
+  last_frame_at?: string | null;
+  torch_gpu: boolean;
+  paddle_gpu: boolean;
+}
+
+export interface DeviceHealth {
+  deviceId: string;
+  cameraId: string;
+  kind: string;
+  status: string;
+  lastHeartbeat?: string | null;
+  runtime?: RuntimeState | null;
+  runtimeReportedAt?: string | null;
+}
+
+export interface MonitorState {
+  checkedAt: string;
+  /** The newest passage, whatever its status. */
+  currentPassage: Passage | null;
+  /** The newest passage with an access decision; older than the current one after a recognition failure. */
+  lastDecidedPassage: DecidedPassage | null;
+  devices: DeviceHealth[];
+}
+
+export interface GateCommand {
+  id: string;
+  passageId: number;
+  status: string;
+  issuedAt: string;
+}
+
+/** Today's totals; passages counts every passage, including recognition failures. */
 export interface DailyStats {
   date: string;
-  totalScans: number;
+  passages: number;
   accepted: number;
   rejected: number;
-  avgResponseMs: number;
+  /** Average passage latency of the day's displayed passages; null when none were displayed. */
+  averagePassageLatencyMs: number | null;
 }
 
 /* ------------------------------------------------------------------ */
 /* Mappers                                                             */
 /* ------------------------------------------------------------------ */
 
-const toEvent = (w: WireEvent): InferenceEvent => ({
+const toPassage = (w: WirePassage): Passage => ({
   id: w.id,
-  plate: w.plate,
+  cameraId: w.camera_id,
+  status: w.status,
+  crossedAt: w.crossed_at,
+  snapshotUrl: w.snapshot_url,
+  confirmedPlate: w.confirmed_plate,
   confidenceOcr: w.confidence_ocr,
   confidenceDetection: w.confidence_detection,
-  timestamp: w.timestamp,
+  accessDecision: w.access_decision,
+  reason: w.reason,
+  ownerName: w.owner_name,
+  failureType: w.failure_type,
+  unconfirmedReason: w.unconfirmed_reason,
+  source: w.source,
+  confirmationCount: w.confirmation_count,
+  gateCommandStatus: w.gate_command_status,
+  passageLatencyMs: w.passage_latency_ms,
+});
+
+const toHealth = (w: WireHealth): DeviceHealth => ({
+  deviceId: w.device_id,
   cameraId: w.camera_id,
-  snapshotUrl: w.snapshot_url,
-  responseMs: w.response_ms,
+  kind: w.kind,
+  status: w.status,
+  lastHeartbeat: w.last_heartbeat ?? null,
+  runtime: w.runtime ?? null,
+  runtimeReportedAt: w.runtime_reported_at ?? null,
 });
 
 const toLog = (w: WireLog): AccessLog => ({
@@ -190,12 +304,6 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
 /* Endpoints                                                           */
 /* ------------------------------------------------------------------ */
 
-export interface InferenceResult {
-  event: InferenceEvent;
-  log: AccessLog;
-  gateOpen: boolean;
-}
-
 export interface LogQuery {
   q?: string;
   decision?: Decision;
@@ -223,51 +331,38 @@ export const api = {
   login: (username: string, password: string) =>
     request<User>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
+
+  /** GET /monitor/current — the current passage and device health, polled every 500 ms. */
   async monitor(signal?: AbortSignal): Promise<MonitorState> {
     const w = await request<WireMonitor>("/monitor/current", { signal: signal ?? null });
-    const passage = w.current_passage;
     return {
       checkedAt: w.checked_at,
-      currentPassage: passage
-        ? {
-            id: passage.id,
-            cameraId: passage.camera_id,
-            status: passage.status,
-            startedAt: passage.started_at,
-            inferenceId: passage.inference_id,
-            failureType: passage.failure_type,
-            ocrStatus: passage.ocr_status,
-            snapshotUrl: passage.snapshot_url,
-            commandStatus: passage.command_status,
-            confirmationCount: passage.confirmation_count,
-            source: passage.recognition_context?.source ?? null,
-          }
-        : null,
-      lastResult: w.last_result
-        ? {
-            event: toEvent(w.last_result.event),
-            log: toLog(w.last_result.log),
-            gateOpen: w.last_result.gate_open,
-          }
+      currentPassage: w.current_passage ? toPassage(w.current_passage) : null,
+      lastDecidedPassage: w.last_decided_passage
+        ? (toPassage(w.last_decided_passage) as DecidedPassage)
         : null,
       devices: w.devices.map(toHealth),
     };
   },
-  failures: async (signal?: AbortSignal): Promise<FailureEvent[]> =>
-    (await request<WireFailure[]>("/inference-failures", { signal: signal ?? null })).map((w) => ({
+
+  /** GET /recognition-failures — passages that need manual handling, newest first. */
+  recognitionFailures: async (signal?: AbortSignal): Promise<Passage[]> =>
+    (await request<WirePassage[]>("/recognition-failures", { signal: signal ?? null })).map(
+      toPassage,
+    ),
+
+  /** GET /gate-commands — the newest gate commands, each for an accepted passage. */
+  gateCommands: async (signal?: AbortSignal): Promise<GateCommand[]> =>
+    (await request<WireGateCommand[]>("/gate-commands", { signal: signal ?? null })).map((w) => ({
       id: w.id,
-      cameraId: w.camera_id,
-      failureType: w.failure_type,
-      timestamp: w.timestamp,
-    })),
-  commands: async (signal?: AbortSignal): Promise<GateCommand[]> =>
-    (await request<WireCommand[]>("/gate-commands", { signal: signal ?? null })).map((w) => ({
-      id: w.id,
-      inferenceId: w.inference_id,
+      passageId: w.passage_id,
       status: w.status,
       issuedAt: w.issued_at,
     })),
-  displayed: (id: number) => request<void>(`/inferences/${id}/displayed`, { method: "POST" }),
+
+  /** POST /passages/{id}/displayed — ends the passage latency when its access decision is shown. */
+  markPassageDisplayed: (passageId: number) =>
+    request<void>(`/passages/${passageId}/displayed`, { method: "POST" }),
 
   /** GET /logs — access log table, filters, pagination. */
   async listLogs(query: LogQuery = {}, signal?: AbortSignal): Promise<Page<AccessLog>> {
@@ -282,21 +377,17 @@ export const api = {
     return toLog(await request<WireLog>(`/logs/${id}`));
   },
 
-  /** GET /stats/daily — monitor stat cards. */
+  /** GET /stats/daily — today's passages, rejections and average passage latency. */
   async dailyStats(date?: string, signal?: AbortSignal): Promise<DailyStats> {
-    const w = await request<{
-      date: string;
-      total_scans: number;
-      accepted: number;
-      rejected: number;
-      avg_response_ms: number;
-    }>(`/stats/daily${qs({ date })}`, { signal: signal ?? null });
+    const w = await request<WireDailyStats>(`/stats/daily${qs({ date })}`, {
+      signal: signal ?? null,
+    });
     return {
       date: w.date,
-      totalScans: w.total_scans,
+      passages: w.passages,
       accepted: w.accepted,
       rejected: w.rejected,
-      avgResponseMs: w.avg_response_ms,
+      averagePassageLatencyMs: w.average_passage_latency_ms,
     };
   },
 
@@ -354,108 +445,6 @@ export const api = {
   },
 };
 
-export interface User {
-  id: number;
-  username: string;
-  role: "admin" | "security_officer";
-  active: boolean;
-}
-interface WireHealth {
-  device_id: string;
-  camera_id: string;
-  kind: string;
-  status: string;
-  last_heartbeat?: string | null;
-  runtime?: RuntimeState | null;
-  runtime_reported_at?: string | null;
-}
-export interface DeviceHealth {
-  deviceId: string;
-  cameraId: string;
-  kind: string;
-  status: string;
-  lastHeartbeat?: string | null;
-  runtime?: RuntimeState | null;
-  runtimeReportedAt?: string | null;
-}
-export interface RuntimeState {
-  state: "starting" | "ready" | "blocked" | "degraded" | "stopped";
-  code: string;
-  camera_state: "waiting" | "streaming" | "disconnected" | "simulated";
-  last_frame_at?: string | null;
-  torch_gpu: boolean;
-  paddle_gpu: boolean;
-}
-export interface CurrentPassage {
-  id: number;
-  cameraId: string;
-  status: string;
-  startedAt: string;
-  inferenceId: number | null;
-  failureType: string | null;
-  ocrStatus: string | null;
-  snapshotUrl: string | null;
-  commandStatus: string | null;
-  confirmationCount: number | null;
-  source: "real" | "simulated" | null;
-}
-export interface MonitorState {
-  checkedAt: string;
-  currentPassage: CurrentPassage | null;
-  lastResult: InferenceResult | null;
-  devices: DeviceHealth[];
-}
-interface WireMonitor {
-  checked_at: string;
-  current_passage: {
-    id: number;
-    camera_id: string;
-    status: string;
-    started_at: string;
-    inference_id: number | null;
-    failure_type: string | null;
-    ocr_status: string | null;
-    snapshot_url: string | null;
-    command_status: string | null;
-    confirmation_count: number | null;
-    recognition_context: { source: "real" | "simulated" } | null;
-  } | null;
-  last_result: { event: WireEvent; log: WireLog; gate_open: boolean } | null;
-  devices: WireHealth[];
-}
-const toHealth = (w: WireHealth): DeviceHealth => ({
-  deviceId: w.device_id,
-  cameraId: w.camera_id,
-  kind: w.kind,
-  status: w.status,
-  lastHeartbeat: w.last_heartbeat ?? null,
-  runtime: w.runtime ?? null,
-  runtimeReportedAt: w.runtime_reported_at ?? null,
-});
-interface WireFailure {
-  id: number;
-  camera_id: string;
-  failure_type: string;
-  timestamp: string;
-}
-export interface FailureEvent {
-  id: number;
-  cameraId: string;
-  failureType: string;
-  timestamp: string;
-}
-interface WireCommand {
-  id: string;
-  inference_id: number;
-  status: string;
-  issued_at: string;
-}
-export interface GateCommand {
-  id: string;
-  inferenceId: number;
-  status: string;
-  issuedAt: string;
-}
 export function snapshotUrl(url: string): string {
   return url.startsWith("/api/v1/") ? `${API_BASE_URL}${url.slice(7)}` : url;
 }
