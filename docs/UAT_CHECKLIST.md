@@ -15,12 +15,12 @@ every scenario.
 | Inactive registered plate | Decision is `Ditolak / ENTRY_DISABLED`; no command exists. |
 | Unknown valid plate | Decision is `Ditolak / PLATE_NOT_REGISTERED`; no command exists. |
 | OCR confidence below threshold | Decision is `Ditolak / LOW_CONFIDENCE`; no command exists. |
-| Invalid plate result | The worker records `INVALID_RESULT`; manual verification is shown. |
-| Detection or OCR failure | The failure is stored and shown; no access authorization exists. |
-| Detection timeout | Five seconds after detection start, `WORKER_TIMEOUT` is shown. |
-| Quiet camera | No timeout is created without a detection-start event. |
+| Unconfirmed plate | The passage is a recognition failure (`INVALID_RESULT`); manual verification is shown. |
+| Plate not found or unreadable | The recognition failure is stored and shown; no gate command exists. |
+| Passage timeout | Five seconds after a passage starts without a confirmed plate or recognition failure, it becomes a timed-out recognition failure (`WORKER_TIMEOUT`). |
+| Quiet camera | No timeout is created without a started passage. |
 | Worker disconnect | Status changes to disconnected after 30 seconds without heartbeat. |
-| Network retry | Reusing event and idempotency IDs creates only one inference and access log. |
+| Network retry | Republishing with the same client passage id creates only one passage. |
 | Controller retry | Acknowledgement/execution is idempotent and does not execute twice. |
 | Expired controller command | The simulator cannot receive or execute the command. |
 | Snapshot authorization | Signed-in users can view it; signed-out users cannot. |

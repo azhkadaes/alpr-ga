@@ -21,8 +21,6 @@ application database in development, tests, and deployment.
 - `apps/backend/migrations`: versioned Alembic migrations
 - `apps/backend/app/tests`: unit and MySQL integration tests
 - `apps/frontend`: React, TanStack Router, and Vite dashboard
-- `docs/API_CONTRACT.md`: versioned frontend/backend/device contract
-- `docs/CONTRACT_MATRIX.md`: contract-to-code traceability
 - `docs/WINDOWS_RUNBOOK.md`: complete Windows setup and operating commands
 - `docs/RESEARCH_EVALUATION.md`: detection, OCR, decision, and latency evaluation
 - `docs/CODING_STANDARDS.md`: the rules every change is reviewed against
@@ -32,8 +30,8 @@ application database in development, tests, and deployment.
 
 - Exact decision order: `LOW_CONFIDENCE`, `PLATE_NOT_REGISTERED`,
   `ENTRY_DISABLED`, then `WHITELIST_MATCH`
-- Compatible successful inference response with only `event`, `log`, and
-  `gate_open`; `gate_open` means authorization, not physical execution
+- One passage record per vehicle, holding its crossing time, snapshot,
+  confirmed plate, access decision or recognition failure, and display time
 - Idempotent worker publishing and controller acknowledgement
 - Local accounts with separate Admin and Security Officer permissions, created
   and changed with `python -m app.cli`
@@ -43,7 +41,7 @@ application database in development, tests, and deployment.
   polling, and server-side filtering
 - Simulated inference adapter until trained weights are supplied
 - Real YOLOv11/PaddleOCR adapter that requires local weights and NVIDIA support
-- Vehicle-local tracking and one event per directional virtual approach-line
+- Vehicle-local tracking and one passage per directional approach-line
   crossing, with at least two matching distinct-frame readings and selected evidence
 - Independent visible-page monitor polling at 500 ms, secondary data at 5 s,
   and whitelist at 30 s; current failures stay separate from historical results
@@ -67,6 +65,42 @@ revokes the account's sessions and refuses to demote the last active Admin, and
 `device` issues a new key that replaces the old one. Only the worker's device
 key can publish passages, and only the gate controller's can acknowledge gate
 commands.
+
+## How the worker talks to the API
+
+The API documents every endpoint itself: start it and open
+`http://127.0.0.1:8000/docs`. The worker sends its device key in the
+`X-Device-Key` header on every request and makes three calls per vehicle that
+crosses the approach line:
+
+1. **Start a passage**: `POST /api/v1/passages` with the worker's client
+   passage id, the camera and the time of the frame in which the vehicle crossed
+   the line. The response carries the passage id used by the next two calls.
+2. **Upload its snapshot**: `POST /api/v1/passages/{passage_id}/snapshot` with
+   the JPEG as the request body.
+3. **Close it**, with either the confirmed plate,
+   `POST /api/v1/passages/{passage_id}/confirmed-plate`, or a recognition
+   failure, `POST /api/v1/passages/{passage_id}/recognition-failure`. Both carry
+   the recognition context (track, vehicle class and plate readings). For a
+   confirmed plate the API makes the access decision and, for *Diterima*, issues
+   a gate command.
+
+Publishing is idempotent per client passage id: the worker retries a call that
+failed in transit, and repeating a call with the same values returns the same
+response without creating a second passage. A repeat with different values is
+rejected with `409 IDEMPOTENCY_CONFLICT`. A passage that is not closed within
+`PASSAGE_TIMEOUT_SECONDS` (5 s) becomes a recognition failure (status `expired`,
+failure type `WORKER_TIMEOUT`), and later calls for it are rejected with
+`409 PASSAGE_CLOSED`.
+
+Before publishing, the worker reads its camera and approach line from
+`GET /api/v1/worker/config`. Every `WORKER_HEARTBEAT_INTERVAL_SECONDS` it sends
+`POST /api/v1/devices/{device_id}/heartbeat` with its runtime state, which the
+dashboard shows as device health; after `WORKER_STALE_AFTER_SECONDS` without a
+heartbeat the worker shows as disconnected. The simulated gate controller sends
+the same heartbeat, polls `GET /api/v1/gate-commands/pending` for gate commands
+(each references its passage) and acknowledges each one, then reports it
+executed, through `POST /api/v1/gate-commands/{command_id}/ack`.
 
 ## Start on Windows
 

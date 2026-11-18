@@ -4,7 +4,7 @@ Real-model acceptance remains pending until trained weights and labeled datasets
 
 1. Freeze model weights, model version, dataset split, camera position, NVIDIA GPU, driver/CUDA versions, and application configuration.
 2. Run YOLO validation on the held-out test set. Record precision, recall, F1, and mAP@50; each target is at least 0.85.
-3. On the validation split, export `ground_truth,prediction,confidence`. Evaluate candidate confidence thresholds with `python -m app.evaluation threshold validation.csv`. Choose the lowest-risk threshold that meets the research criteria, update `OCR_CONFIDENCE_THRESHOLD` and the API contract, and freeze it before test evaluation.
+3. On the validation split, export `ground_truth,prediction,confidence`. Evaluate candidate confidence thresholds with `python -m app.evaluation threshold validation.csv`. Choose the lowest-risk threshold that meets the research criteria, update `OCR_CONFIDENCE_THRESHOLD` in the API settings, and freeze it before test evaluation.
 4. Run `python -m app.evaluation ocr test.csv`; target CER is at most 10%.
 5. Run `python -m app.evaluation system system-events.csv`; access-decision accuracy must be at least 90%, and capture-to-dashboard latency must be at most 2,000 ms.
 6. Report unreadable/rejected plates as outcomes; do not remove them from denominators.

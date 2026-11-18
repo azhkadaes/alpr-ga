@@ -1,5 +1,5 @@
 /**
- * HTTP client for the Gerbang OIKN backend (see docs/API_CONTRACT.md).
+ * HTTP client for the Gerbang OIKN backend (its endpoints are documented by the API at /docs).
  *
  * This is the single place where the backend's snake_case payloads are mapped
  * to the camelCase shapes the UI already uses. Nothing else in the app should
@@ -71,7 +71,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Wire shapes (snake_case, exactly as the contract specifies)         */
+/* Wire shapes (snake_case, exactly as the API returns them)          */
 /* ------------------------------------------------------------------ */
 
 interface WireEvent {
