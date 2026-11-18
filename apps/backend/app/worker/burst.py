@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from app.services.inference.decision import is_valid_plate, normalize_plate, plate_key
+from app.services.access_decision import is_valid_plate, normalize_plate, plate_key
 
 if TYPE_CHECKING:
-    from app.worker.adapters import InferenceOutput
+    from app.worker.adapters import PlateReading
 
 # Starting values for usable plate crops; they still need validation on real camera samples.
 MIN_PLATE_WIDTH = 24
@@ -22,7 +22,7 @@ CONFIRMATIONS_REQUIRED = 2
 @dataclass(frozen=True)
 class Candidate:
     timestamp: datetime
-    observation: InferenceOutput
+    observation: PlateReading
 
     @property
     def plate(self) -> str:

@@ -22,7 +22,7 @@ export type RecognitionFailureType = "NO_PLATE_FOUND" | "PLATE_UNREADABLE" | "TI
 export type UnconfirmedReason =
   "no_acceptable_candidate" | "ambiguous_plate" | "insufficient_confirmation";
 
-/** One vehicle crossing the approach line, as the monitor shows it. */
+/** One vehicle crossing the approach line, as the monitor and the access log show it. */
 export interface Passage {
   id: number;
   cameraId: string;
@@ -54,22 +54,6 @@ export interface DecidedPassage extends Passage {
   confidenceDetection: number;
   accessDecision: Decision;
   reason: DecisionReason;
-}
-
-export interface AccessLog {
-  id: number;
-  inferenceId: number;
-  plate: string;
-  confidenceOcr: number;
-  confidenceDetection: number;
-  whitelistVerified: boolean;
-  ownerName: string | null;
-  decision: Decision;
-  reason: DecisionReason;
-  responseMs: number;
-  timestamp: string;
-  cameraId: string;
-  snapshotUrl: string;
 }
 
 export const REASON_LABEL: Record<DecisionReason, string> = {

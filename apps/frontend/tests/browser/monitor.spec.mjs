@@ -95,8 +95,25 @@ test("signed-in monitor distinguishes failed passage from history and fits deskt
     });
   }
   await page.getByRole("link", { name: "Log Akses", exact: true }).click();
-  await expect(page).toHaveURL(/\/logs$/);
-  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page).toHaveURL(/\/access-log$/);
+  const accessLog = page.getByRole("table");
+  await expect(accessLog).toBeVisible();
+  await page.getByRole("combobox", { name: "Keputusan akses" }).click();
+  await page.getByRole("option", { name: "Perlu verifikasi manual" }).click();
+  const failure = accessLog.getByRole("button", { name: /perlu verifikasi manual$/ }).first();
+  await expect(failure).toBeVisible();
+  await expect(accessLog.getByRole("button", { name: /(Diterima|Ditolak)$/ })).toHaveCount(0);
+  await failure.click();
+  const detail = page.getByRole("dialog");
+  await expect(detail).toContainText("tangani perlintasan ini secara manual");
+  await expect(detail.getByRole("img", { name: /^Snapshot perlintasan #\d+$/ })).toBeVisible();
+  // The sheet slides in; capture it once it has stopped moving.
+  await detail.evaluate((sheet) => Promise.all(sheet.getAnimations().map((a) => a.finished)));
+  await page.screenshot({
+    path: path.resolve("../../data/integration-verification/access-log-recognition-failure.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
   await page.getByRole("link", { name: "Whitelist Kendaraan", exact: true }).click();
   await expect(page).toHaveURL(/\/whitelist$/);
   await expect(
@@ -112,7 +129,7 @@ test("monitor, independent section and failed snapshot expose working retry cont
   page,
 }) => {
   let monitorFailed = true;
-  let logsFailed = true;
+  let accessLogFailed = true;
   let snapshotFailed = true;
   const unavailable = {
     status: 503,
@@ -124,8 +141,8 @@ test("monitor, independent section and failed snapshot expose working retry cont
   await page.route("**/monitor/current", (route) =>
     monitorFailed ? route.fulfill(unavailable) : route.continue(),
   );
-  await page.route("**/logs?*", (route) =>
-    logsFailed ? route.fulfill(unavailable) : route.continue(),
+  await page.route("**/passages?*", (route) =>
+    accessLogFailed ? route.fulfill(unavailable) : route.continue(),
   );
   await page.route("**/snapshots/*", (route) =>
     snapshotFailed
@@ -149,7 +166,7 @@ test("monitor, independent section and failed snapshot expose working retry cont
     .getByRole("status")
     .filter({ hasText: "Aktivitas: Bagian ini belum dapat diperbarui." });
   await expect(sectionError).toBeVisible();
-  logsFailed = false;
+  accessLogFailed = false;
   await sectionError.getByRole("button", { name: "Coba lagi" }).click();
   await expect(sectionError).toHaveCount(0);
 });

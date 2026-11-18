@@ -170,13 +170,13 @@ The worker associates detections by class and bounding-box overlap, samples OCR
 for each tracked vehicle every 200 ms, and retains at most six readings from the
 last 800 ms. Two matching normalized plates from **distinct captured frames**
 are mandatory. Ties, single readings and unusable crops require manual review.
-One event is emitted on the configured directional segment crossing. The
+One passage is started on the configured directional segment crossing. The
 selected observation supplies the uploaded evidence, OCR text, timestamp and
 confidence values. Failed attempts retain available evidence separately.
 The overlap tracker is a prototype association method; occlusion, missed
 detections and identity switches require real-footage qualification. It is not
 a durable identity across worker restarts. Publishing uses bounded retries;
-there is no offline event queue, so a prolonged API outage requires manual
+there is no offline passage queue, so a prolonged API outage requires manual
 reconciliation. Never assume all crossings were recorded while disconnected.
 The minimum crop size and sharpness checks are conservative starting values and
 need validation on real camera samples.
@@ -201,10 +201,12 @@ npm.cmd run build
 
 The test database name must end in `_test`. Tests refuse other database names.
 
-Frontend monitor tests use React/jsdom and the real HTTP adapter with controlled
-responses. For Chrome integration tests against an isolated synthetic stack,
-set `ALPR_BROWSER_URL` and `ALPR_BROWSER_ACCOUNT_FILE` (a private JSON file with
-`username` and `password`), then run `npm.cmd run test:browser`. The fixture must
-include an unreadable newest passage, an earlier successful result, and the
-synthetic whitelist row named in the test. These tests do not measure model
+Frontend monitor tests use React/jsdom; they and the access log tests drive the
+real HTTP adapter with controlled responses. For Chrome integration tests against an isolated
+synthetic stack, set `ALPR_BROWSER_URL` and `ALPR_BROWSER_ACCOUNT_FILE` (a
+private JSON file with `username` and `password`), then run
+`npm.cmd run test:browser`. The fixture must include an unreadable newest
+passage with its snapshot, an earlier successful result, and the synthetic
+whitelist row named in the test. The test also filters the access log to the
+recognition failures and opens the unreadable passage's snapshot. These tests do not measure model
 accuracy or camera latency.

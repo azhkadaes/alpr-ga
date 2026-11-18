@@ -6,7 +6,7 @@
  * call `fetch`. The store uses these functions to read persisted backend data.
  */
 
-import type { AccessLog, DecidedPassage, Decision, Passage, WhitelistEntry } from "./types";
+import type { DecidedPassage, Decision, Passage, WhitelistEntry } from "./types";
 
 export const API_BASE_URL: string =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "/api/v1";
@@ -72,22 +72,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /* ------------------------------------------------------------------ */
 /* Wire shapes (snake_case, exactly as the API returns them)          */
 /* ------------------------------------------------------------------ */
-
-interface WireLog {
-  id: number;
-  plate: string;
-  confidence_ocr: number;
-  confidence_detection: number;
-  timestamp: string;
-  camera_id: string;
-  snapshot_url: string;
-  response_ms: number;
-  inference_id: number;
-  whitelist_verified: boolean;
-  owner_name: string | null;
-  decision: Decision;
-  reason: AccessLog["reason"];
-}
 
 interface WirePassage {
   id: number;
@@ -253,22 +237,6 @@ const toHealth = (w: WireHealth): DeviceHealth => ({
   runtimeReportedAt: w.runtime_reported_at ?? null,
 });
 
-const toLog = (w: WireLog): AccessLog => ({
-  id: w.id,
-  inferenceId: w.inference_id,
-  plate: w.plate,
-  confidenceOcr: w.confidence_ocr,
-  confidenceDetection: w.confidence_detection,
-  whitelistVerified: w.whitelist_verified,
-  ownerName: w.owner_name,
-  decision: w.decision,
-  reason: w.reason,
-  responseMs: w.response_ms,
-  timestamp: w.timestamp,
-  cameraId: w.camera_id,
-  snapshotUrl: w.snapshot_url,
-});
-
 const toWhitelist = (w: WireWhitelist): WhitelistEntry => ({
   id: w.id,
   nomorPelat: w.nomor_pelat,
@@ -304,20 +272,22 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
 /* Endpoints                                                           */
 /* ------------------------------------------------------------------ */
 
-export interface LogQuery {
+export interface AccessLogQuery {
+  /** Part of the confirmed plate or the owner's name. */
   q?: string;
-  decision?: Decision;
+  /** "none" finds the recognition failures, which have no access decision. */
+  accessDecision?: Decision | "none";
   dateFrom?: string;
   dateTo?: string;
-  sort?: "timestamp" | "plate" | "confidence_ocr" | "response_ms";
+  sort?: "crossed_at" | "confirmed_plate" | "confidence_ocr" | "passage_latency_ms";
   order?: "asc" | "desc";
   page?: number;
   pageSize?: number;
 }
 
-const logParams = (query: LogQuery) => ({
+const accessLogParams = (query: AccessLogQuery) => ({
   q: query.q,
-  decision: query.decision,
+  access_decision: query.accessDecision,
   date_from: query.dateFrom,
   date_to: query.dateTo,
   sort: query.sort,
@@ -364,17 +334,19 @@ export const api = {
   markPassageDisplayed: (passageId: number) =>
     request<void>(`/passages/${passageId}/displayed`, { method: "POST" }),
 
-  /** GET /logs — access log table, filters, pagination. */
-  async listLogs(query: LogQuery = {}, signal?: AbortSignal): Promise<Page<AccessLog>> {
+  /** GET /passages — the access log: passages with an access decision or a recognition failure. */
+  async accessLog(query: AccessLogQuery = {}, signal?: AbortSignal): Promise<Page<Passage>> {
     return toPage(
-      await request<WirePage<WireLog>>(`/logs${qs(logParams(query))}`, { signal: signal ?? null }),
-      toLog,
+      await request<WirePage<WirePassage>>(`/passages${qs(accessLogParams(query))}`, {
+        signal: signal ?? null,
+      }),
+      toPassage,
     );
   },
 
-  /** GET /logs/{log_id} — refresh the selected log before showing its detail. */
-  async getLog(id: number): Promise<AccessLog> {
-    return toLog(await request<WireLog>(`/logs/${id}`));
+  /** GET /passages/{id} — refresh the selected passage before showing its detail. */
+  async passage(id: number): Promise<Passage> {
+    return toPassage(await request<WirePassage>(`/passages/${id}`));
   },
 
   /** GET /stats/daily — today's passages, rejections and average passage latency. */

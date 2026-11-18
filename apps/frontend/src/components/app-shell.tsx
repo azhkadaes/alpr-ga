@@ -23,13 +23,13 @@ import { cn } from "@/lib/utils";
 
 interface NavItem {
   title: string;
-  url: "/" | "/logs" | "/whitelist";
+  url: "/" | "/access-log" | "/whitelist";
   icon: LucideIcon;
 }
 
 const NAV: NavItem[] = [
   { title: "Monitor Perlintasan", url: "/", icon: Activity },
-  { title: "Log Akses", url: "/logs", icon: ScrollText },
+  { title: "Log Akses", url: "/access-log", icon: ScrollText },
   { title: "Whitelist Kendaraan", url: "/whitelist", icon: ShieldCheck },
 ];
 

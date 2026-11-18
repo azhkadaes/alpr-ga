@@ -1,9 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search, X } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Search,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { ConfidenceValue, DecisionBadge, WhitelistBadge } from "@/components/anpr/indicators";
+import { ConfidenceValue, DecisionBadge } from "@/components/anpr/indicators";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Pagination } from "@/components/ui/pagination";
@@ -32,32 +40,34 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAnpr } from "@/lib/anpr/store";
-import { api, type LogQuery } from "@/lib/anpr/api";
+import { api, type AccessLogQuery } from "@/lib/anpr/api";
+import { failureLabel, ownerOrFailureLabel } from "@/lib/anpr/monitor-labels";
 import { SnapshotImage } from "@/components/anpr/snapshot-image";
-import { REASON_LABEL, type AccessLog } from "@/lib/anpr/types";
+import { REASON_LABEL, type Passage } from "@/lib/anpr/types";
 import { formatDateTime, percent } from "@/lib/format";
 
-export const Route = createFileRoute("/logs")({
+export const Route = createFileRoute("/access-log")({
   head: () => ({
     meta: [
       { title: "Log Akses — Gerbang OIKN" },
       {
         name: "description",
         content:
-          "Riwayat lengkap keputusan akses gerbang: pelat, confidence OCR, verifikasi whitelist, alasan penolakan, dan waktu respons.",
+          "Riwayat perlintasan gerbang: pelat terkonfirmasi, confidence OCR, keputusan akses, kegagalan pengenalan, dan latensi perlintasan.",
       },
       { property: "og:title", content: "Log Akses — Gerbang OIKN" },
       {
         property: "og:description",
-        content: "Riwayat keputusan akses gerbang dengan pencarian dan filter.",
+        content: "Riwayat perlintasan dan keputusan akses gerbang dengan pencarian dan filter.",
       },
     ],
   }),
-  component: LogsPage,
+  component: AccessLogPage,
 });
 
 const PAGE_SIZE = 10;
-type SortKey = "timestamp" | "plate" | "confidenceOcr" | "responseMs";
+type SortKey = NonNullable<AccessLogQuery["sort"]>;
+type DecisionFilter = "all" | NonNullable<AccessLogQuery["accessDecision"]>;
 
 type SortButtonProps = {
   label: string;
@@ -91,42 +101,38 @@ function SortButton({ label, sortKey, active, direction, onSort }: SortButtonPro
   );
 }
 
-function LogsPage() {
+function latencyLabel(passage: Passage): string {
+  if (passage.passageLatencyMs !== null) return `${passage.passageLatencyMs} ms`;
+  // Only an access decision is marked displayed, so a recognition failure never has a passage latency.
+  return passage.accessDecision === null ? "—" : "Belum ditampilkan";
+}
+
+function AccessLogPage() {
   const { hydrated, revision } = useAnpr();
-  const [rows, setRows] = useState<AccessLog[]>([]);
+  const [rows, setRows] = useState<Passage[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState("");
-  const [decision, setDecision] = useState<"all" | "Diterima" | "Ditolak">("all");
+  const [decision, setDecision] = useState<DecisionFilter>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
-    key: "timestamp",
+    key: "crossed_at",
     dir: "desc",
   });
   const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<AccessLog | null>(null);
+  const [detail, setDetail] = useState<Passage | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailRequest, setDetailRequest] = useState(0);
 
-  const filters = useMemo<LogQuery>(() => {
-    const next: LogQuery = {
-      order: sort.dir,
-      sort:
-        sort.key === "confidenceOcr"
-          ? "confidence_ocr"
-          : sort.key === "responseMs"
-            ? "response_ms"
-            : sort.key,
-      page,
-      pageSize: PAGE_SIZE,
-    };
+  const filters = useMemo<AccessLogQuery>(() => {
+    const next: AccessLogQuery = { order: sort.dir, sort: sort.key, page, pageSize: PAGE_SIZE };
     const normalizedQuery = query.trim();
     if (normalizedQuery) next.q = normalizedQuery;
-    if (decision !== "all") next.decision = decision;
+    if (decision !== "all") next.accessDecision = decision;
     if (from) next.dateFrom = from;
     if (to) next.dateTo = to;
     return next;
@@ -134,7 +140,7 @@ function LogsPage() {
   useEffect(() => {
     let active = true;
     api
-      .listLogs(filters)
+      .accessLog(filters)
       .then((result) => {
         if (active) {
           setRows(result.items);
@@ -164,13 +170,13 @@ function LogsPage() {
     setDetailLoading(true);
     setDetailError("");
     api
-      .getLog(detailId)
+      .passage(detailId)
       .then((result) => {
         if (active) setDetail(result);
       })
       .catch((e) => {
         if (active) {
-          setDetailError(e instanceof Error ? e.message : "Detail log tidak dapat dimuat.");
+          setDetailError(e instanceof Error ? e.message : "Detail perlintasan tidak dapat dimuat.");
         }
       })
       .finally(() => {
@@ -181,8 +187,8 @@ function LogsPage() {
     };
   }, [detailId, detailRequest]);
 
-  function openDetail(log: AccessLog) {
-    setDetail(log);
+  function openDetail(passage: Passage) {
+    setDetail(passage);
     setDetailLoading(true);
     setDetailError("");
     setDetailRequest((request) => request + 1);
@@ -212,7 +218,7 @@ function LogsPage() {
   }
 
   return (
-    <AppShell title="Log Akses" subtitle="Riwayat keputusan akses gerbang">
+    <AppShell title="Log Akses" subtitle="Riwayat perlintasan dan keputusan akses gerbang">
       <div className="flex flex-col gap-4">
         {error && (
           <div
@@ -236,17 +242,16 @@ function LogsPage() {
           </div>
         )}
         <section className="rounded-xl border bg-card p-4" aria-label="Filter log akses">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-1"></div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_minmax(240px,auto)_auto]">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_minmax(240px,auto)_auto]">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="log-search">Cari pelat / pemilik</Label>
+              <Label htmlFor="access-log-search">Cari pelat / pemilik</Label>
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden
                 />
                 <Input
-                  id="log-search"
+                  id="access-log-search"
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
@@ -258,28 +263,29 @@ function LogsPage() {
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="log-decision">Keputusan</Label>
+              <Label htmlFor="access-log-decision">Keputusan akses</Label>
               <Select
                 value={decision}
                 onValueChange={(v) => {
-                  setDecision(v as typeof decision);
+                  setDecision(v as DecisionFilter);
                   setPage(1);
                 }}
               >
-                <SelectTrigger id="log-decision">
+                <SelectTrigger id="access-log-decision">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Semua</SelectItem>
                   <SelectItem value="Diterima">Diterima</SelectItem>
                   <SelectItem value="Ditolak">Ditolak</SelectItem>
+                  <SelectItem value="none">Perlu verifikasi manual</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-1">
-              <Label htmlFor="log-date-range">Rentang tanggal</Label>
+              <Label htmlFor="access-log-date-range">Rentang tanggal</Label>
               <DateRangePicker
-                id="log-date-range"
+                id="access-log-date-range"
                 from={from}
                 to={to}
                 onChange={(dateFrom, dateTo) => {
@@ -302,13 +308,13 @@ function LogsPage() {
 
         <div className="rounded-xl border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-            <h2 className="text-sm font-semibold">Daftar Log</h2>
+            <h2 className="text-sm font-semibold">Daftar Perlintasan</h2>
             <p className="text-sm text-muted-foreground">
               {loading
                 ? "Memuat…"
                 : total
-                  ? `${rangeStart}–${rangeEnd} dari ${total} entri`
-                  : "0 entri"}
+                  ? `${rangeStart}–${rangeEnd} dari ${total} perlintasan`
+                  : "0 perlintasan"}
             </p>
           </div>
 
@@ -323,8 +329,8 @@ function LogsPage() {
                   <TableHead>
                     <SortButton
                       label="Waktu"
-                      sortKey="timestamp"
-                      active={sort.key === "timestamp"}
+                      sortKey="crossed_at"
+                      active={sort.key === "crossed_at"}
                       direction={sort.dir}
                       onSort={sortBy}
                     />
@@ -332,8 +338,8 @@ function LogsPage() {
                   <TableHead>
                     <SortButton
                       label="Pelat"
-                      sortKey="plate"
-                      active={sort.key === "plate"}
+                      sortKey="confirmed_plate"
+                      active={sort.key === "confirmed_plate"}
                       direction={sort.dir}
                       onSort={sortBy}
                     />
@@ -341,19 +347,18 @@ function LogsPage() {
                   <TableHead className="hidden md:table-cell">
                     <SortButton
                       label="Confidence OCR"
-                      sortKey="confidenceOcr"
-                      active={sort.key === "confidenceOcr"}
+                      sortKey="confidence_ocr"
+                      active={sort.key === "confidence_ocr"}
                       direction={sort.dir}
                       onSort={sortBy}
                     />
                   </TableHead>
-                  <TableHead className="hidden lg:table-cell">Whitelist</TableHead>
-                  <TableHead>Keputusan</TableHead>
+                  <TableHead>Keputusan akses</TableHead>
                   <TableHead className="hidden sm:table-cell">
                     <SortButton
-                      label="Latency"
-                      sortKey="responseMs"
-                      active={sort.key === "responseMs"}
+                      label="Latensi"
+                      sortKey="passage_latency_ms"
+                      active={sort.key === "passage_latency_ms"}
                       direction={sort.dir}
                       onSort={sortBy}
                     />
@@ -364,53 +369,64 @@ function LogsPage() {
                 {loading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={7}
+                      colSpan={6}
                       className="py-10 text-center text-sm text-muted-foreground"
                       role="status"
                     >
-                      Memuat riwayat log akses…
+                      Memuat log akses…
                     </TableCell>
                   </TableRow>
                 ) : (
-                  rows.map((log) => (
+                  rows.map((passage) => (
                     <TableRow
-                      key={log.id}
+                      key={passage.id}
                       tabIndex={0}
                       role="button"
-                      aria-label={`Buka detail akses ${log.plate}, keputusan ${log.decision}`}
+                      aria-label={`Buka detail perlintasan #${passage.id}, ${
+                        passage.confirmedPlate ?? "tanpa pelat terkonfirmasi"
+                      }, ${passage.accessDecision ?? "perlu verifikasi manual"}`}
                       aria-haspopup="dialog"
-                      onClick={() => openDetail(log)}
+                      onClick={() => openDetail(passage)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          openDetail(log);
+                          openDetail(passage);
                         }
                       }}
                       className="cursor-pointer"
                     >
                       <TableCell className="hidden font-mono text-muted-foreground sm:table-cell">
-                        #{log.id}
+                        #{passage.id}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-mono text-sm tabular">
-                        {formatDateTime(log.timestamp)}
+                        {formatDateTime(passage.crossedAt)}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono font-semibold">
-                        {log.plate}
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          {log.ownerName ?? "Tidak terdaftar"}
+                      <TableCell className="font-mono font-semibold">
+                        <span className="whitespace-nowrap">
+                          {passage.confirmedPlate ?? "Tanpa pelat"}
+                        </span>
+                        <span
+                          className={
+                            passage.accessDecision === null
+                              ? "block font-sans text-xs font-normal text-warning"
+                              : "block font-sans text-xs font-normal text-muted-foreground"
+                          }
+                        >
+                          {ownerOrFailureLabel(passage)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
-                        <ConfidenceValue value={log.confidenceOcr} />
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <WhitelistBadge verified={log.whitelistVerified} />
+                        {passage.confidenceOcr === null ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <ConfidenceValue value={passage.confidenceOcr} />
+                        )}
                       </TableCell>
                       <TableCell>
-                        <DecisionBadge decision={log.decision} />
+                        <DecisionBadge decision={passage.accessDecision} />
                       </TableCell>
-                      <TableCell className="hidden font-mono text-sm tabular sm:table-cell">
-                        {log.responseMs} ms
+                      <TableCell className="hidden whitespace-nowrap font-mono text-sm tabular sm:table-cell">
+                        {latencyLabel(passage)}
                       </TableCell>
                     </TableRow>
                   ))
@@ -418,12 +434,12 @@ function LogsPage() {
                 {!loading && !error && hydrated && rows.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={7}
+                      colSpan={6}
                       className="py-10 text-center text-sm text-muted-foreground"
                     >
                       {total === 0 && !hasFilters
-                        ? "Belum ada log akses."
-                        : "Tidak ada data yang sesuai dengan filter."}
+                        ? "Belum ada perlintasan di log akses."
+                        : "Tidak ada perlintasan yang sesuai dengan filter."}
                     </TableCell>
                   </TableRow>
                 )}
@@ -447,19 +463,21 @@ function LogsPage() {
           {detail && (
             <>
               <SheetHeader>
-                <SheetTitle className="font-mono tracking-widest">{detail.plate}</SheetTitle>
-                <SheetDescription>{formatDateTime(detail.timestamp)}</SheetDescription>
+                <SheetTitle className="font-mono tracking-widest">
+                  {detail.confirmedPlate ?? "Tanpa pelat terkonfirmasi"}
+                </SheetTitle>
+                <SheetDescription>{formatDateTime(detail.crossedAt)}</SheetDescription>
               </SheetHeader>
               <div className="flex flex-col gap-4 px-4 pb-6">
                 {detailLoading && (
                   <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
-                    Memuat detail log…
+                    Memuat detail perlintasan…
                   </p>
                 )}
                 {detailError && (
                   <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
                     <p className="text-sm text-destructive" role="alert">
-                      Detail log gagal dimuat: {detailError}
+                      Detail perlintasan gagal dimuat: {detailError}
                     </p>
                     <Button
                       type="button"
@@ -475,22 +493,42 @@ function LogsPage() {
                   </div>
                 )}
                 <SnapshotImage
-                  src={detail.snapshotUrl}
-                  alt={`Snapshot untuk pelat ${detail.plate}`}
+                  src={detail.snapshotUrl ?? ""}
+                  alt={`Snapshot perlintasan #${detail.id}`}
                   className="aspect-[16/9] w-full rounded-lg object-cover"
                 />
-                <DecisionBadge decision={detail.decision} className="self-start" />
-                <p className="text-sm text-muted-foreground">{REASON_LABEL[detail.reason]}</p>
+                <DecisionBadge decision={detail.accessDecision} className="self-start" />
+                {detail.accessDecision !== null && detail.reason !== null ? (
+                  <p className="text-sm text-muted-foreground">{REASON_LABEL[detail.reason]}</p>
+                ) : (
+                  <div className="flex gap-2.5 rounded-lg bg-warning-muted p-3 text-sm text-warning">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <p>
+                      {failureLabel(detail.failureType, detail.unconfirmedReason)} Tidak ada
+                      keputusan akses otomatis; periksa snapshot dan tangani perlintasan ini secara
+                      manual.
+                    </p>
+                  </div>
+                )}
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   {[
-                    ["Log ID", `#${detail.id}`],
-                    ["Inference ID", `#${detail.inferenceId}`],
-                    ["Confidence OCR", percent(detail.confidenceOcr)],
-                    ["Confidence Deteksi", percent(detail.confidenceDetection)],
-                    ["Pemilik", detail.ownerName ?? "Tidak terdaftar"],
-                    ["Whitelist", detail.whitelistVerified ? "Terdaftar" : "Tidak ada"],
-                    ["Latency", `${detail.responseMs} ms`],
+                    ["ID Perlintasan", `#${detail.id}`],
                     ["Kamera", detail.cameraId],
+                    [
+                      "Confidence OCR",
+                      detail.confidenceOcr === null ? "—" : percent(detail.confidenceOcr),
+                    ],
+                    [
+                      "Confidence Deteksi",
+                      detail.confidenceDetection === null
+                        ? "—"
+                        : percent(detail.confidenceDetection),
+                    ],
+                    [
+                      "Pemilik",
+                      detail.ownerName ?? (detail.accessDecision ? "Tidak terdaftar" : "—"),
+                    ],
+                    ["Latensi perlintasan", latencyLabel(detail)],
                   ].map(([k, v]) => (
                     <div key={k} className="rounded-lg bg-surface p-3">
                       <dt className="text-xs text-muted-foreground">{k}</dt>

@@ -143,10 +143,9 @@ def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
     assert publish_passage(unconfirmed, publisher, "test-v1", "CAM-01") is None
     # A retried publish after a lost response must not create a second passage.
     assert publish_passage(accepted, publisher, "test-v1", "CAM-01") == "KT 1234 US"
-    logs = system.get("/api/v1/logs").json()
-    assert logs["total"] == 1
-    assert logs["items"][0]["decision"] == "Diterima"
-    assert logs["items"][0]["timestamp"] == now.isoformat().replace("+00:00", "Z")
+    accepted_passages = system.get("/api/v1/passages", params={"access_decision": "Diterima"}).json()
+    assert accepted_passages["total"] == 1
+    assert accepted_passages["items"][0]["crossed_at"] == now.isoformat().replace("+00:00", "Z")
     failures = system.get("/api/v1/recognition-failures").json()
     assert [(f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [("PLATE_UNREADABLE", "ambiguous_plate")]
     assert len(system.get("/api/v1/gate-commands").json()) == 1

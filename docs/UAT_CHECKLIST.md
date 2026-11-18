@@ -8,7 +8,7 @@ every scenario.
 | Scenario | Expected result |
 | --- | --- |
 | Account login | Dashboard opens for a signed-in account. |
-| Security Officer permissions | Monitoring/logs/whitelist remain readable; whitelist mutations are forbidden. |
+| Security Officer permissions | The monitor, access log and whitelist remain readable; whitelist mutations are forbidden. |
 | Admin permissions | Whitelist add/edit/delete/toggle succeeds. |
 | Role change | `app.cli set-role` revokes the account's sessions; its next login receives the assigned role. |
 | Active registered plate | Decision is `Diterima`; one command is issued and the simulator executes it once. |
@@ -24,15 +24,16 @@ every scenario.
 | Controller retry | Acknowledgement/execution is idempotent and does not execute twice. |
 | Expired controller command | The simulator cannot receive or execute the command. |
 | Snapshot authorization | Signed-in users can view it; signed-out users cannot. |
+| Access log | Filtering by date range, access decision and plate finds the passage; recognition failures are listed as _Perlu verifikasi manual_ with their reason, and the decision filter finds them; a passage's snapshot opens from its row. |
 | Single readable frame | Manual review; no automatic access command. |
 | Distinct-frame agreement | Two matching readings belong to the same tracked vehicle; selected evidence matches published confidence and time. |
 | Ambiguous vote | Tied plates cannot authorize access. |
-| Directional segment | Entry crossing produces one event; reverse direction and crossing the line extension outside the segment do not. |
+| Directional segment | Entry crossing produces one passage; reverse direction and crossing the line extension outside the segment do not. |
 | New failure after success | Newest failed passage requires review; earlier authorization is labeled as historical. |
 | Runtime blocked | Heartbeat can be online while GPU/model/camera readiness says blocked. |
 | Polling independence | Slow secondary data does not delay the 500 ms current passage; partial failure can retry. |
 | Hidden/logout races | Hidden pages abort reads; old responses cannot repopulate a cleared session. |
-| Container restart | Sessions, records, snapshots and acknowledged commands persist; schema migration completes before API startup. |
+| Container restart | Sessions, passages, snapshots and acknowledged gate commands persist; schema migration completes before API startup. |
 | Both GPU engines | Same Windows process executes Torch and Paddle GPU operations; no CPU fallback. |
 | Real-footage tracking | Record occlusions, identity switches, missed/duplicate crossings, false authorization and full-denominator latency. |
 

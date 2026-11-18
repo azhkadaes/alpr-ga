@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 import re
-from app.services.inference.decision import is_valid_plate, normalize_plate, plate_key
+from app.services.access_decision import is_valid_plate, normalize_plate, plate_key
 
 
 @dataclass(frozen=True)

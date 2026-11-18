@@ -16,7 +16,7 @@ application database in development, tests, and deployment.
 
 ## Repository layout
 
-- `apps/backend/app`: FastAPI API, SQLAlchemy models, decision service, worker,
+- `apps/backend/app`: FastAPI API, SQLAlchemy models, access decision, worker,
   simulated controller, CLI, and evaluation utilities
 - `apps/backend/migrations`: versioned Alembic migrations
 - `apps/backend/app/tests`: unit and MySQL integration tests
@@ -30,15 +30,18 @@ application database in development, tests, and deployment.
 
 - Exact decision order: `LOW_CONFIDENCE`, `PLATE_NOT_REGISTERED`,
   `ENTRY_DISABLED`, then `WHITELIST_MATCH`
-- One passage record per vehicle, holding its crossing time, snapshot,
+- One stored passage per vehicle, holding its crossing time, snapshot,
   confirmed plate, access decision or recognition failure, and display time
 - Idempotent worker publishing and controller acknowledgement
 - Local accounts with separate Admin and Security Officer permissions, created
   and changed with `python -m app.cli`
 - Separate hashed credentials for workers and gate controllers, issued with
   `python -m app.cli device`
-- Authenticated snapshots, failure alerts, heartbeats, device health, REST
-  polling, and server-side filtering
+- Authenticated snapshots, failure alerts, heartbeats, device health and REST
+  polling
+- An access log of passages with their access decision or recognition failure,
+  filtered on the server by crossing date, access decision and plate or owner;
+  recognition failures are marked as needing manual verification
 - Simulated inference adapter until trained weights are supplied
 - Real YOLOv11/PaddleOCR adapter that requires local weights and NVIDIA support
 - Vehicle-local tracking and one passage per directional approach-line

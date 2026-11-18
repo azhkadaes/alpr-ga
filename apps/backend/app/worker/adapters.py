@@ -9,7 +9,7 @@ from app.worker.vehicle_flow import VehicleDetection
 from app.worker.ocr_text import select_plate_text
 from app.worker.settings import WorkerSettings
 
-class InferenceOutput(TypedDict):
+class PlateReading(TypedDict):
     plate: str
     raw_ocr_text: str
     confidence_ocr: float
@@ -30,7 +30,7 @@ class SimulatedAdapter:
             return []
         x = 640 * frame["x"]
         return [VehicleDetection((x - 112, 80, x + 112, 300), "truk", .98)]
-    def infer(self, frame, vehicle_box):
+    def read_plate(self, frame, vehicle_box):
         image = Image.new("RGB", (640, 360), "#18212d")
         ImageDraw.Draw(image).text((30, 160), "SIMULATED ALPR: " + self.plate, fill="white")
         output = io.BytesIO()
@@ -112,7 +112,7 @@ class YoloPaddleAdapter:
         return [VehicleDetection(tuple(box), str(self.vehicle.names[int(class_id)]), float(score))
                 for box, class_id, score in zip(boxes, class_ids, scores)]
 
-    def infer(self, frame, vehicle_box):
+    def read_plate(self, frame, vehicle_box):
         import cv2
         candidates = []
         height, width = frame.shape[:2]

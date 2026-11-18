@@ -143,7 +143,7 @@ def main():
             try:
                 detections = adapter.detect_vehicles(frame)
                 def observe(detection):
-                    observation = adapter.infer(frame, vehicle_box=detection.bbox)
+                    observation = adapter.read_plate(frame, vehicle_box=detection.bbox)
                     return {"failure_type": args.failure, "image": observation.get("image")} if args.failure else observation
                 size = (frame.shape[1], frame.shape[0]) if capture else (640, 360)
                 outcomes = flow.process_frame(captured, size, detections, observe)

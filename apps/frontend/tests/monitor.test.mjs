@@ -98,7 +98,8 @@ beforeEach(() => {
   respond = (url) => {
     if (url.endsWith("/auth/me")) return json({ id: 1, username: "test", role: "admin" });
     if (url.endsWith("/monitor/current")) return json(monitor());
-    if (url.includes("/logs") || url.includes("/whitelist")) return json({ items: [], total: 0 });
+    if (url.includes("/passages?") || url.includes("/whitelist"))
+      return json({ items: [], total: 0 });
     if (url.includes("/stats"))
       return json({
         date: "2026-11-18",
@@ -134,11 +135,11 @@ test("monitor refreshes at 500 ms while secondary and whitelist reads keep their
   const count = (part) => calls.filter(({ url }) => url.includes(part)).length;
   await advance();
   assert.equal(count("/monitor/current"), 2);
-  for (const secondary of ["/logs", "/stats/daily", "/recognition-failures", "/gate-commands"])
+  for (const secondary of ["/passages?", "/stats/daily", "/recognition-failures", "/gate-commands"])
     assert.equal(count(secondary), 1, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(4500);
-  for (const secondary of ["/logs", "/stats/daily", "/recognition-failures", "/gate-commands"])
+  for (const secondary of ["/passages?", "/stats/daily", "/recognition-failures", "/gate-commands"])
     assert.equal(count(secondary), 2, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(25000);
@@ -184,7 +185,7 @@ test("slow secondary data and a partial error do not hold up the current passage
   const base = respond;
   let release;
   respond = (url) =>
-    url.includes("/logs")
+    url.includes("/passages?")
       ? new Promise((resolve) => {
           release = resolve;
         })
@@ -197,7 +198,7 @@ test("slow secondary data and a partial error do not hold up the current passage
   await flush(() =>
     release(json({ error: { code: "INTERNAL_ERROR", message: "unavailable" } }, 503)),
   );
-  assert.ok(state.sectionErrors.logs);
+  assert.ok(state.sectionErrors.accessLog);
   assert.equal(state.online, true);
 });
 
@@ -227,7 +228,7 @@ test("an expired session clears cached passage and late section results", async 
   const base = respond;
   let release;
   respond = (url) =>
-    url.includes("/logs")
+    url.includes("/passages?")
       ? new Promise((resolve) => {
           release = resolve;
         })
@@ -252,18 +253,18 @@ test("an in-flight monitor is not overlapped and a section retry clears its erro
       return new Promise((resolve) => {
         release = resolve;
       });
-    if (url.includes("/logs"))
+    if (url.includes("/passages?"))
       return json({ error: { code: "INTERNAL_ERROR", message: "unavailable" } }, 503);
     return base(url);
   };
   await mount();
-  assert.ok(state.sectionErrors.logs);
+  assert.ok(state.sectionErrors.accessLog);
   await advance();
   await advance();
   assert.equal(calls.filter(({ url }) => url.includes("/monitor/current")).length, 1);
   await flush(() => release(json(monitor())));
   respond = base;
   await flush(() => state.retrySections());
-  assert.equal(state.sectionErrors.logs, undefined);
+  assert.equal(state.sectionErrors.accessLog, undefined);
   assert.equal(state.currentPassage.id, 1);
 });

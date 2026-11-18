@@ -10,6 +10,10 @@ from app.services.maintenance import tick
 
 WORKER = {"X-Device-Key": "test-worker-key"}
 CONTROLLER = {"X-Device-Key": "test-controller-key"}
+# One passage as the dashboard reads it, from the monitor and from the access log.
+PASSAGE_FIELDS = {"id", "camera_id", "status", "crossed_at", "snapshot_url", "confirmed_plate", "confidence_ocr",
+                  "confidence_detection", "access_decision", "reason", "owner_name", "failure_type",
+                  "unconfirmed_reason", "source", "confirmation_count", "gate_command_status", "passage_latency_ms"}
 
 
 def moment(seconds_ago=0):
@@ -135,7 +139,6 @@ def test_unconfirmed_plate_is_a_recognition_failure(system):
     failures = system.get("/api/v1/recognition-failures").json()
     assert [(f["id"], f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [
         (passage_id, "PLATE_UNREADABLE", "insufficient_confirmation")]
-    assert system.get("/api/v1/logs").json()["total"] == 0
     assert count(GateCommand) == 0
 
 
@@ -200,45 +203,109 @@ def test_devices_and_roles_are_enforced(system):
     assert system.post("/api/v1/whitelist", headers={"Origin": "https://evil.example"},
                        json={"nomor_pelat": "KT 1 A", "nama_pemilik": "X"}).status_code == 403
     system.post("/api/v1/auth/logout")
-    assert system.get("/api/v1/logs").status_code == 401
+    assert system.get("/api/v1/passages").status_code == 401
+    assert system.get(f"/api/v1/passages/{passage_id}").status_code == 401
     system.post("/api/v1/auth/login", json={"username": "operator-2", "password": "test-password-123"})
-    assert system.get("/api/v1/logs").status_code == 200
+    assert system.get("/api/v1/passages").status_code == 200
     assert system.get("/api/v1/whitelist").status_code == 200
     assert system.post("/api/v1/whitelist", json={"nomor_pelat": "KT 1 A", "nama_pemilik": "X"}).status_code == 403
 
 
-def test_snapshot_is_served_only_to_signed_in_users(system):
+def test_a_passages_snapshot_opens_from_the_access_log_only_when_signed_in(system):
     passage_id = start(system).json()["passage_id"]
     result = upload_snapshot(system, passage_id, jpeg())
     assert result.status_code == 201, result.text
-    url = result.json()["snapshot_url"]
-    assert system.get(url).status_code == 200
     assert send_plate(system, passage_id).status_code == 200
-    assert system.get("/api/v1/logs").json()["items"][0]["snapshot_url"] == url
+    url = system.get("/api/v1/passages").json()["items"][0]["snapshot_url"]
+    assert url == result.json()["snapshot_url"]
+    assert system.get(f"/api/v1/passages/{passage_id}").json()["snapshot_url"] == url
+    snapshot = system.get(url)
+    assert (snapshot.status_code, snapshot.headers["content-type"]) == (200, "image/jpeg")
     system.post("/api/v1/auth/logout")
     assert system.get(url).status_code == 401
 
 
-def test_whitelist_and_access_log(system):
+def test_whitelist(system):
     assert system.post("/api/v1/whitelist", json={"nomor_pelat": " kt  1234 us ", "nama_pemilik": "Other"}).status_code == 409
     assert system.post("/api/v1/whitelist", json={"nomor_pelat": "KT1234US", "nama_pemilik": "Other"}).status_code == 409
     entry = system.get("/api/v1/whitelist").json()["items"][0]
     assert system.patch(f"/api/v1/whitelist/{entry['id']}", json={"catatan": "updated"}).status_code == 200
-    assert publish(system).status_code == 200
-    assert publish(system).status_code == 200
-    assert publish(system, confirmed_plate("KT 9999 AA")).status_code == 200
-    send_failure(system, start(system).json()["passage_id"])
-    assert system.get("/api/v1/logs", params={"q": "Owner", "page_size": 1}).json()["total"] == 2
-    assert system.get("/api/v1/logs", params={"decision": "Ditolak"}).json()["total"] == 1
-    assert system.get("/api/v1/logs", params={"q": "kt9999"}).json()["total"] == 1
-    yesterday = (datetime.now(timezone(timedelta(hours=8))) - timedelta(days=1)).date().isoformat()
-    assert system.get("/api/v1/logs", params={"date_from": yesterday, "date_to": yesterday}).json()["total"] == 0
-    for sort in ("timestamp", "plate", "confidence_ocr", "response_ms"):
-        assert system.get("/api/v1/logs", params={"sort": sort}).json()["total"] == 3
-    assert system.get("/api/v1/logs/999999").status_code == 404
     assert system.delete(f"/api/v1/whitelist/{entry['id']}").status_code == 204
     restore = {k: entry[k] for k in ("id", "nomor_pelat", "nama_pemilik", "status", "catatan")}
     assert system.post("/api/v1/whitelist", json=restore).status_code == 201
+
+
+def access_log(system, **params):
+    return system.get("/api/v1/passages", params=params).json()
+
+
+def ids(system, **params):
+    return [passage["id"] for passage in access_log(system, **params)["items"]]
+
+
+def test_access_log_lists_access_decisions_and_recognition_failures(system):
+    accepted = publish(system, crossed_at=moment(3)).json()["passage_id"]
+    accepted_again = publish(system, confirmed_plate(confidence_ocr=.9), crossed_at=moment(2)).json()["passage_id"]
+    rejected = publish(system, confirmed_plate("KT 9999 AA"), crossed_at=moment(1)).json()["passage_id"]
+    failed = start(system).json()["passage_id"]
+    send_failure(system, failed)
+    start(system)  # still processing: the monitor shows it, the access log does not yet
+    log = access_log(system)
+    assert log["total"] == 4
+    assert all(set(passage) == PASSAGE_FIELDS for passage in log["items"])
+    assert ids(system) == [failed, rejected, accepted_again, accepted]
+    failure, decided = log["items"][0], log["items"][3]
+    assert (failure["status"], failure["access_decision"], failure["confirmed_plate"]) == ("failed", None, None)
+    assert (failure["failure_type"], failure["unconfirmed_reason"]) == ("PLATE_UNREADABLE", "insufficient_confirmation")
+    assert (decided["confirmed_plate"], decided["access_decision"], decided["reason"], decided["owner_name"]) == (
+        "KT 1234 US", "Diterima", "WHITELIST_MATCH", "Owner")
+    assert decided["gate_command_status"] == "issued"
+    assert system.get(f"/api/v1/passages/{failed}").json() == failure
+    assert system.get(f"/api/v1/passages/{accepted}").json() == decided
+    assert system.get("/api/v1/passages/999999").status_code == 404
+
+
+def test_access_log_filters_by_access_decision_plate_and_crossing_date(system):
+    accepted = publish(system).json()["passage_id"]
+    rejected = publish(system, confirmed_plate("KT 9999 AA")).json()["passage_id"]
+    failed = start(system).json()["passage_id"]
+    send_failure(system, failed, "NO_PLATE_FOUND", None)
+    assert ids(system, access_decision="Diterima") == [accepted]
+    assert ids(system, access_decision="Ditolak") == [rejected]
+    # Recognition failures have no access decision and need manual handling.
+    assert ids(system, access_decision="none") == [failed]
+    assert system.get("/api/v1/passages", params={"access_decision": "LOW_CONFIDENCE"}).status_code == 400
+    assert ids(system, q="Owner") == [accepted]
+    assert ids(system, q="kt9999") == [rejected]
+    assert ids(system, q="9999 a") == [rejected]
+    assert access_log(system, page_size=1)["total"] == 3
+    local = timezone(timedelta(hours=8))
+    today = datetime.now(local).date().isoformat()
+    yesterday = (datetime.now(local) - timedelta(days=1)).date().isoformat()
+    assert ids(system, date_from=yesterday, date_to=yesterday) == []
+    assert ids(system, date_from=today, date_to=today) == [failed, rejected, accepted]
+    assert ids(system, date_from=yesterday) == [failed, rejected, accepted]
+    assert system.get("/api/v1/passages", params={"date_from": today, "date_to": yesterday}).status_code == 400
+
+
+def test_access_log_sorts_by_crossing_plate_confidence_and_passage_latency(system):
+    accepted = publish(system, crossed_at=moment(3)).json()["passage_id"]
+    accepted_again = publish(system, confirmed_plate(confidence_ocr=.9), crossed_at=moment(2)).json()["passage_id"]
+    rejected = publish(system, confirmed_plate("KT 9999 AA"), crossed_at=moment(1)).json()["passage_id"]
+    failed = start(system).json()["passage_id"]
+    send_failure(system, failed)
+    with SessionLocal() as db:
+        for passage_id, latency_ms in ((accepted, 400), (rejected, 1000)):
+            passage = db.get(Passage, passage_id)
+            passage.displayed_at = passage.crossed_at + timedelta(milliseconds=latency_ms)
+        db.commit()
+    assert ids(system, sort="crossed_at", order="asc") == [accepted, accepted_again, rejected, failed]
+    assert ids(system, sort="confirmed_plate", order="asc") == [failed, accepted_again, accepted, rejected]
+    assert ids(system, sort="confidence_ocr") == [rejected, accepted, accepted_again, failed]
+    # A passage never displayed has no passage latency and sorts after the measured ones.
+    assert ids(system, sort="passage_latency_ms") == [rejected, accepted, failed, accepted_again]
+    latencies = [p["passage_latency_ms"] for p in access_log(system, sort="passage_latency_ms")["items"]]
+    assert latencies == [1000, 400, None, None]
 
 
 def test_plate_key_matches_spacing_variants(system):
@@ -270,6 +337,6 @@ def test_passages_persist_across_api_restarts(system):
     from fastapi.testclient import TestClient
     with TestClient(app, headers={"Origin": "http://localhost:5173"}) as restarted:
         restarted.post("/api/v1/auth/login", json={"username": "admin", "password": "test-password-123"})
-        assert restarted.get("/api/v1/logs").json()["total"] == 1
+        assert restarted.get("/api/v1/passages").json()["total"] == 1
     assert system.get("/health/live").json() == {"status": "ok"}
     assert system.get("/health/ready").json() == {"status": "ok"}

@@ -7,7 +7,7 @@ from statistics import mean, median
 from sqlalchemy import select
 from app.db.models import Passage
 from app.db.session import SessionLocal
-from app.services.inference.decision import plate_key
+from app.services.access_decision import plate_key
 
 DECISIONS = ("Diterima", "Ditolak")
 ACCURACY_TARGET = 0.90

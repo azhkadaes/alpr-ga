@@ -1,5 +1,5 @@
 import { PassageStatus } from "@/components/anpr/passage-status";
-import { runtimeLabel, failureLabel } from "@/lib/anpr/monitor-labels";
+import { failureLabel, ownerOrFailureLabel, runtimeLabel } from "@/lib/anpr/monitor-labels";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -49,7 +49,7 @@ function MonitorPage() {
     currentPassage,
     lastDecidedPassage: decided,
     monitorUpdatedAt,
-    logs,
+    accessLog,
     stats,
     health,
     recognitionFailures,
@@ -334,24 +334,26 @@ function MonitorPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <h2 className="text-sm font-semibold">Aktivitas Terkini</h2>
               <Button variant="outline" size="sm" asChild>
-                <Link to="/logs">Lihat semua log</Link>
+                <Link to="/access-log">Lihat log akses</Link>
               </Button>
             </div>
             <ul className="divide-y">
-              {logs.slice(0, 6).map((log) => (
-                <li key={log.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              {accessLog.slice(0, 6).map((passage) => (
+                <li key={passage.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <Clock3 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="font-mono text-sm font-semibold">{log.plate}</span>
+                  <span className="font-mono text-sm font-semibold">
+                    {passage.confirmedPlate ?? "Tanpa pelat"}
+                  </span>
                   <span className="text-sm text-muted-foreground">
-                    {log.ownerName ?? "Tidak terdaftar"}
+                    {ownerOrFailureLabel(passage)}
                   </span>
                   <span className="ml-auto font-mono text-xs text-muted-foreground tabular">
-                    {formatTime(log.timestamp)} · {relativeTime(log.timestamp, now)}
+                    {formatTime(passage.crossedAt)} · {relativeTime(passage.crossedAt, now)}
                   </span>
-                  <DecisionBadge decision={log.decision} />
+                  <DecisionBadge decision={passage.accessDecision} />
                 </li>
               ))}
-              {logs.length === 0 && (
+              {accessLog.length === 0 && (
                 <li className="px-4 py-8 text-center text-sm text-muted-foreground">
                   Belum ada aktivitas. Menunggu worker.
                 </li>

@@ -23,10 +23,10 @@ def test_accounts_and_roles_are_managed_from_the_command_line(system, monkeypatc
     assert login(system, "new-officer").status_code == 200
     entry = {"nomor_pelat": "KT 7 B", "nama_pemilik": "Owner"}
     assert system.post("/api/v1/whitelist", json=entry).status_code == 403
-    assert system.get("/api/v1/logs").status_code == 200
+    assert system.get("/api/v1/passages").status_code == 200
 
     run_cli(monkeypatch, "set-role", "--username", "new-officer", "--role", "admin")
-    assert system.get("/api/v1/logs").status_code == 401
+    assert system.get("/api/v1/passages").status_code == 401
     assert login(system, "new-officer").json()["role"] == "admin"
     assert system.post("/api/v1/whitelist", json=entry).status_code == 201
 

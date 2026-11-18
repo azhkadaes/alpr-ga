@@ -16,7 +16,7 @@ import {
   type GateCommand,
 } from "./api";
 import { normalizePlate } from "./evaluate";
-import type { AccessLog, DecidedPassage, Passage, WhitelistEntry } from "./types";
+import type { DecidedPassage, Passage, WhitelistEntry } from "./types";
 import { toast } from "sonner";
 
 interface StoreValue {
@@ -25,7 +25,8 @@ interface StoreValue {
   online: boolean;
   currentPassage: Passage | null;
   lastDecidedPassage: DecidedPassage | null;
-  logs: AccessLog[];
+  /** The newest passages of the access log, for the monitor's recent activity. */
+  accessLog: Passage[];
   whitelist: WhitelistEntry[];
   stats: DailyStats | null;
   health: DeviceHealth[];
@@ -53,7 +54,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [online, setOnline] = useState(false);
   const [lastDecidedPassage, setLastDecidedPassage] = useState<DecidedPassage | null>(null);
-  const [logs, setLogs] = useState<AccessLog[]>([]);
+  const [accessLog, setAccessLog] = useState<Passage[]>([]);
   const [whitelist, setWhitelist] = useState<WhitelistEntry[]>([]);
   const [stats, setStats] = useState<DailyStats | null>(null);
   const [health, setHealth] = useState<DeviceHealth[]>([]);
@@ -92,7 +93,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setLastDecidedPassage(null);
     setCurrentPassage(null);
-    setLogs([]);
+    setAccessLog([]);
     setStats(null);
     setWhitelist([]);
     setHealth([]);
@@ -163,9 +164,9 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     try {
       const resources = [
         [
-          "logs",
-          () => api.listLogs({ pageSize: 6 }, request.signal),
-          (value: unknown) => replaceChanged(setLogs, (value as { items: AccessLog[] }).items),
+          "accessLog",
+          () => api.accessLog({ pageSize: 6 }, request.signal),
+          (value: unknown) => replaceChanged(setAccessLog, (value as { items: Passage[] }).items),
         ],
         [
           "stats",
@@ -354,7 +355,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     online,
     currentPassage,
     lastDecidedPassage,
-    logs,
+    accessLog,
     whitelist,
     stats,
     health,
@@ -402,7 +403,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
             {
               (
                 {
-                  logs: "Aktivitas",
+                  accessLog: "Aktivitas",
                   stats: "Statistik",
                   recognitionFailures: "Daftar verifikasi",
                   gateCommands: "Status gerbang",

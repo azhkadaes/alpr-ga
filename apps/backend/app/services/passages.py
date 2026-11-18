@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.http import fail
 from app.db.models import Device, GateCommand, Passage, Whitelist, utcnow
-from app.services.inference.decision import decide_access, is_valid_plate, normalize_plate, plate_key
+from app.services.access_decision import decide_access, is_valid_plate, normalize_plate, plate_key
 
 
 def outcome(db, passage):

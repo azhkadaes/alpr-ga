@@ -1,5 +1,5 @@
 import type { DeviceHealth } from "./api";
-import type { PassageStatus, RecognitionFailureType, UnconfirmedReason } from "./types";
+import type { Passage, PassageStatus, RecognitionFailureType, UnconfirmedReason } from "./types";
 
 const runtimeLabels: Record<string, string> = {
   STARTING: "Menyiapkan model",
@@ -43,6 +43,13 @@ export function failureLabel(
       TIMED_OUT: "Batas waktu pemrosesan terlampaui.",
     } satisfies Record<RecognitionFailureType, string>
   )[type];
+}
+
+/** What the access log shows beside a passage's plate: the owner, or why it needs manual handling. */
+export function ownerOrFailureLabel(passage: Passage): string {
+  if (passage.accessDecision === null)
+    return failureLabel(passage.failureType, passage.unconfirmedReason);
+  return passage.ownerName ?? "Tidak terdaftar";
 }
 
 export function passageLabel(status: PassageStatus): string {

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import pytest
-from app.services.inference.decision import decide_access, normalize_plate, plate_key, is_valid_plate
+from app.services.access_decision import decide_access, normalize_plate, plate_key, is_valid_plate
 
 @pytest.mark.parametrize("confidence,entry,reason", [
     (.699, None, "LOW_CONFIDENCE"), (.70, None, "PLATE_NOT_REGISTERED"),

@@ -1,4 +1,4 @@
-import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -12,40 +12,26 @@ const TONE_CLASS = {
   neutral: "bg-muted text-muted-foreground",
 } as const;
 
-export function DecisionBadge({ decision, className }: { decision: Decision; className?: string }) {
-  const accepted = decision === "Diterima";
+/** A passage's access decision; a recognition failure has none and needs manual handling. */
+export function DecisionBadge({
+  decision,
+  className,
+}: {
+  decision: Decision | null;
+  className?: string;
+}) {
+  const tone = decision === "Diterima" ? "success" : decision ? "danger" : "warning";
+  const Icon = { success: CheckCircle2, danger: XCircle, warning: AlertTriangle }[tone];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-        accepted ? TONE_CLASS.success : TONE_CLASS.danger,
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        TONE_CLASS[tone],
         className,
       )}
     >
-      {accepted ? (
-        <CheckCircle2 className="size-3.5" aria-hidden />
-      ) : (
-        <XCircle className="size-3.5" aria-hidden />
-      )}
-      {decision}
-    </span>
-  );
-}
-
-export function WhitelistBadge({ verified }: { verified: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 text-sm",
-        verified ? "text-success" : "text-muted-foreground",
-      )}
-    >
-      {verified ? (
-        <CheckCircle2 className="size-3.5" aria-hidden />
-      ) : (
-        <MinusCircle className="size-3.5" aria-hidden />
-      )}
-      {verified ? "Terdaftar" : "Tidak ada"}
+      <Icon className="size-3.5" aria-hidden />
+      {decision ?? "Perlu verifikasi manual"}
     </span>
   );
 }

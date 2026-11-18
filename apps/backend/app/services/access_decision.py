@@ -1,3 +1,7 @@
+"""The access decision for a confirmed plate, and the plate text rules it relies on.
+
+The worker uses the same plate rules, so the plate it confirms has the key the whitelist is matched on.
+"""
 import re
 from typing import Protocol
 from app.core.config import settings

@@ -3,12 +3,8 @@ from datetime import timedelta
 from app.db.models import Device, Passage, utcnow
 from app.db.session import SessionLocal
 from app.services.maintenance import tick
-from app.tests.test_api import (CONTROLLER, WORKER, confirmed_plate, jpeg, moment, publish, send_failure, send_plate,
-                                start, upload_snapshot)
-
-PASSAGE_FIELDS = {"id", "camera_id", "status", "crossed_at", "snapshot_url", "confirmed_plate", "confidence_ocr",
-                  "confidence_detection", "access_decision", "reason", "owner_name", "failure_type",
-                  "unconfirmed_reason", "source", "confirmation_count", "gate_command_status", "passage_latency_ms"}
+from app.tests.test_api import (CONTROLLER, PASSAGE_FIELDS, WORKER, confirmed_plate, jpeg, moment, publish,
+                                send_failure, send_plate, start, upload_snapshot)
 
 
 def test_monitor_shows_the_decided_passage(system):

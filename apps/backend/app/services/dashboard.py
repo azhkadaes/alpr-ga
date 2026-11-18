@@ -1,17 +1,12 @@
-"""What the dashboard reads, built from passages.
-
-The monitor's views (current passage, recognition failures and device health)
-speak in passages. The access log's view, log_view, keeps its earlier shape
-until the access log is renamed in its own ticket.
-"""
+"""What the dashboard reads: the monitor, recognition failures and the access log, all as passages."""
 from collections import Counter
 from sqlalchemy import func, literal_column, select
 from app.core.config import settings
 from app.core.http import iso
 from app.db.models import Device, GateCommand, Passage, utcnow
 
-# Milliseconds from the line crossing to the access decision, computed in SQL for sorting the access log.
-DECISION_MS = func.timestampdiff(literal_column("MICROSECOND"), Passage.crossed_at, Passage.decided_at) / 1000
+# Passage latency (ADR 0001) in SQL, for sorting the access log and averaging a day's passages.
+PASSAGE_LATENCY_MS = func.timestampdiff(literal_column("MICROSECOND"), Passage.crossed_at, Passage.displayed_at) / 1000
 
 
 def snapshot_url(passage):
@@ -22,18 +17,8 @@ def milliseconds(start, end):
     return max(0, round((end - start).total_seconds() * 1000))
 
 
-def log_view(passage):
-    # An owner name is stored exactly when the plate matched a whitelist entry.
-    return {"id": passage.id, "plate": passage.plate, "confidence_ocr": passage.confidence_ocr,
-            "confidence_detection": passage.confidence_detection, "timestamp": iso(passage.crossed_at),
-            "response_ms": milliseconds(passage.crossed_at, passage.decided_at), "camera_id": passage.camera_id,
-            "snapshot_url": snapshot_url(passage) or "", "inference_id": passage.id,
-            "whitelist_verified": passage.owner_name is not None, "owner_name": passage.owner_name,
-            "decision": passage.decision, "reason": passage.reason}
-
-
-def passage_view(passage, gate_command=None):
-    """One passage as the monitor shows it, whether it is processing, decided or a recognition failure."""
+def passage_view(passage, gate_command_status=None):
+    """One passage as the dashboard shows it, whether it is processing, decided or a recognition failure."""
     context = passage.recognition_context
     # How many of the passage's plate readings agree with its most common reading.
     agreeing = Counter("".join(r["plate"].upper().split()) for r in context["readings"]) if context else None
@@ -46,7 +31,7 @@ def passage_view(passage, gate_command=None):
             "unconfirmed_reason": context.get("unconfirmed_reason") if context else None,
             "source": context.get("source") if context else None,
             "confirmation_count": max(agreeing.values(), default=0) if agreeing is not None else None,
-            "gate_command_status": gate_command.status if gate_command else None,
+            "gate_command_status": gate_command_status,
             # Passage latency (ADR 0001): from the line-crossing frame to the dashboard showing the access decision.
             "passage_latency_ms": milliseconds(passage.crossed_at, passage.displayed_at) if passage.displayed_at else None}
 
@@ -65,7 +50,7 @@ def monitor_view(db):
     def view(passage):
         if passage is None:
             return None
-        return passage_view(passage, db.scalar(select(GateCommand).where(GateCommand.passage_id == passage.id)))
+        return passage_view(passage, db.scalar(select(GateCommand.status).where(GateCommand.passage_id == passage.id)))
 
     current = db.scalar(select(Passage).order_by(Passage.id.desc()).limit(1))
     # The newest passage may be a recognition failure; the last access decision is shown separately as history.
