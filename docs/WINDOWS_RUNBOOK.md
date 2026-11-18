@@ -63,19 +63,17 @@ python -m app.cli device --device-id controller-01 --kind gate_controller
 uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000
 ```
 
-### Upgrading existing accounts to thesis roles
-
-Migration `0008` assigns existing users `security_officer`. After running
-`alembic upgrade head`, use the local CLI to name the intended administrator
-before starting the API:
+`bootstrap` creates an Admin by default, or accepts `--role security_officer`.
+To change the role of an existing account, use `set-role`; it does not create
+accounts, and it revokes that account's existing sessions:
 
 ```powershell
-python -m app.cli set-role --username YOUR_EXISTING_ADMIN_USERNAME --role admin
+python -m app.cli set-role --username EXISTING_USERNAME --role admin
 ```
 
-Replace the username with an existing account; this command does not create one.
-For a new installation, `bootstrap` creates an Admin by default, or accepts
-`--role security_officer`. Existing account sessions are revoked by `set-role`.
+The schema is a single initial migration. A database created before it existed
+can't be upgraded: back up anything worth keeping (such as whitelist entries),
+then drop and recreate the database before running `alembic upgrade head`.
 
 Store the two one-time device keys securely in the worker/controller environment.
 Running `device` again for an existing device issues a new key and the old key

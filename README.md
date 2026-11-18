@@ -83,9 +83,11 @@ Follow [the Windows runbook](docs/WINDOWS_RUNBOOK.md). The required order is:
 The API refuses to start when the database is not at the current Alembic head.
 There is no automatic schema creation or SQLite fallback.
 
-Migration `0005` removes the MVP-deferred `audit_events` and `stream_events`
-tables and permanently deletes their existing rows when applied. Back up the
-database first if those records need to be retained.
+The schema is one initial migration, `apps/backend/migrations/versions/0001_initial.py`.
+Until the integration branch is merged, schema changes amend that migration
+rather than adding new ones. A database created before it existed can't be
+upgraded: back up anything worth keeping (such as whitelist entries), then drop
+and recreate the database and run `alembic upgrade head`.
 
 ## Verification
 

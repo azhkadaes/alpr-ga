@@ -1,11 +1,6 @@
 from datetime import timezone
 
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import text
-
 from app.db.models import utcnow
-from app.db.session import engine
 from app.tests.test_api import start_detection, submit, WORKER, CONTROLLER
 
 
@@ -41,18 +36,3 @@ def test_readiness_is_separate_from_connectivity_and_scoped_to_worker(system):
     assert system.get("/api/v1/worker/config", headers=WORKER).json()["camera_id"] == "CAM-01"
     assert system.get("/api/v1/worker/config", headers=CONTROLLER).status_code == 403
 
-
-def test_migration_keeps_historical_context_unknown(system):
-    config = Config("alembic.ini")
-    command.downgrade(config, "0008")
-    try:
-        with engine.begin() as connection:
-            connection.execute(text("INSERT INTO detections (device_id,camera_id,client_event_id,started_at,status) "
-                                    "VALUES ('worker-01','CAM-01','historical',UTC_TIMESTAMP(),'completed')"))
-        command.upgrade(config, "head")
-        with engine.connect() as connection:
-            row = connection.execute(text("SELECT recognition_context,status FROM detections WHERE client_event_id='historical'")).one()
-            assert row[0] is None
-            assert row[1] == "completed"
-    finally:
-        command.upgrade(config, "head")
