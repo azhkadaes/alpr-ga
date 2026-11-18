@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func, or_
+from sqlalchemy import case, select, func, or_
 from app.core.auth import admin_user, current_user
 from app.core.http import fail
 from app.db.models import AccessLog, Inference, Whitelist, utcnow
@@ -139,6 +139,8 @@ def log_detail(log_id: int, user=Depends(current_user), db=Depends(get_db)):
 def daily(date: date | None = None, user=Depends(current_user), db=Depends(get_db)):
     day = date or datetime.now(LOCAL).date()
     stmt = log_query(date_from=day, date_to=day).order_by(None).subquery()
-    total, accepted, average = db.execute(select(func.count(), func.sum(stmt.c.decision == "Diterima"), func.avg(stmt.c.response_ms)).select_from(stmt)).one()
+    # A summed comparison is typed Boolean by SQLAlchemy and would collapse to 0 or 1.
+    accepted_count = func.sum(case((stmt.c.decision == "Diterima", 1), else_=0))
+    total, accepted, average = db.execute(select(func.count(), accepted_count, func.avg(stmt.c.response_ms)).select_from(stmt)).one()
     return {"date": day.isoformat(), "total_scans": total, "accepted": int(accepted or 0),
             "rejected": total-int(accepted or 0), "avg_response_ms": round(average or 0)}

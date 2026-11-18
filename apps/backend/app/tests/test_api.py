@@ -157,11 +157,14 @@ def test_whitelist_logs_stats(system):
     entry = system.get("/api/v1/whitelist").json()["items"][0]
     assert system.patch(f"/api/v1/whitelist/{entry['id']}", json={"catatan":"updated"}).status_code == 200
     assert submit(system).status_code == 201
+    assert submit(system).status_code == 201
+    assert submit(system, event(plate="KT 9999 AA")).status_code == 201
     response = system.get("/api/v1/logs", params={"q":"Owner","page_size":1})
-    assert response.json()["total"] == 1
+    assert response.json()["total"] == 2
     stats = system.get("/api/v1/stats/daily")
     assert stats.status_code == 200, stats.text
-    assert stats.json()["accepted"] == 1
+    assert {k: stats.json()[k] for k in ("total_scans", "accepted", "rejected")} == {
+        "total_scans": 3, "accepted": 2, "rejected": 1}
     assert system.get("/api/v1/logs/999999").status_code == 404
     assert system.delete(f"/api/v1/whitelist/{entry['id']}").status_code == 204
     restore = {k:entry[k] for k in ("id","nomor_pelat","nama_pemilik","status","catatan")}
