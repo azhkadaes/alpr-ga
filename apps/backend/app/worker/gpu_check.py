@@ -65,7 +65,7 @@ def check_models_on_clip(clip):
             break
         if index % step == 0:
             for vehicle in adapter.detect_vehicles(frame):
-                observation = adapter.infer(frame, vehicle.bbox)
+                observation = adapter.read_plate(frame, vehicle.bbox)
                 if "plate" in observation:
                     readings.append(f"{index / fps:5.1f}s {vehicle.class_name} {observation['plate']} "
                                     f"ocr={observation['confidence_ocr']:.2f}")
