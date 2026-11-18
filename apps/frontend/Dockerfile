@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-ENV NITRO_PRESET=node-server VITE_API_BASE_URL=/api/v1
+ENV VITE_API_BASE_URL=/api/v1
 RUN npm run build
 
 FROM node:22-alpine
