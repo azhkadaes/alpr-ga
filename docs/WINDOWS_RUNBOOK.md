@@ -44,13 +44,19 @@ session cookies and authenticated snapshots. The database is not host-published.
 Named volumes retain MySQL data and snapshots across ordinary restarts. Back up
 both before any real upgrade. Removing volumes destroys their data.
 
-The build pulls `python:3.12-slim` and `node:22-alpine` from Docker Hub. On
-2026-11-19 those pulls failed on this laptop with `error getting credentials -
-err: exit status 1, out: A specified logon session does not exist`, which comes
-from Docker Desktop's credential helper, not from this project. Until that is
-fixed (for example by signing in to Docker Desktop again), use option B of the
-[demo procedure](#demo-procedure): MySQL in a container from the local
-`mysql:8.4` image, with the API and dashboard run natively.
+The build pulls `python:3.12-slim` and `node:22-alpine` from Docker Hub. In a
+terminal reached over SSH with key authentication, the pull fails with
+`error getting credentials - err: exit status 1, out: A specified logon session
+does not exist`. Docker Desktop keeps its credentials in Windows Credential
+Manager, which a key-authenticated SSH logon cannot open. A terminal opened on
+the laptop itself is not affected, and running the containers needs no pull.
+
+Over SSH, either build once from a terminal on the laptop, or remove
+`"credsStore": "desktop"` from `%USERPROFILE%\.docker\config.json` and give
+`auths` one empty entry, `"https://index.docker.io/v1/": {}`. Docker then pulls
+the public base images anonymously. Without an `auths` entry, Docker falls back
+to the Windows credential helper and fails the same way. If Docker Desktop
+writes `credsStore` back, remove it again.
 
 Never point acceptance tests at a live database.
 
@@ -486,8 +492,9 @@ least 90%, CER at most 10% and every passage was displayed within 2,000 ms.
 If the count is wrong, check the power and that the line was calibrated before
 the worker started; if a latency is missing, the monitor was not in front.
 
-On 2026-11-19 this procedure ran on this laptop with option B and passed: three
-passages, decision accuracy 100%, CER 0%, passage latency 334, 856 and 591 ms.
+On 2026-11-19 this procedure ran on this laptop and passed with both options:
+three passages, decision accuracy 100% and CER 0% each time. Passage latency was
+334, 856 and 591 ms with option B, and 523, 660 and 626 ms with option A.
 
 ### 9. Trace a passage
 
