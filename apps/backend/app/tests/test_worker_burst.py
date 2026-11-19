@@ -149,3 +149,36 @@ def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
     failures = system.get("/api/v1/recognition-failures").json()
     assert [(f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [("PLATE_UNREADABLE", "ambiguous_plate")]
     assert len(system.get("/api/v1/gate-commands").json()) == 1
+
+
+def test_the_simulated_worker_crosses_its_own_line_whatever_the_camera_calibration(system, monkeypatch):
+    import sys
+    import threading
+    from app.db.models import Camera
+    from app.db.session import SessionLocal
+    from app.worker import run
+    from app.worker.settings import WorkerSettings
+    # The stand-in clip's approach line: horizontal, which the simulated vehicle never crosses.
+    with SessionLocal() as db:
+        db.get(Camera, "CAM-01").config = {"crossing": {"line": [[.1, .65], [.85, .65]],
+                                                        "direction": "negative_to_positive"}}
+        db.commit()
+
+    class SystemPublisher(ApiPublisher):
+        def __init__(self, base_url, key):
+            super().__init__(system)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(run, "Publisher", SystemPublisher)
+    monkeypatch.setattr(run, "WorkerSettings", lambda: WorkerSettings(worker_api_key="test-worker-key"))
+    monkeypatch.setattr(sys, "argv", ["app.worker.run", "--adapter", "simulated",
+                                      "--failure", "PLATE_UNREADABLE", "--once"])
+    # A worker that never sees a crossing would wait forever, so it runs where the test can stop waiting.
+    worker = threading.Thread(target=run.main, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    assert not worker.is_alive()
+    failures = system.get("/api/v1/recognition-failures").json()
+    assert [(f["failure_type"], f["source"]) for f in failures] == [("PLATE_UNREADABLE", "simulated")]

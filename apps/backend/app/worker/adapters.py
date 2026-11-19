@@ -48,6 +48,8 @@ class SimulatedAdapter:
 
 class SimulatedCamera:
     """Stands in for the camera: a vehicle crosses the middle of the view every 4 s."""
+    crossing = {"line": [[.5, 0], [.5, 1]], "direction": "positive_to_negative"}
+
     def __init__(self):
         self.step = 0
 

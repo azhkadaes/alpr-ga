@@ -135,9 +135,9 @@ def main():
         thread.start()
         config = publisher.request("GET", "worker/config")
         camera = config["camera_id"]
-        crossing = config.get("crossing")
-        if simulated and crossing is None:
-            crossing = {"line": [[.5, 0], [.5, 1]], "direction": "positive_to_negative"}
+        # The simulated vehicle crosses the middle of its own view; the camera's calibrated approach
+        # line belongs to the real scene, and the simulated vehicle might never cross it.
+        crossing = SimulatedCamera.crossing if simulated else config.get("crossing")
         try:
             geometry = CrossingConfig.model_validate(crossing)
         except ValidationError as exc:
