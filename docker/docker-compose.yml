@@ -23,6 +23,9 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+    # MySQL can take longer than Compose's default 10 s to shut down; killed, it
+    # has to recover its redo log on the next start.
+    stop_grace_period: 1m
 
   migrate:
     build:
