@@ -178,7 +178,9 @@ function WhitelistPage() {
     e.preventDefault();
     if (!validate()) return;
     const payload = {
-      nomorPelat: normalizePlate(form.nomorPelat),
+      // Keep the spaces between the plate's groups (B 1020 ZFN), as the API stores and shows plates;
+      // normalizePlate's spaceless key is only for comparing plates.
+      nomorPelat: form.nomorPelat.trim().toUpperCase().split(/\s+/).join(" "),
       namaPemilik: form.namaPemilik.trim(),
       catatan: form.catatan.trim() || undefined,
       status: form.status,
