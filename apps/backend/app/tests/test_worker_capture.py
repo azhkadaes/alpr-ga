@@ -46,3 +46,29 @@ def test_a_video_file_plays_at_its_own_frame_rate_and_restarts_at_its_end(tmp_pa
     # frame rate, nor drifting behind it, nor pausing between plays.
     lateness = [at - ((play - 1) * FRAMES + index) / FPS for play, index, at in shown]
     assert max(lateness) - min(lateness) < .1, lateness
+
+
+def test_a_video_file_given_one_play_stops_after_its_last_frame(tmp_path):
+    path = tmp_path / "clip.avi"
+    write_video(path)
+    capture = LatestFrame(str(path), plays=1)
+    frames = []
+    try:
+        deadline = time.monotonic() + 2 * FRAMES / FPS + 2
+        while time.monotonic() < deadline:
+            played = capture.finished.is_set()
+            frame = capture.take()
+            if frame is None and played:
+                break
+            if frame is None:
+                time.sleep(.002)
+                continue
+            frames.append(frame)
+        # Nothing arrives once the play is over: the file is not restarted.
+        time.sleep(.2)
+        assert capture.take() is None
+    finally:
+        capture.close()
+    assert capture.finished.is_set()
+    assert {frame.play for frame in frames} == {1}
+    assert round(frames[-1].image.mean() / 8) == FRAMES - 1

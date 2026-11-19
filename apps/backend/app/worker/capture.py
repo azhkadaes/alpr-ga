@@ -18,19 +18,23 @@ class LatestFrame:
     """One-slot capture buffer; old frames are overwritten, never queued.
 
     A stream delivers frames as fast as the camera sends them. A file has no camera to pace it,
-    so it is played at its own frame rate and restarted at its end, like a camera that never stops."""
-    def __init__(self, source):
+    so it is played at its own frame rate and restarted at its end, like a camera that never stops.
+    Given a number of plays, a file stops after them instead and sets finished once its last frame is
+    in the slot, so a scored run covers exactly one play of the clip."""
+    def __init__(self, source, plays=None):
         self.source = source
         self.is_file = Path(source).is_file()
+        self.plays = plays
         self.lock = threading.Lock()
         self.frame = None
         self.stopped = threading.Event()
+        self.finished = threading.Event()
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
     def run(self):
         import cv2
-        play = 0
+        play = completed = 0
         due = time.monotonic()
         while not self.stopped.is_set():
             capture = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG,
@@ -54,6 +58,11 @@ class LatestFrame:
                     delivered += 1
             finally:
                 capture.release()
+            if self.is_file and delivered and not self.stopped.is_set():
+                completed += 1
+                if completed == self.plays:
+                    self.finished.set()
+                    return
             # A file restarts at once; a dropped stream or an unreadable file is retried after a pause.
             if not self.is_file or not delivered:
                 self.stopped.wait(1)

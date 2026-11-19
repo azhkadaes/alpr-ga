@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from pydantic import ValidationError
 from app.schemas.requests import CrossingConfig
@@ -93,9 +94,13 @@ def main():
     parser.add_argument("--plate", default="KT 1234 US")
     parser.add_argument("--confidence", type=float, default=.95)
     parser.add_argument("--failure", choices=["NO_PLATE_FOUND", "PLATE_UNREADABLE"])
+    parser.add_argument("--play-once", action="store_true",
+                        help="stop after the video file has played once, so a scored run is one play of the clip")
     args = parser.parse_args()
     if args.failure and args.adapter != "simulated":
         parser.error("--failure is only available with the simulated adapter")
+    if args.play_once and (args.adapter != "real" or not Path(settings.cctv_source).is_file()):
+        parser.error("--play-once needs the real adapter and a video file as CCTV_SOURCE")
     if not settings.worker_api_key:
         parser.error("WORKER_API_KEY is required")
     base = settings.api_base_url
@@ -145,7 +150,7 @@ def main():
             if not settings.cctv_source or "camera-host" in settings.cctv_source:
                 raise InferenceSetupError("CAMERA_CONFIG_MISSING")
             adapter.warm_up()
-            capture = LatestFrame(settings.cctv_source)
+            capture = LatestFrame(settings.cctv_source, plays=1 if args.play_once else None)
             runtime[0] = {**runtime[0], "torch_gpu": True, "paddle_gpu": True}
         if args.failure:
             def read_plates(image, vehicle_boxes):
@@ -156,7 +161,11 @@ def main():
         tracking = CameraTracking(adapter.detect_vehicles, read_plates, geometry, settings)
         last_capture = time.monotonic()
         while not stop.is_set():
+            # Checked before taking a frame, so the play's last frame is still processed.
+            played = args.play_once and capture.finished.is_set()
             frame = capture.take()
+            if frame is None and played:
+                return 0
             if frame is None:
                 if time.monotonic() - last_capture > 3 and runtime[0]["code"] != "CAMERA_DISCONNECTED":
                     report("degraded", "CAMERA_DISCONNECTED", camera_state="disconnected")
