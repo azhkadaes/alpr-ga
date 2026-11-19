@@ -1,5 +1,9 @@
 # Windows development and operation
 
+To run the whole system on the stand-in clip and produce a passing system
+report, follow the [demo procedure](#demo-procedure). The sections before it
+describe each part in more detail.
+
 ## Prerequisites
 
 Install Python 3.13 for the native worker profile, Node.js 22.14+, Git, Docker
@@ -39,6 +43,14 @@ The production Node server proxies `/api/` to the backend internally, including
 session cookies and authenticated snapshots. The database is not host-published.
 Named volumes retain MySQL data and snapshots across ordinary restarts. Back up
 both before any real upgrade. Removing volumes destroys their data.
+
+The build pulls `python:3.12-slim` and `node:22-alpine` from Docker Hub. On
+2026-11-19 those pulls failed on this laptop with `error getting credentials -
+err: exit status 1, out: A specified logon session does not exist`, which comes
+from Docker Desktop's credential helper, not from this project. Until that is
+fixed (for example by signing in to Docker Desktop again), use option B of the
+[demo procedure](#demo-procedure): MySQL in a container from the local
+`mysql:8.4` image, with the API and dashboard run natively.
 
 Never point acceptance tests at a live database.
 
@@ -103,6 +115,9 @@ python -m app.worker.controller
 ```
 
 Use `--once` for one simulated passage and `--failure PLATE_UNREADABLE --once` (or `NO_PLATE_FOUND`) for a recognition failure that needs manual verification. `--confidence 0.5 --once` publishes a confirmed plate below the OCR confidence threshold, which the API turns into a `LOW_CONFIDENCE` recognition failure. Simulation is visibly labeled and does not represent measured model performance.
+The simulated vehicle crosses the middle of its own view, so the simulated
+worker uses its own vertical approach line and ignores the line calibrated for
+the camera.
 
 ## Real inference
 
@@ -171,7 +186,9 @@ laptop), and keeps only the latest frame: frames that arrive while the models
 are busy are dropped, never queued. A stream is read as fast as the camera sends
 it. A video file is played at its own frame rate and starts again when it ends,
 like a camera that never stops; vehicle tracking starts afresh with each play,
-so a vehicle at the end of the file is never joined to one at its start. A
+so a vehicle at the end of the file is never joined to one at its start. With
+`--play-once` the worker plays the file once and then exits, so a scored run is
+exactly one play. A
 passage's crossing time is the capture time of the frame in which the worker
 saw the vehicle past the approach line (ADR 0001); for a file, that is when the
 frame was played.
@@ -216,7 +233,9 @@ Until real gate footage exists, the demo uses a stand-in clip in the ignored
 - `data/standin/clip.mp4`: 1920×1080, 29.97 fps, 441 frames (14.7 s), H.264.
   SHA-256 `6406D44872D8E81164B21F22940F8A7FFBE1E7EEBB933CECA6FDD4A6408F445C`.
 - `data/standin/ground-truth.csv`: the clip's passages in crossing order with
-  their expected plates (`crossing_order,expected_plate`).
+  their expected plates and the access decisions the demo whitelist gives them
+  (`crossing_order,expected_plate,expected_decision`); its content is in the
+  [demo procedure](#demo-procedure).
 - `data/standin/source/pexels-3637915-uhd.mp4`: the unmodified download,
   3840×2160, 29.97 fps, 68.1 s. SHA-256
   `D3AEAD581716362E1877FE566D1C07AF820092D79979499A7E2EB57DD4007F72`.
@@ -273,6 +292,234 @@ $env:PYTHONPATH = "apps/backend"
 It prints the plates read every 0.2 s, the peak GPU memory of each runtime, and
 the whole-GPU memory seen by `nvidia-smi`. The last measured result is in
 `docs/MODEL_CHECKPOINTS.md`.
+
+## Demo procedure
+
+This runs the whole system on the stand-in clip: the worker reads the clip with
+the real models on the GPU, the API makes each access decision, the dashboard
+shows each passage, the simulated gate opens for the accepted one, and the
+system report scores the run. Run every command in PowerShell from the
+repository root. Besides the first terminal, up to four more stay open during
+the run: the API and the dashboard (option B only), the simulated gate and the
+worker.
+
+Before you start, check that you have:
+
+- `.venv` with `apps/backend/requirements.txt` and `.venv-worker` from
+  `scripts/setup-worker.ps1` ([Real inference](#real-inference));
+- the model files `models/vehicle/best.pt`, `models/plate/best.pt`,
+  `models/ocr/detection` and `models/ocr/recognition`
+  ([model checkpoint register](MODEL_CHECKPOINTS.md));
+- the clip `data/standin/clip.mp4` ([Stand-in clip](#stand-in-clip));
+- `npm.cmd install --prefix apps/frontend` done once (option B only);
+- the laptop on mains power. On battery the worker drops to about 3 frames a
+  second and misses passages. `(Get-CimInstance Win32_Battery).BatteryStatus`
+  prints 2 on mains power.
+
+### 1. Start Docker Desktop and the containers
+
+Start Docker Desktop and wait until it says the engine is running, then use
+option A. If its build fails to pull images (see
+[Containerized application](#containerized-application)), use option B.
+
+**Option A: Compose.** Copy `docker/.env.example` to `docker/.env` and set two
+different long URL-safe passwords in it. Then:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml up --build -d frontend
+function alpr { docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m @args }
+```
+
+The dashboard is at `http://localhost:5173` and the API at
+`http://127.0.0.1:8000`. The `alpr` function runs the backend's command-line
+tools inside the API container; define it again in each new terminal that uses
+it.
+
+**Option B: MySQL in a container, API and dashboard on Windows.** Choose a
+database password, start MySQL from the local `mysql:8.4` image, and create the
+schema:
+
+```powershell
+$password = "CHOOSE-A-LONG-URL-SAFE-PASSWORD"
+docker run -d --name alpr-mysql -p 127.0.0.1:3306:3306 -v alpr-mysql-data:/var/lib/mysql -e MYSQL_ROOT_PASSWORD=$password -e MYSQL_DATABASE=alpr -e MYSQL_USER=alpr -e MYSQL_PASSWORD=$password mysql:8.4
+```
+
+Copy `apps/backend/.env.example` to `apps/backend/.env` and set
+`DATABASE_URL=mysql+pymysql://alpr:CHOOSE-A-LONG-URL-SAFE-PASSWORD@127.0.0.1:3306/alpr`
+with the same password. When `docker logs alpr-mysql` shows `ready for
+connections` on port 3306 (about 20 s), run:
+
+```powershell
+$env:PYTHONPATH = "apps/backend"
+function alpr { .\.venv\Scripts\python.exe -m @args }
+alpr alembic -c apps/backend/alembic.ini upgrade head
+```
+
+In a second terminal, start the API, and in a third, the dashboard:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir apps/backend --host 127.0.0.1 --port 8000
+```
+
+```powershell
+npm.cmd --prefix apps/frontend run dev
+```
+
+The dashboard is at `http://localhost:5173` once Vite prints its address.
+Snapshots are stored in `data/snapshots`.
+
+### 2. Create the admin account and the device credentials
+
+With option A, copy `apps/backend/.env.example` to `apps/backend/.env` now;
+with option B you already did. Then, in the first terminal:
+
+```powershell
+alpr app.cli bootstrap --username admin
+alpr app.cli device --device-id worker-01 --kind inference_worker
+alpr app.cli device --device-id controller-01 --kind gate_controller
+```
+
+`bootstrap` asks for the Admin's password (at least 12 characters). Each
+`device` command prints a key once: put the worker's key in
+`apps/backend/.env` as `WORKER_API_KEY` and the gate controller's as
+`CONTROLLER_API_KEY`. Running `device` again replaces a lost key.
+
+Keep `CCTV_SOURCE=data/standin/clip.mp4` and the `MODEL_VERSION` of the stand-in
+models as `.env.example` has them.
+
+### 3. Set up the whitelist
+
+Open `http://localhost:5173`, sign in as `admin`, open **Whitelist
+Kendaraan** and add two whitelist entries with **Tambah Kendaraan**:
+
+| Nomor Pelat | Nama Pemilik | Status aktif |
+| --- | --- | --- |
+| B 1020 ZFN | any name | on |
+| B 1134 RFW | any name | off |
+
+Do not add B 2082 TKE. The clip's three passages then cover the three access
+decision reasons, and `data/standin/ground-truth.csv` must hold the decisions
+they should get:
+
+```csv
+crossing_order,expected_plate,expected_decision,whitelist
+1,B 1020 ZFN,Diterima,active entry
+2,B 2082 TKE,Ditolak,not registered
+3,B 1134 RFW,Ditolak,inactive entry
+```
+
+The `whitelist` column is a note; the report ignores it.
+
+### 4. Calibrate the approach line
+
+```powershell
+alpr app.cli camera-config --camera-id CAM-01 --line 0.1 0.65 0.85 0.65 --direction negative_to_positive
+```
+
+This is the clip's approach line: a horizontal line across the road at 65% of
+the frame height, which vehicles approaching the camera cross from the negative
+to the positive side ([Stand-in clip](#stand-in-clip) says why it stops short of
+the right edge). The worker reads it when it starts.
+
+### 5. Start the simulated gate
+
+In a new terminal:
+
+```powershell
+$env:PYTHONPATH = "apps/backend"
+.\.venv\Scripts\python.exe -m app.worker.controller
+```
+
+It prints nothing until it receives a gate command.
+
+### 6. Watch the dashboard
+
+In the browser, open **Monitor Perlintasan** and leave it in front for the
+whole run. The page reports each access decision as displayed when it shows it,
+and passage latency ends at that moment ([ADR 0001](adr/0001-passage-latency-starts-at-line-crossing.md)).
+The monitor stops polling while its tab is hidden, so a passage decided then is
+displayed late and fails the 2,000 ms limit.
+
+### 7. Run the worker on one play of the clip
+
+In a new terminal:
+
+```powershell
+$env:PYTHONPATH = "apps/backend"
+$from = Get-Date -Format "yyyy-MM-ddTHH:mm:ssK"
+.\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real --play-once
+$to = Get-Date -Format "yyyy-MM-ddTHH:mm:ssK"
+```
+
+The worker loads and warms up the three models (about 45 s on this laptop,
+with Paddle warnings about cuDNN and ccache that do not matter), plays the clip
+once in real time (14.7 s) and exits. `--play-once` stops it before the clip
+starts again, so the run is exactly one play. While it runs, the monitor shows:
+
+1. B 1020 ZFN, **Diterima**, owner shown. The simulated gate terminal prints
+   `SIMULATED opening for passage N: gate command ID`.
+2. About 3.5 s later, B 2082 TKE, **Ditolak**, _Pelat tidak terdaftar di
+   whitelist_.
+3. About 10 s after that, B 1134 RFW, **Ditolak**, _Pelat terdaftar tetapi
+   status nonaktif_.
+
+No gate command is issued for the two Ditolak passages.
+
+### 8. Run the system report
+
+In the worker's terminal, which holds `$from` and `$to`:
+
+```powershell
+alpr app.evaluation system data/standin/ground-truth.csv --from $from --to $to
+```
+
+With option A the file must be inside the container: first run
+`docker compose --env-file docker/.env -f docker/docker-compose.yml cp data/standin/ground-truth.csv backend:/tmp/ground-truth.csv`,
+then name `/tmp/ground-truth.csv` in the command. The times carry their UTC
+offset, so they mean the same inside the container.
+
+The report scores the passages that crossed the approach line between `$from`
+and `$to`, pairs them with the ground-truth rows in crossing order and ends with
+`Keseluruhan ... LULUS` when the run has three passages, decision accuracy is at
+least 90%, CER at most 10% and every passage was displayed within 2,000 ms.
+[Research evaluation](RESEARCH_EVALUATION.md#system-report) explains every line.
+If the count is wrong, check the power and that the line was calibrated before
+the worker started; if a latency is missing, the monitor was not in front.
+
+On 2026-11-19 this procedure ran on this laptop with option B and passed: three
+passages, decision accuracy 100%, CER 0%, passage latency 334, 856 and 591 ms.
+
+### 9. Trace a passage
+
+For one passage, open **Log Akses** and click its row: the detail shows the
+snapshot the worker sent, the confirmed plate, the access decision and the
+passage latency. The simulated gate terminal shows the gate command line for
+the accepted passage. Its record and gate command can be read from the
+database; with option B:
+
+```powershell
+docker exec alpr-mysql mysql -ualpr -p -e "SELECT * FROM passages\G SELECT * FROM gate_commands\G" alpr
+```
+
+### 10. Show a recognition failure, unscored
+
+After the report, publish a passage whose plate the worker could not read, from
+the simulated worker:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.worker.run --adapter simulated --failure PLATE_UNREADABLE --once
+```
+
+The monitor shows it as _Perlu verifikasi manual_, with no access decision and
+no gate command. It crossed after `$to`, so running the report of step 8 again
+prints the same result: the recognition failure is not scored.
+
+### 11. Stop
+
+Press Ctrl+C in the simulated gate, API and dashboard terminals. Then stop the
+containers: `docker compose --env-file docker/.env -f docker/docker-compose.yml stop`
+(option A) or `docker stop alpr-mysql` (option B). Their data stays in the named
+volumes for the next run.
 
 ## Simulated gate semantics
 
