@@ -7,5 +7,9 @@
     "build:frontend": "npm --prefix apps/frontend run build",
     "lint:frontend": "npm --prefix apps/frontend run lint",
     "backend:install": "python -m pip install -r apps/backend/requirements.txt"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6"
   }
 }

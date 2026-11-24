@@ -41,3 +41,10 @@ dist-ssr
 /undergrad-thesis-azhka.docx
 /Draft_Revisi_Bab_3_dan_Bab_4_ALPR.docx
 .codex/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
