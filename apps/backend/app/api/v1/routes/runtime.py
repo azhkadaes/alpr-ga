@@ -3,13 +3,13 @@ import time
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
-from app.core.auth import current_user, worker, controller, device_auth
+from app.core.auth import current_user, inference_worker, controller, device_auth
 from app.core.config import settings
 from app.core.http import fail, iso, row_dict
 from app.db.models import Camera, Device, GateCommand, Passage, Snapshot, utcnow
 from app.db.session import get_db
 from app.schemas.requests import Ack, Heartbeat
-from app.services.dashboard import monitor_view, recognition_failures
+from app.services.dashboard import camera_source, monitor_view, recognition_failures
 
 router = APIRouter()
 
@@ -27,16 +27,23 @@ def monitor(user=Depends(current_user), db=Depends(get_db)):
     The dashboard polls this every 500 ms while it is visible."""
     return monitor_view(db)
 
-@router.get("/worker/config", tags=["Worker passages"], summary="Read the camera and approach line")
-def worker_config(device=Depends(worker), db=Depends(get_db)):
-    """The worker's camera and its approach line."""
+@router.get("/worker/config", tags=["Worker passages"], summary="Read the camera, its source and approach line")
+def worker_config(device=Depends(inference_worker), db=Depends(get_db)):
+    """The worker's camera, the camera source chosen for it and each camera source's approach line.
+
+    The worker reads this every 2 s, so a camera source chosen with `app.cli camera-source` takes effect without a restart."""
     camera = db.get(Camera, device.camera_id)
-    return {"camera_id": camera.id, "crossing": camera.config.get("crossing")}
+    clip = camera.config.get("crossing")
+    # Until the NVR's or the webcam's view has an approach line of its own it uses the clip's, so switching
+    # never stops the worker; the line drawn on the live view shows whether it fits that view.
+    crossings = {"clip": clip, "nvr": camera.config.get("nvr_crossing") or clip,
+                 "webcam": camera.config.get("webcam_crossing") or clip}
+    return {"camera_id": camera.id, "camera_source": camera_source(camera), "crossings": crossings}
 
 @router.put("/worker/live-frame", status_code=204, tags=["Worker passages"],
             summary="Replace the camera's live frame",
             openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}})
-async def put_live_frame(request: Request, device=Depends(worker)):
+async def put_live_frame(request: Request, device=Depends(inference_worker)):
     """Replace the worker camera's live frame: the frame it last processed, with the approach line and detections drawn on it."""
     data = bytearray()
     async for chunk in request.stream():

@@ -17,7 +17,15 @@ class WorkerSettings(BaseSettings):
     worker_heartbeat_interval_seconds: int = Field(10, ge=1)
     controller_device_id: str = "controller-01"
     controller_api_key: str = ""
+    # The Arduino that opens the real gate (`app.worker.controller --gate arduino`), e.g. COM3.
+    gate_serial_port: str = ""
+    gate_serial_baudrate: int = 9600
+    # The recorded gate clip (a video file), the NVR's live stream (an RTSP URL) and a webcam attached to
+    # this computer (its device index, 0 for a laptop's built-in camera); `app.cli camera-source` chooses
+    # which one the worker reads.
     cctv_source: str = ""
+    nvr_source: str = ""
+    webcam_source: str = ""
     frame_sample_interval_seconds: float = Field(.1, ge=.05)
     model_version: str = ""
     vehicle_weights: Path | None = None

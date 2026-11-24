@@ -49,3 +49,40 @@ def test_device_keys_are_issued_from_the_command_line(system, monkeypatch, capsy
     assert system.get("/api/v1/gate-commands/pending", headers={"X-Device-Key": controller}).json() == []
     with pytest.raises(SystemExit, match="registered as gate_controller"):
         run_cli(monkeypatch, "device", "--device-id", "controller-02", "--kind", "inference_worker")
+
+
+def test_the_worker_is_switched_between_the_clip_and_the_nvr_from_the_command_line(system, monkeypatch):
+    worker = {"X-Device-Key": "test-worker-key"}
+    run_cli(monkeypatch, "camera-config", "--line", ".1", ".5", ".9", ".5", "--direction", "negative_to_positive")
+    clip_line = [[.1, .5], [.9, .5]]
+    config = system.get("/api/v1/worker/config", headers=worker).json()
+    assert (config["camera_source"], config["crossings"]["clip"]["line"]) == ("clip", clip_line)
+
+    run_cli(monkeypatch, "camera-source", "--camera-source", "nvr")
+    # The NVR uses the clip's approach line until it has one of its own.
+    config = system.get("/api/v1/worker/config", headers=worker).json()
+    assert (config["camera_source"], config["crossings"]["nvr"]["line"]) == ("nvr", clip_line)
+    run_cli(monkeypatch, "camera-config", "--camera-source", "nvr", "--line", ".2", ".6", ".8", ".6",
+            "--direction", "negative_to_positive")
+    crossings = system.get("/api/v1/worker/config", headers=worker).json()["crossings"]
+    assert (crossings["clip"]["line"], crossings["nvr"]["line"]) == (clip_line, [[.2, .6], [.8, .6]])
+    workers = [d for d in system.get("/api/v1/monitor/current").json()["devices"] if d["kind"] == "inference_worker"]
+    assert workers[0]["camera_source"] == "nvr"
+
+    run_cli(monkeypatch, "camera-source", "--camera-source", "clip")
+    assert system.get("/api/v1/worker/config", headers=worker).json()["camera_source"] == "clip"
+    with pytest.raises(SystemExit, match="Camera not found"):
+        run_cli(monkeypatch, "camera-source", "--camera-id", "CAM-99", "--camera-source", "nvr")
+
+
+def test_the_worker_is_switched_to_a_webcam_with_its_own_approach_line(system, monkeypatch):
+    worker = {"X-Device-Key": "test-worker-key"}
+    run_cli(monkeypatch, "camera-config", "--line", ".1", ".5", ".9", ".5", "--direction", "negative_to_positive")
+    run_cli(monkeypatch, "camera-source", "--camera-source", "webcam")
+    config = system.get("/api/v1/worker/config", headers=worker).json()
+    # The webcam uses the clip's approach line until it has one of its own.
+    assert (config["camera_source"], config["crossings"]["webcam"]["line"]) == ("webcam", [[.1, .5], [.9, .5]])
+    run_cli(monkeypatch, "camera-config", "--camera-source", "webcam", "--line", ".3", ".4", ".7", ".4",
+            "--direction", "positive_to_negative")
+    crossings = system.get("/api/v1/worker/config", headers=worker).json()["crossings"]
+    assert (crossings["clip"]["line"], crossings["webcam"]["line"]) == ([[.1, .5], [.9, .5]], [[.3, .4], [.7, .4]])

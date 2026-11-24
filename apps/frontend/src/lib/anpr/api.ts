@@ -108,6 +108,7 @@ interface WireHealth {
   last_heartbeat?: string | null;
   runtime?: RuntimeState | null;
   runtime_reported_at?: string | null;
+  camera_source?: CameraSource | null;
 }
 
 interface WireGateCommand {
@@ -158,6 +159,9 @@ export interface User {
   active: boolean;
 }
 
+/** Where the worker reads the camera from: the recorded gate clip or the NVR's live stream. */
+export type CameraSource = "clip" | "nvr" | "webcam";
+
 export interface RuntimeState {
   state: "starting" | "ready" | "blocked" | "degraded" | "stopped";
   code: string;
@@ -165,6 +169,9 @@ export interface RuntimeState {
   last_frame_at?: string | null;
   torch_gpu: boolean;
   paddle_gpu: boolean;
+  /** The camera source the worker reads now, and those it is configured to switch to. */
+  camera_source?: CameraSource | null;
+  camera_sources?: CameraSource[];
 }
 
 export interface DeviceHealth {
@@ -175,6 +182,8 @@ export interface DeviceHealth {
   lastHeartbeat?: string | null;
   runtime?: RuntimeState | null;
   runtimeReportedAt?: string | null;
+  /** The camera source chosen for the camera; the worker follows it within a few seconds. */
+  cameraSource: CameraSource | null;
 }
 
 export interface MonitorState {
@@ -235,6 +244,7 @@ const toHealth = (w: WireHealth): DeviceHealth => ({
   lastHeartbeat: w.last_heartbeat ?? null,
   runtime: w.runtime ?? null,
   runtimeReportedAt: w.runtime_reported_at ?? null,
+  cameraSource: w.camera_source ?? null,
 });
 
 const toWhitelist = (w: WireWhitelist): WhitelistEntry => ({

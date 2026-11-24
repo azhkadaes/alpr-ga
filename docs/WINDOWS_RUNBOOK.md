@@ -20,6 +20,10 @@ real passwords, device keys, RTSP credentials, and weights outside Git.
 `CCTV_SOURCE` is the camera, read only by the native inference worker: an RTSP
 (or HTTP) stream URL, or a video file. The example points at the stand-in clip,
 `data/standin/clip.mp4`; a relative file path resolves from the repository root.
+`NVR_SOURCE` is an optional second camera source, the NVR's RTSP stream; see
+[Switch between the clip and the NVR](#switch-between-the-clip-and-the-nvr).
+`WEBCAM_SOURCE` is an optional third, a webcam on the worker's computer; see
+[Read the laptop's webcam](#read-the-laptops-webcam).
 For local inference, place approved weights at repository-root
 `models/vehicle/best.pt` and `models/plate/best.pt`. The `models/` directory is
 ignored by Git. Worker model paths resolve relative to the repository root even
@@ -396,6 +400,144 @@ To stop the worker, press Ctrl+C in its terminal, or q in the `--show` window.
 It reports itself stopped to the API. If its process is killed instead, the
 monitor page shows the worker offline once its last heartbeat is 30 s old.
 
+## Switch between the clip and the NVR
+
+The worker can read either camera source: the gate clip (`CCTV_SOURCE`) or the
+NVR's live stream (`NVR_SOURCE`). Configure both once in `apps/backend/.env`;
+the NVR stream is an RTSP URL with the NVR's credentials, which stay in this
+file only. For a Hikvision NVR, channel 1's main stream is:
+
+```
+NVR_SOURCE=rtsp://user:password@192.168.1.64:554/Streaming/Channels/101
+```
+
+(`102` is channel 1's sub-stream, `201` channel 2's main stream; a Dahua NVR uses
+`rtsp://user:password@host:554/cam/realmonitor?channel=1&subtype=0`.) Escape
+special characters in the password, such as `@` as `%40`. Check the URL first
+with VLC (Media > Open Network Stream) from the worker's computer.
+
+Restart the worker after changing `.env`. Choose the camera source with
+`camera-source`; while the worker runs it follows within about 2 s, without
+reloading its models:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source nvr
+```
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source clip
+```
+
+The monitor page's live view shows the source it is reading ("Langsung · NVR"
+or "Langsung · Klip video") with the approach line and detections drawn on it.
+Choosing a source that is not configured in the worker's `.env` stops the live
+view and the monitor page reports the camera as not configured. The choice is
+saved, so the worker starts on the same source next time. `--play-once` always
+plays the clip.
+
+The NVR's view uses the clip's approach line until it has its own. Once the
+live view shows where the line belongs, draw it for the NVR only:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-config --camera-source nvr --line X1 Y1 X2 Y2 --direction negative_to_positive
+```
+
+The worker picks up the new line within 2 s. Passages from either source go to
+the same access log; each passage's recognition context records its camera
+source.
+
+## Read the laptop's webcam
+
+The worker can also read a webcam attached to its own computer, such as a
+laptop's built-in camera, for trying recognition on a printed or on-screen
+plate. Name the webcam by its device index in `apps/backend/.env`; the built-in
+camera is `0`, a USB camera plugged in next to it usually `1`:
+
+```
+WEBCAM_SOURCE=0
+```
+
+First check that Windows sees the camera: the Camera app must show a picture,
+and Settings > Privacy & security > Camera must allow camera access and
+"Let desktop apps access your camera". If `Get-PnpDevice -Class Camera` lists
+the camera with status `Unknown` instead of `OK`, it is switched off: many
+laptops have a camera key (on ASUS often F10, or a key with a camera icon) or a
+privacy shutter that disconnects it. Close the Camera app, Teams or any other
+program using the camera before starting the worker; Windows gives the webcam
+to one program at a time.
+
+Restart the worker after changing `.env`, then choose the webcam:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source webcam
+```
+
+The live view then shows "Langsung · Webcam". The webcam uses the clip's
+approach line until it has its own; hold a plate or a vehicle picture in front
+of the camera, watch where it moves in the live view, and draw a line across
+that path:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-config --camera-source webcam --line 0.1 0.5 0.9 0.5 --direction negative_to_positive
+```
+
+`negative_to_positive` counts a vehicle moving down the picture across a
+horizontal line, `positive_to_negative` one moving up. Plates are read only
+inside a detected vehicle, and a passage is recorded only when that vehicle
+crosses the line, so show the camera a whole vehicle (a toy car or a photo of
+one) rather than a plate alone.
+Switch back with `--camera-source clip` or `--camera-source nvr`.
+
+## Open the real gate with the Arduino
+
+The gate controller can open a model gate driven by an Arduino Uno (servo,
+traffic light, HC-SR04 distance sensor, I2C LCD) instead of only printing
+`SIMULATED opening`. The firmware is the PlatformIO project `gate-access`,
+environment `uno_alpr` (`src/alpr/main.cpp`); its `uno` environment is the
+original sketch, which opens on the distance sensor alone, and is unchanged.
+
+1. Plug the Arduino in by USB and upload the ALPR firmware from the
+   `gate-access` project folder:
+
+   ```powershell
+   pio run -e uno_alpr -t upload
+   ```
+
+   The gate starts closed with the red light on, and the LCD shows
+   "Waiting ALPR".
+2. Find the Arduino's port in Device Manager under *Ports (COM & LPT)* (for
+   example "USB-SERIAL CH340 (COM3)"), or with
+   `.\.venv\Scripts\python.exe -m serial.tools.list_ports`, and set it in
+   `apps/backend/.env`:
+
+   ```
+   GATE_SERIAL_PORT=COM3
+   ```
+
+3. Close the PlatformIO serial monitor and the Arduino IDE: only one program
+   can hold the port. Start the controller with the Arduino gate instead of
+   `python -m app.worker.controller`:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m app.worker.controller --gate arduino
+   ```
+
+   It prints `Arduino gate ready on COM3`. Opening the port restarts the Uno,
+   so the controller waits for the sketch's `READY` (about 2 s).
+
+When the worker reads a whitelisted plate, the API issues a gate command; the
+controller acknowledges it, sends `OPEN` to the Arduino and reports the command
+executed once the Arduino answers `GATE OPEN` (yellow light, servo to 90°,
+green light). If the Arduino does not answer within 4 s, or is unplugged, the
+command is reported failed and the gate stays closed; the controller reconnects
+on the next command. The Arduino closes the gate itself once a vehicle has come
+within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
+if no vehicle came; it never closes while something is within 15 cm.
+
+To check the Arduino without the API, open its serial monitor
+(`pio device monitor -b 9600`), type `OPEN` and press Enter: it answers
+`ACK OPEN` then `GATE OPEN`.
+
 ## Demo procedure
 
 This runs the whole system on the stand-in clip: the worker reads the clip with
@@ -627,7 +769,7 @@ volumes for the next run.
 
 ## Simulated gate semantics
 
-The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware. Replayed or historical decisions never create commands.
+The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware unless started with `--gate arduino` (see [Open the real gate with the Arduino](#open-the-real-gate-with-the-arduino)). Replayed or historical decisions never create commands.
 
 ## Verification
 

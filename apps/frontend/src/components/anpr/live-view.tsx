@@ -1,14 +1,29 @@
 import { useEffect, useState } from "react";
 import { VideoOff } from "lucide-react";
 
-import { api } from "@/lib/anpr/api";
+import { api, type CameraSource, type DeviceHealth } from "@/lib/anpr/api";
 
 // The worker sends at most five frames a second, so polling faster would only repeat frames.
 const POLL_MS = 200;
 
+const CAMERA_SOURCE_LABEL: Record<CameraSource, string> = {
+  clip: "Klip video",
+  nvr: "NVR",
+  webcam: "Webcam",
+};
+
 /** The camera as the worker sees it: its latest frame with the approach line and detections drawn on it. */
-export function LiveView({ cameraId }: { cameraId: string }) {
+export function LiveView({
+  cameraId,
+  worker,
+}: {
+  cameraId: string;
+  /** The camera's inference worker; absent until it has registered. */
+  worker: DeviceHealth | undefined;
+}) {
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
+  const chosen = worker?.cameraSource ?? null;
+  const reading = worker?.status === "online" ? (worker.runtime?.camera_source ?? null) : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -58,11 +73,16 @@ export function LiveView({ cameraId }: { cameraId: string }) {
             Garis pendekatan, kendaraan dan pelat yang dideteksi worker
           </p>
         </div>
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex flex-wrap items-center gap-2">
           {frameUrl && (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium">
               <span className="size-2 rounded-full bg-destructive" aria-hidden />
-              Langsung
+              Langsung{reading && ` · ${CAMERA_SOURCE_LABEL[reading]}`}
+            </span>
+          )}
+          {chosen && reading && chosen !== reading && (
+            <span role="status" className="text-xs text-muted-foreground">
+              Beralih ke {CAMERA_SOURCE_LABEL[chosen]}…
             </span>
           )}
           <span className="rounded-md bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">

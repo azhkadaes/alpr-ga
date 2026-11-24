@@ -72,7 +72,8 @@ function MonitorPage() {
   }, [decidedId]);
 
   const isCurrentPassage = currentPassage?.id === decidedId;
-  const liveCameraId = health.find((device) => device.kind === "inference_worker")?.cameraId;
+  const worker = health.find((device) => device.kind === "inference_worker");
+  const liveCameraId = worker?.cameraId;
   useEffect(() => {
     if (decidedId === undefined) return;
     // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
@@ -188,7 +189,7 @@ function MonitorPage() {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           {hydrated ? (
             <>
-              {liveCameraId && <LiveView cameraId={liveCameraId} />}
+              {liveCameraId && <LiveView cameraId={liveCameraId} worker={worker} />}
               <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
             </>
           ) : (
@@ -199,7 +200,7 @@ function MonitorPage() {
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
             {/* The live view replaces the decision's snapshot; the snapshot stays in the access log. */}
-            <LiveView cameraId={liveCameraId ?? decided.cameraId} />
+            <LiveView cameraId={liveCameraId ?? decided.cameraId} worker={worker} />
 
             {/* Confirmed plate + access decision */}
             <div className="flex flex-col gap-4">

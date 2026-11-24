@@ -72,3 +72,14 @@ def test_a_video_file_given_one_play_stops_after_its_last_frame(tmp_path):
     assert capture.finished.is_set()
     assert {frame.play for frame in frames} == {1}
     assert round(frames[-1].image.mean() / 8) == FRAMES - 1
+
+
+def test_a_webcam_is_opened_by_its_device_index_and_a_file_or_stream_with_ffmpeg(monkeypatch):
+    from app.worker import capture
+
+    opened = []
+    monkeypatch.setattr(cv2, "VideoCapture", lambda source, backend, *params: opened.append((source, backend)))
+    monkeypatch.setattr(capture.sys, "platform", "win32")
+    capture.open_source(cv2, "0")
+    capture.open_source(cv2, "rtsp://camera-host/stream")
+    assert opened == [(0, cv2.CAP_DSHOW), ("rtsp://camera-host/stream", cv2.CAP_FFMPEG)]

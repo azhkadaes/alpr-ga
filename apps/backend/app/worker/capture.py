@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
 import threading
 import time
 
@@ -14,10 +15,21 @@ class Frame:
     play: int
 
 
+def open_source(cv2, source):
+    """Open a video file or a stream URL with FFmpeg, or a webcam by its device index ("0" is a laptop's
+    built-in camera). FFmpeg cannot open a webcam by index; on Windows DirectShow opens it in well under
+    a second, where Media Foundation, OpenCV's default there, can take several."""
+    if source.strip().isdigit():
+        backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+        return cv2.VideoCapture(int(source), backend)
+    return cv2.VideoCapture(source, cv2.CAP_FFMPEG,
+                            [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000])
+
+
 class LatestFrame:
     """One-slot capture buffer; old frames are overwritten, never queued.
 
-    A stream delivers frames as fast as the camera sends them. A file has no camera to pace it,
+    A stream or a webcam delivers frames as fast as the camera sends them. A file has no camera to pace it,
     so it is played at its own frame rate and restarted at its end, like a camera that never stops.
     Given a number of plays, a file stops after them instead and sets finished once its last frame is
     in the slot, so a scored run covers exactly one play of the clip."""
@@ -37,8 +49,7 @@ class LatestFrame:
         play = completed = 0
         due = time.monotonic()
         while not self.stopped.is_set():
-            capture = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG,
-                                      [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000])
+            capture = open_source(cv2, self.source)
             play += 1
             frame_interval = 1 / capture.get(cv2.CAP_PROP_FPS) if self.is_file and capture.isOpened() else 0
             delivered = 0

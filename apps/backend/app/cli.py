@@ -1,4 +1,4 @@
-"""Manage accounts, device keys and the approach line; never embeds default credentials."""
+"""Manage accounts, device keys, the camera source and the approach line; never embeds default credentials."""
 import argparse
 import getpass
 import secrets
@@ -10,7 +10,7 @@ from app.db.session import SessionLocal
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["bootstrap", "device", "set-role", "camera-config"])
+    parser.add_argument("command", choices=["bootstrap", "device", "set-role", "camera-config", "camera-source"])
     parser.add_argument("--username", default="operator")
     parser.add_argument("--role", choices=["admin", "security_officer"])
     parser.add_argument("--device-id", default="worker-01")
@@ -18,6 +18,9 @@ def main():
     parser.add_argument("--camera-id", default="CAM-01")
     parser.add_argument("--line", type=float, nargs=4)
     parser.add_argument("--direction", choices=["positive_to_negative", "negative_to_positive"])
+    parser.add_argument("--camera-source", choices=["clip", "nvr", "webcam"], default="clip",
+                        help="camera-config: the camera source whose view the approach line is drawn on; "
+                             "camera-source: the camera source the worker reads")
     args = parser.parse_args()
     if args.command == "set-role" and args.role is None:
         parser.error("set-role requires --role")
@@ -33,7 +36,14 @@ def main():
             camera = db.get(Camera, args.camera_id)
             if camera is None:
                 raise SystemExit("Camera not found")
-            camera.config = {**camera.config, "crossing": crossing.model_dump(mode="json")}
+            key = "crossing" if args.camera_source == "clip" else f"{args.camera_source}_crossing"
+            camera.config = {**camera.config, key: crossing.model_dump(mode="json")}
+        elif args.command == "camera-source":
+            camera = db.get(Camera, args.camera_id)
+            if camera is None:
+                raise SystemExit("Camera not found")
+            # The running worker reads this within 2 s and switches without reloading its models.
+            camera.config = {**camera.config, "camera_source": args.camera_source}
         elif args.command == "bootstrap":
             if db.scalar(select(User).where(User.username == args.username)):
                 raise SystemExit("Account already exists; use set-role to change its role")

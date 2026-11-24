@@ -60,9 +60,16 @@ def admin_user(user=Depends(current_user)):
         fail(403, "FORBIDDEN", "Administrator permission required")
     return user
 
-def worker(device=Depends(device_auth)):
+def inference_worker(device=Depends(device_auth)):
+    """An inference worker, for its live frames and configuration reads.
+
+    These do not count against passage publishing: the live view alone sends up to 300 frames a minute,
+    which would leave no room for passages."""
     if device.kind != "inference_worker":
         fail(403, "FORBIDDEN", "Inference worker required")
+    return device
+
+def worker(device=Depends(inference_worker)):
     limit(("passage-publishing", device.id), 300)
     return device
 

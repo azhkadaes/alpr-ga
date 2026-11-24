@@ -28,6 +28,10 @@ _Avoid_: Response time, end-to-end time, processing time
 A passage with no confirmed plate, or whose confirmed plate was read with too little confidence; the security officer handles it manually.
 _Avoid_: Inference failure, error event
 
+**Camera source**:
+Where the worker reads the camera from: the recorded gate clip, the NVR's live stream or a webcam attached to the worker's computer. It is chosen with the `camera-source` command.
+_Avoid_: Input, feed, stream (for the choice itself)
+
 ## Access
 
 **Whitelist entry**:

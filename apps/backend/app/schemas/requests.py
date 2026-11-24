@@ -10,6 +10,10 @@ def aware(value):
         raise ValueError("timestamp must include timezone")
     return value.astimezone(timezone.utc)
 
+# Where the worker reads the camera from: the recorded gate clip, the NVR's live stream or a webcam
+# attached to the worker's computer.
+CameraSource = Literal["clip", "nvr", "webcam"]
+
 class Login(Strict):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
@@ -34,6 +38,8 @@ class RecognitionContext(Strict):
     track_id: str = Field(min_length=1, max_length=80)
     vehicle_class: Literal["mobil", "motor", "truk", "bis"]
     source: Literal["real", "simulated"]
+    # None for the simulated worker, which has no camera.
+    camera_source: CameraSource | None = None
     selected_frame_id: str | None = Field(None, max_length=80)
     readings: list[PlateReading] = Field(default_factory=list, max_length=6)
     # Why the readings did not confirm a plate; the dashboard explains it to the officer.
@@ -67,6 +73,9 @@ class RuntimeState(Strict):
     last_frame_at: datetime | None = None
     torch_gpu: bool = False
     paddle_gpu: bool = False
+    # The camera source the worker is reading now, and those it has configured to switch to.
+    camera_source: CameraSource | None = None
+    camera_sources: list[CameraSource] = Field(default_factory=list, max_length=3)
 
     @field_validator("last_frame_at")
     @classmethod

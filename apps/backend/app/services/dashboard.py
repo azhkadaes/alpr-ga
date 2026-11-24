@@ -3,7 +3,7 @@ from collections import Counter
 from sqlalchemy import func, literal_column, select
 from app.core.config import settings
 from app.core.http import iso
-from app.db.models import Device, GateCommand, Passage, utcnow
+from app.db.models import Camera, Device, GateCommand, Passage, utcnow
 
 # Passage latency (ADR 0001) in SQL, for sorting the access log and averaging a day's passages.
 PASSAGE_LATENCY_MS = func.timestampdiff(literal_column("MICROSECOND"), Passage.crossed_at, Passage.displayed_at) / 1000
@@ -36,14 +36,21 @@ def passage_view(passage, gate_command_status=None):
             "passage_latency_ms": milliseconds(passage.crossed_at, passage.displayed_at) if passage.displayed_at else None}
 
 
-def device_health(device):
+def camera_source(camera):
+    """The camera source chosen with app.cli camera-source; a camera nobody has switched reads the gate clip."""
+    return camera.config.get("camera_source", "clip")
+
+
+def device_health(device, camera):
     connected = (device.active and device.last_heartbeat is not None
                  and (utcnow() - device.last_heartbeat).total_seconds() <= settings.worker_stale_after_seconds)
     return {"device_id": device.id, "camera_id": device.camera_id, "kind": device.kind,
             "last_heartbeat": iso(device.last_heartbeat),
             "status": "online" if connected else "disconnected",
             "runtime": device.metadata_json.get("runtime"),
-            "runtime_reported_at": device.metadata_json.get("runtime_reported_at")}
+            "runtime_reported_at": device.metadata_json.get("runtime_reported_at"),
+            # The camera source chosen for the camera; the runtime says which one the worker reads now.
+            "camera_source": camera_source(camera) if camera else None}
 
 
 def monitor_view(db):
@@ -52,12 +59,13 @@ def monitor_view(db):
             return None
         return passage_view(passage, db.scalar(select(GateCommand.status).where(GateCommand.passage_id == passage.id)))
 
+    cameras = {camera.id: camera for camera in db.scalars(select(Camera))}
     current = db.scalar(select(Passage).order_by(Passage.id.desc()).limit(1))
     # The newest passage may be a recognition failure; the last access decision is shown separately as history.
     decided = db.scalar(select(Passage).where(Passage.status == "decided").order_by(Passage.id.desc()).limit(1))
     return {"checked_at": iso(utcnow()), "current_passage": view(current),
             "last_decided_passage": view(decided),
-            "devices": [device_health(d) for d in db.scalars(select(Device).order_by(Device.id))]}
+            "devices": [device_health(d, cameras.get(d.camera_id)) for d in db.scalars(select(Device).order_by(Device.id))]}
 
 
 def recognition_failures(db):

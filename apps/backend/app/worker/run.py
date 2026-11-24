@@ -65,14 +65,44 @@ class CameraTracking:
         return outcomes
 
 
-def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False):
+class ConfigWatch:
+    """Reads the worker config every 2 s, off the inference loop, so a camera source chosen on the dashboard
+    or a newly drawn approach line reaches the running worker without reloading its models."""
+    interval = 2
+
+    def __init__(self, base_url, key, config):
+        self.config = config
+        self.client = Publisher(base_url, key)
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self):
+        failing = False
+        while not self.stopped.wait(self.interval):
+            try:
+                self.config = self.client.request("GET", "worker/config")
+                failing = False
+            except Exception:
+                # The worker keeps reading its current camera source until the API answers again.
+                if not failing:
+                    log.warning("Worker config read failed")
+                failing = True
+
+    def close(self):
+        self.stopped.set()
+        self.thread.join(timeout=10)
+        self.client.close()
+
+
+def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False, camera_source=None):
     """Publish one crossing as a passage: start it, upload its snapshot, then close it.
 
     Returns the confirmed plate, or None for a recognition failure."""
     readings = usable_candidates(outcome.readings)
     context = {
         "track_id": str(outcome.track_id), "vehicle_class": outcome.class_name,
-        "source": "simulated" if simulated else "real",
+        "source": "simulated" if simulated else "real", "camera_source": camera_source,
         "selected_frame_id": outcome.winner.timestamp.isoformat() if outcome.winner else None,
         "readings": [{"frame_id": c.timestamp.isoformat(), "timestamp": c.timestamp.isoformat(),
                       "plate": c.plate, "confidence_ocr": c.observation["confidence_ocr"],
@@ -132,6 +162,10 @@ def main():
     runtime = [{"state": "starting", "code": "STARTING", "camera_state": "waiting",
                 "torch_gpu": False, "paddle_gpu": False}]
 
+    def chosen_source(config):
+        # A scored run is one play of the clip, whichever camera source the dashboard has chosen.
+        return "clip" if args.play_once else config["camera_source"]
+
     def report(state, code, **changes):
         runtime[0] = {**runtime[0], **changes, "state": state, "code": code}
         publisher.request("POST", f"devices/{device}/heartbeat", json={"runtime": runtime[0]})
@@ -148,7 +182,7 @@ def main():
             client.close()
 
     thread = threading.Thread(target=heartbeat, daemon=True)
-    capture = None
+    capture = watch = None
     view = AnnotatedView(args.show, args.record) if args.show or args.record else None
     # The dashboard's live view shows the real camera only; the simulated worker has no picture.
     live = None if simulated else LiveFrameSender(base, key)
@@ -160,21 +194,29 @@ def main():
         camera = config["camera_id"]
         # The simulated vehicle crosses the middle of its own view; the camera's calibrated approach
         # line belongs to the real scene, and the simulated vehicle might never cross it.
-        crossing = SimulatedCamera.crossing if simulated else config.get("crossing")
+        crossing = SimulatedCamera.crossing if simulated else config["crossings"][chosen_source(config)]
         try:
             geometry = CrossingConfig.model_validate(crossing)
         except ValidationError as exc:
             raise InferenceSetupError("CAMERA_CONFIG_MISSING") from exc
+        # "camera-host" is the placeholder host of the example configuration, not a camera.
+        camera_sources = {name: source for name, source in
+                          (("clip", settings.cctv_source), ("nvr", settings.nvr_source),
+                           ("webcam", settings.webcam_source))
+                          if source and "camera-host" not in source}
+        camera_source = None
         if simulated:
             adapter = SimulatedAdapter(args.plate, args.confidence, settings.plate_detection_confidence_threshold)
             capture = SimulatedCamera()
         else:
             adapter = YoloPaddleAdapter(settings)
-            if not settings.cctv_source or "camera-host" in settings.cctv_source:
+            if not camera_sources:
                 raise InferenceSetupError("CAMERA_CONFIG_MISSING")
             adapter.warm_up()
-            capture = LatestFrame(settings.cctv_source, plays=1 if args.play_once else None)
-            runtime[0] = {**runtime[0], "torch_gpu": True, "paddle_gpu": True}
+            runtime[0] = {**runtime[0], "torch_gpu": True, "paddle_gpu": True,
+                          "camera_sources": sorted(camera_sources)}
+            if not args.play_once:
+                watch = ConfigWatch(base, key, config)
         if args.failure:
             def read_plates(image, vehicle_boxes):
                 return [{"failure_type": args.failure, "snapshot": reading["snapshot"]}
@@ -182,8 +224,41 @@ def main():
         else:
             read_plates = adapter.read_plates
         tracking = CameraTracking(adapter.detect_vehicles, read_plates, geometry, settings)
+
+        def open_camera(config):
+            """Start reading the camera source the config names, with its approach line.
+
+            Returns the capture, or None when that source is not configured on this worker."""
+            nonlocal geometry, tracking, camera_source
+            camera_source = chosen_source(config)
+            try:
+                geometry = CrossingConfig.model_validate(config["crossings"][camera_source])
+            except ValidationError:
+                geometry = None
+            if geometry is None or camera_source not in camera_sources:
+                report("degraded", "CAMERA_CONFIG_MISSING", camera_state="disconnected",
+                       camera_source=camera_source)
+                return None
+            # Tracks from the previous source must not carry over into the new view.
+            tracking = CameraTracking(adapter.detect_vehicles, read_plates, geometry, settings)
+            # Reported at once, so the dashboard shows the switch without waiting for the next heartbeat.
+            report(runtime[0]["state"], runtime[0]["code"], camera_source=camera_source, camera_state="waiting")
+            return LatestFrame(camera_sources[camera_source], plays=1 if args.play_once else None)
+
+        if not simulated:
+            capture = open_camera(config)
         last_capture = time.monotonic()
         while not stop.is_set():
+            if watch and watch.config != config:
+                config = watch.config
+                if capture:
+                    capture.close()
+                capture = open_camera(config)
+                last_capture = time.monotonic()
+                log.info("Camera source is now %s", camera_source)
+            if capture is None:
+                stop.wait(.2)
+                continue
             # Checked before taking a frame, so the play's last frame is still processed.
             played = args.play_once and capture.finished.is_set()
             frame = capture.take()
@@ -209,11 +284,12 @@ def main():
                         view.update(annotated)
                         if view.closed:
                             return 0
-                if runtime[0]["state"] != "ready":
+                if runtime[0]["state"] != "ready" or runtime[0]["camera_state"] == "waiting":
                     report("ready", "SIMULATED" if simulated else "READY",
                            camera_state="simulated" if simulated else "streaming")
                 for outcome in outcomes:
-                    publish_passage(outcome, publisher, adapter.version, camera, simulated=simulated)
+                    publish_passage(outcome, publisher, adapter.version, camera, simulated=simulated,
+                                    camera_source=camera_source)
                     if args.once:
                         return 0
             except Exception:
@@ -226,6 +302,8 @@ def main():
         exit_code = 2
     finally:
         stop.set()
+        if watch:
+            watch.close()
         if capture:
             capture.close()
         if view:
