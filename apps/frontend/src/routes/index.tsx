@@ -19,7 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAnpr } from "@/lib/anpr/store";
 import { api } from "@/lib/anpr/api";
 import { LiveView } from "@/components/anpr/live-view";
-import { SnapshotImage } from "@/components/anpr/snapshot-image";
 import { REASON_LABEL } from "@/lib/anpr/types";
 import { formatDateTime, formatTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -185,11 +184,13 @@ function MonitorPage() {
           )}
         </div>
       </section>
-      {liveCameraId && <LiveView cameraId={liveCameraId} />}
       {!hydrated || !decided ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           {hydrated ? (
-            <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
+            <>
+              {liveCameraId && <LiveView cameraId={liveCameraId} />}
+              <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
+            </>
           ) : (
             <Skeleton className="h-[380px] rounded-xl" />
           )}
@@ -197,41 +198,8 @@ function MonitorPage() {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-            {/* Snapshot only: detector coordinates and a live stream are not provided here. */}
-            <section
-              className="overflow-hidden rounded-xl border bg-card"
-              aria-label="Snapshot kamera terbaru"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-                <div>
-                  <h2 className="text-sm font-semibold">Snapshot keputusan akses terakhir</h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {isCurrentPassage
-                      ? "Bukti hasil perlintasan saat ini"
-                      : "Bukti hasil sebelumnya; lihat status perlintasan saat ini di atas"}
-                  </p>
-                </div>
-                <span className="rounded-md bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-                  {decided.cameraId}
-                </span>
-              </div>
-              <div className="relative bg-muted">
-                <SnapshotImage
-                  src={decided.snapshotUrl ?? ""}
-                  alt={`Snapshot kendaraan dengan pelat ${decided.confirmedPlate}`}
-                  className="aspect-[16/9] w-full object-cover"
-                />
-                <span className="absolute bottom-2 left-2 rounded-md border bg-background/90 px-2.5 py-1.5 font-mono text-xs text-foreground shadow-sm">
-                  {formatDateTime(decided.crossedAt)}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-                <span className="text-xs text-muted-foreground">Pelat terkonfirmasi</span>
-                <span className="rounded-md bg-surface px-3 py-1.5 font-mono text-sm font-semibold tracking-wider">
-                  {decided.confirmedPlate}
-                </span>
-              </div>
-            </section>
+            {/* The live view replaces the decision's snapshot; the snapshot stays in the access log. */}
+            <LiveView cameraId={liveCameraId ?? decided.cameraId} />
 
             {/* Confirmed plate + access decision */}
             <div className="flex flex-col gap-4">

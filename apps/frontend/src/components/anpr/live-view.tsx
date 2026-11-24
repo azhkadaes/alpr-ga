@@ -48,7 +48,7 @@ export function LiveView({ cameraId }: { cameraId: string }) {
 
   return (
     <section
-      className="mb-4 overflow-hidden rounded-xl border bg-card"
+      className="overflow-hidden rounded-xl border bg-card"
       aria-label="Video kamera langsung"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
@@ -75,12 +75,12 @@ export function LiveView({ cameraId }: { cameraId: string }) {
           <img
             src={frameUrl}
             alt={`Video langsung kamera ${cameraId} dengan anotasi deteksi`}
-            className="mx-auto aspect-[16/9] w-full max-w-4xl object-contain"
+            className="aspect-[16/9] w-full object-contain"
           />
         ) : (
           <div
             role="status"
-            className="mx-auto grid aspect-[16/9] w-full max-w-4xl place-items-center p-6 text-center text-sm text-muted-foreground"
+            className="grid aspect-[16/9] w-full place-items-center p-6 text-center text-sm text-muted-foreground"
           >
             <span className="flex flex-col items-center gap-2">
               <VideoOff className="size-6" aria-hidden />
