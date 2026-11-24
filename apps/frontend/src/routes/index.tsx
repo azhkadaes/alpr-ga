@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAnpr } from "@/lib/anpr/store";
 import { api } from "@/lib/anpr/api";
+import { LiveView } from "@/components/anpr/live-view";
 import { SnapshotImage } from "@/components/anpr/snapshot-image";
 import { REASON_LABEL } from "@/lib/anpr/types";
 import { formatDateTime, formatTime, relativeTime } from "@/lib/format";
@@ -72,6 +73,7 @@ function MonitorPage() {
   }, [decidedId]);
 
   const isCurrentPassage = currentPassage?.id === decidedId;
+  const liveCameraId = health.find((device) => device.kind === "inference_worker")?.cameraId;
   useEffect(() => {
     if (decidedId === undefined) return;
     // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
@@ -183,6 +185,7 @@ function MonitorPage() {
           )}
         </div>
       </section>
+      {liveCameraId && <LiveView cameraId={liveCameraId} />}
       {!hydrated || !decided ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           {hydrated ? (

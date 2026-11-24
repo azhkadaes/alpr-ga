@@ -367,3 +367,22 @@ def test_passages_persist_across_api_restarts(system):
         assert restarted.get("/api/v1/passages").json()["total"] == 1
     assert system.get("/health/live").json() == {"status": "ok"}
     assert system.get("/health/ready").json() == {"status": "ok"}
+
+
+def test_the_live_frame_is_the_workers_latest_jpeg_and_only_for_signed_in_users(system, monkeypatch):
+    from app.api.v1.routes import runtime
+    put = lambda content, headers=WORKER: system.put(  # noqa: E731
+        "/api/v1/worker/live-frame", headers={**headers, "Content-Type": "image/jpeg"}, content=content)
+    url = "/api/v1/cameras/CAM-01/live-frame"
+    assert system.get(url).status_code == 404
+    assert put(jpeg()).status_code == 204
+    assert put(jpeg("white")).status_code == 204
+    frame = system.get(url)
+    assert (frame.status_code, frame.headers["content-type"], frame.content) == (200, "image/jpeg", jpeg("white"))
+    assert put(b"not a jpeg").status_code == 400
+    assert put(jpeg(), CONTROLLER).status_code == 403
+    # A worker that stops sending leaves no frame to show.
+    monkeypatch.setattr(runtime, "LIVE_FRAME_MAX_AGE_SECONDS", -1)
+    assert system.get(url).status_code == 404
+    system.post("/api/v1/auth/logout")
+    assert system.get(url).status_code == 401

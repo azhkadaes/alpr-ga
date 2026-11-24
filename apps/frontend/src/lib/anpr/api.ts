@@ -315,6 +315,24 @@ export const api = {
     };
   },
 
+  /** GET /cameras/{id}/live-frame — the worker's latest annotated frame, or null while it sends none. */
+  async liveFrame(cameraId: string, signal?: AbortSignal): Promise<Blob | null> {
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/cameras/${encodeURIComponent(cameraId)}/live-frame`, {
+        credentials: "include",
+        cache: "no-store",
+        signal: signal ?? null,
+      });
+    } catch {
+      throw new ApiError("NETWORK_ERROR", "Tidak dapat terhubung ke server", 0);
+    }
+    if (response.status === 404) return null;
+    if (!response.ok)
+      throw new ApiError("INTERNAL_ERROR", "Video langsung tidak dapat dimuat", response.status);
+    return response.blob();
+  },
+
   /** GET /recognition-failures — passages that need manual handling, newest first. */
   recognitionFailures: async (signal?: AbortSignal): Promise<Passage[]> =>
     (await request<WirePassage[]>("/recognition-failures", { signal: signal ?? null })).map(

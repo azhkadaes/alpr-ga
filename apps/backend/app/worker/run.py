@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 from app.schemas.requests import CrossingConfig
-from app.worker.annotate import AnnotatedView, annotate
+from app.worker.annotate import AnnotatedView, LiveFrameSender, annotate
 from app.worker.adapters import SimulatedAdapter, SimulatedCamera, YoloPaddleAdapter, InferenceSetupError
 from app.worker.burst import usable_candidates
 from app.worker.capture import Frame, LatestFrame
@@ -150,6 +150,8 @@ def main():
     thread = threading.Thread(target=heartbeat, daemon=True)
     capture = None
     view = AnnotatedView(args.show, args.record) if args.show or args.record else None
+    # The dashboard's live view shows the real camera only; the simulated worker has no picture.
+    live = None if simulated else LiveFrameSender(base, key)
     exit_code = 0
     try:
         report("starting", "STARTING")
@@ -199,10 +201,14 @@ def main():
             runtime[0] = {**runtime[0], "last_frame_at": frame.captured_at.isoformat()}
             try:
                 outcomes = tracking.process(frame)
-                if view and tracking.last_sample == frame.captured_at:
-                    view.update(annotate(frame.image, geometry, tracking.flow.tracks.values(), tracking.readings))
-                    if view.closed:
-                        return 0
+                if (view or live) and tracking.last_sample == frame.captured_at:
+                    annotated = annotate(frame.image, geometry, tracking.flow.tracks.values(), tracking.readings)
+                    if live:
+                        live.update(annotated)
+                    if view:
+                        view.update(annotated)
+                        if view.closed:
+                            return 0
                 if runtime[0]["state"] != "ready":
                     report("ready", "SIMULATED" if simulated else "READY",
                            camera_state="simulated" if simulated else "streaming")
@@ -224,6 +230,8 @@ def main():
             capture.close()
         if view:
             view.close()
+        if live:
+            live.close()
         if thread.is_alive():
             thread.join(timeout=15)
         if runtime[0]["state"] != "blocked":

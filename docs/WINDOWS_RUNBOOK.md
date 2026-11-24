@@ -304,15 +304,17 @@ the whole-GPU memory seen by `nvidia-smi`. The last measured result is in
 Two phone recordings of a white car (plate B 1639 TAD) driving towards a
 parking-gate post, kept in the ignored `data/gate/` folder:
 
-- `data/gate/approach-1.mp4`: 1024×576, 29.94 fps, 505 frames (16.9 s).
-- `data/gate/approach-2.mp4`: 1024×576, 29.87 fps, 229 frames (7.7 s).
+- `data/gate/approach-1.mp4`: 1024×576, 30 fps, 175 frames (5.8 s).
+- `data/gate/approach-2.mp4`: 1024×576, 30 fps, 283 frames (9.4 s).
 - `data/gate/clip.mp4`: the two joined with 3 s of black frames between them,
-  824 frames (27.5 s), re-encoded with OpenCV. Without the gap the second car
+  548 frames (18.3 s), re-encoded with OpenCV. Without the gap the second car
   appears inside the box of the first one, which has already crossed, and
   continues its track instead of starting its own.
+- `data/gate/previous/`: the first pair of recordings of the same car, no
+  longer used.
 
 The camera is handheld, so the view drifts. The car moves down the frame as it
-approaches; its box centre passes y ≈ 0.57 at about 11 s and 25 s of the joined
+approaches; its box centre passes y ≈ 0.57 at about 3 s and 12.5 s of the joined
 clip. Calibrate the approach line from (0.2, 0.57) to (0.9, 0.57), entered from
 the negative side. Starting the line at x = 0.2 keeps out the boxes the vehicle
 detector sometimes draws round the parking post on the left.
@@ -333,6 +335,11 @@ its latest reading (magenta, or red for an unreadable plate). `--show` opens a
 window (press q or close it to stop the worker); `--record FILE` writes the
 frames the worker processed to a video, at 5 fps since the worker processes
 only a few frames a second.
+
+The real worker also sends these frames to the API, at most five a second, and
+the monitor page shows them under "Video kamera langsung". The API keeps only
+each camera's latest frame, in memory, and stops serving it 3 s after the
+worker stops sending, when the dashboard says the live view is unavailable.
 
 ```powershell
 cd apps/backend

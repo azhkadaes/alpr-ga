@@ -1,5 +1,7 @@
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+import threading
+import time
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from app.core.auth import current_user, worker, controller, device_auth
 from app.core.config import settings
@@ -10,6 +12,13 @@ from app.schemas.requests import Ack, Heartbeat
 from app.services.dashboard import monitor_view, recognition_failures
 
 router = APIRouter()
+
+# The latest annotated camera frame of each camera, kept in memory only: the live view is for watching,
+# not evidence, so it is never stored. The API runs as one process, so every request sees the same frames.
+live_frames: dict[str, tuple[float, bytes]] = {}
+live_frames_lock = threading.Lock()
+# A frame older than this means the worker has stopped sending; the dashboard then says the live view is off.
+LIVE_FRAME_MAX_AGE_SECONDS = 3
 
 @router.get("/monitor/current", tags=["Dashboard"], summary="The current passage and device health")
 def monitor(user=Depends(current_user), db=Depends(get_db)):
@@ -23,6 +32,33 @@ def worker_config(device=Depends(worker), db=Depends(get_db)):
     """The worker's camera and its approach line."""
     camera = db.get(Camera, device.camera_id)
     return {"camera_id": camera.id, "crossing": camera.config.get("crossing")}
+
+@router.put("/worker/live-frame", status_code=204, tags=["Worker passages"],
+            summary="Replace the camera's live frame",
+            openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}})
+async def put_live_frame(request: Request, device=Depends(worker)):
+    """Replace the worker camera's live frame: the frame it last processed, with the approach line and detections drawn on it."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > 2 * 1024 * 1024:
+            fail(413, "VALIDATION_ERROR", "Image exceeds 2 MiB")
+    # Served back as image/jpeg, so only a JPEG is accepted.
+    if not data.startswith(b"\xff\xd8"):
+        fail(400, "VALIDATION_ERROR", "Live frame must be a JPEG image")
+    with live_frames_lock:
+        live_frames[device.camera_id] = (time.monotonic(), bytes(data))
+
+
+@router.get("/cameras/{camera_id}/live-frame", tags=["Dashboard"], summary="The camera's live frame",
+            responses={200: {"content": {"image/jpeg": {}}}})
+def get_live_frame(camera_id: str, user=Depends(current_user)):
+    """The camera's latest annotated frame; 404 when the worker has not sent one in the last 3 s."""
+    with live_frames_lock:
+        received, image = live_frames.get(camera_id, (0, b""))
+    if not image or time.monotonic() - received > LIVE_FRAME_MAX_AGE_SECONDS:
+        fail(404, "NOT_FOUND", "No live frame")
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 @router.get("/recognition-failures", tags=["Dashboard"], summary="Recent recognition failures")
 def failures(user=Depends(current_user), db=Depends(get_db)):
