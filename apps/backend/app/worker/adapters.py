@@ -24,6 +24,7 @@ class PlateReading(TypedDict):
     plate_width: int
     plate_height: int
     crop_clipped: bool
+    plate_box: tuple[int, int, int, int]
 
 class SimulatedAdapter:
     version = "simulated-v1"
@@ -170,15 +171,16 @@ class YoloPaddleAdapter:
         """Read the plate in each vehicle box. The plate detector takes all the boxes in one call,
         which costs less than one call per vehicle."""
         height, width = frame.shape[:2]
-        vehicles = [frame[max(0, int(y1)):min(height, int(y2)), max(0, int(x1)):min(width, int(x2))]
-                    for x1, y1, x2, y2 in vehicle_boxes]
+        origins = [(max(0, int(x1)), max(0, int(y1))) for x1, y1, _, _ in vehicle_boxes]
+        vehicles = [frame[top:min(height, int(y2)), left:min(width, int(x2))]
+                    for (left, top), (_, _, x2, y2) in zip(origins, vehicle_boxes)]
         crops = [vehicle for vehicle in vehicles if vehicle.size]
         results = iter(self.plate.predict(crops, device=0, classes=self.plate_class_ids, conf=self.plate_threshold,
                                           imgsz=832, iou=.45, verbose=False) if crops else [])
-        return [self.read_plate(frame, vehicle, next(results).boxes if vehicle.size else None)
-                for vehicle in vehicles]
+        return [self.read_plate(frame, vehicle, next(results).boxes if vehicle.size else None, origin)
+                for vehicle, origin in zip(vehicles, origins)]
 
-    def read_plate(self, frame, vehicle, boxes):
+    def read_plate(self, frame, vehicle, boxes, origin=(0, 0)):
         import cv2
         candidates = []
         if boxes is not None:
@@ -187,11 +189,13 @@ class YoloPaddleAdapter:
                 clipped = a < 0 or b < 0 or c > vehicle.shape[1] or d > vehicle.shape[0]
                 a,b,c,d = max(0,a),max(0,b),min(vehicle.shape[1],c),min(vehicle.shape[0],d)
                 if c>a and d>b:
-                    candidates.append((score, vehicle[b:d,a:c], clipped))
+                    candidates.append((score, vehicle[b:d,a:c], clipped, (a, b, c, d)))
         if not candidates:
             return {"failure_type": "NO_PLATE_FOUND", "snapshot": partial(snapshot_jpeg, frame)}
         # Single lane: take the most confident plate candidate for this vehicle.
-        confidence, crop, clipped = max(candidates, key=lambda item: item[0])
+        confidence, crop, clipped, (a, b, c, d) = max(candidates, key=lambda item: item[0])
+        # In frame coordinates, for the annotated view.
+        plate_box = (origin[0] + a, origin[1] + b, origin[0] + c, origin[1] + d)
         sharpness = float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
         snapshot = partial(snapshot_jpeg, frame, crop)
         texts, scores = [], []
@@ -206,8 +210,9 @@ class YoloPaddleAdapter:
             scores.extend(float(s) for s in payload.get("rec_scores", []))
         selected = select_plate_text(texts, scores)
         if selected is None:
-            return {"failure_type": "PLATE_UNREADABLE", "snapshot": snapshot}
+            return {"failure_type": "PLATE_UNREADABLE", "snapshot": snapshot, "plate_box": plate_box}
         return {"plate": selected.plate, "raw_ocr_text": selected.raw_text, "confidence_ocr": selected.confidence,
                 "confidence_detection": confidence, "detection_threshold": self.plate_threshold,
                 "snapshot": snapshot, "sharpness": sharpness,
-                "plate_width": crop.shape[1], "plate_height": crop.shape[0], "crop_clipped": clipped}
+                "plate_width": crop.shape[1], "plate_height": crop.shape[0], "crop_clipped": clipped,
+                "plate_box": plate_box}

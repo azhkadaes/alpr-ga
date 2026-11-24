@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 from app.schemas.requests import CrossingConfig
+from app.worker.annotate import AnnotatedView, annotate
 from app.worker.adapters import SimulatedAdapter, SimulatedCamera, YoloPaddleAdapter, InferenceSetupError
 from app.worker.burst import usable_candidates
 from app.worker.capture import Frame, LatestFrame
@@ -34,6 +35,8 @@ class CameraTracking:
         self.sample_interval = timedelta(seconds=settings.frame_sample_interval_seconds)
         self.play = None
         self.last_sample = None
+        # Each track's latest plate reading, for the annotated view.
+        self.readings = {}
 
     def process(self, frame: Frame):
         """Return the crossings completed in this frame."""
@@ -41,14 +44,25 @@ class CameraTracking:
             self.flow = VehicleFlow(self.crossing.line, self.crossing.direction,
                                     start_track_confidence=self.start_track_confidence)
             self.play = frame.play
+            self.readings = {}
         elif frame.captured_at - self.last_sample < self.sample_interval:
             return []
         self.last_sample = frame.captured_at
         image = frame.image
         # A simulated frame carries only a vehicle position on a 640x360 view.
         size = (image.shape[1], image.shape[0]) if hasattr(image, "shape") else (640, 360)
-        return self.flow.process_frame(frame.captured_at, size, self.detect_vehicles(image),
-                                       lambda detections: self.read_plates(image, [d.bbox for d in detections]))
+        read = []
+
+        def read_plates(detections):
+            boxes = [d.bbox for d in detections]
+            readings = self.read_plates(image, boxes)
+            read.extend(zip(boxes, readings))
+            return readings
+
+        outcomes = self.flow.process_frame(frame.captured_at, size, self.detect_vehicles(image), read_plates)
+        track_ids = {track.bbox: track.id for track in self.flow.tracks.values()}
+        self.readings.update((track_ids[box], reading) for box, reading in read if box in track_ids)
+        return outcomes
 
 
 def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False):
@@ -96,7 +110,13 @@ def main():
     parser.add_argument("--failure", choices=["NO_PLATE_FOUND", "PLATE_UNREADABLE"])
     parser.add_argument("--play-once", action="store_true",
                         help="stop after the video file has played once, so a scored run is one play of the clip")
+    parser.add_argument("--show", action="store_true",
+                        help="show the camera with the approach line, vehicle and plate boxes in a window")
+    parser.add_argument("--record", type=Path, metavar="FILE",
+                        help="write the annotated frames the worker processed to this video file")
     args = parser.parse_args()
+    if (args.show or args.record) and args.adapter != "real":
+        parser.error("--show and --record need the real adapter")
     if args.failure and args.adapter != "simulated":
         parser.error("--failure is only available with the simulated adapter")
     if args.play_once and (args.adapter != "real" or not Path(settings.cctv_source).is_file()):
@@ -129,6 +149,7 @@ def main():
 
     thread = threading.Thread(target=heartbeat, daemon=True)
     capture = None
+    view = AnnotatedView(args.show, args.record) if args.show or args.record else None
     exit_code = 0
     try:
         report("starting", "STARTING")
@@ -178,6 +199,10 @@ def main():
             runtime[0] = {**runtime[0], "last_frame_at": frame.captured_at.isoformat()}
             try:
                 outcomes = tracking.process(frame)
+                if view and tracking.last_sample == frame.captured_at:
+                    view.update(annotate(frame.image, geometry, tracking.flow.tracks.values(), tracking.readings))
+                    if view.closed:
+                        return 0
                 if runtime[0]["state"] != "ready":
                     report("ready", "SIMULATED" if simulated else "READY",
                            camera_state="simulated" if simulated else "streaming")
@@ -197,6 +222,8 @@ def main():
         stop.set()
         if capture:
             capture.close()
+        if view:
+            view.close()
         if thread.is_alive():
             thread.join(timeout=15)
         if runtime[0]["state"] != "blocked":
