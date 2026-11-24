@@ -2,7 +2,8 @@
 
 To run the whole system on the stand-in clip and produce a passing system
 report, follow the [demo procedure](#demo-procedure). The sections before it
-describe each part in more detail.
+describe each part in more detail. To turn the real worker on or off on its
+own, see [Start and stop the worker](#start-and-stop-the-worker).
 
 ## Prerequisites
 
@@ -324,7 +325,8 @@ docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend 
 ```
 
 Set `CCTV_SOURCE=data/gate/clip.mp4` in `apps/backend/.env`. One play gives
-two passages with the confirmed plate B 1639 TAD.
+two passages with the confirmed plate B 1639 TAD. To run it, see
+[Start and stop the worker](#start-and-stop-the-worker).
 
 ## Annotated view
 
@@ -337,14 +339,62 @@ frames the worker processed to a video, at 5 fps since the worker processes
 only a few frames a second.
 
 The real worker also sends these frames to the API, at most five a second, and
-the monitor page shows them under "Video kamera langsung". The API keeps only
-each camera's latest frame, in memory, and stops serving it 3 s after the
-worker stops sending, when the dashboard says the live view is unavailable.
+the monitor page shows them under "Video kamera langsung", in the place of
+the last access decision's snapshot, which stays in the access log. The API
+keeps only each camera's latest frame, in memory, and stops serving it 3 s
+after the worker stops sending, when the dashboard says the live view is
+unavailable.
 
 ```powershell
 cd apps/backend
 ..\..\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real --play-once --show --record ..\..\data\gate\annotated.mp4
 ```
+
+## Start and stop the worker
+
+The real worker reads `CCTV_SOURCE` from `apps/backend/.env` (now
+`data/gate/clip.mp4`, the [gate clip](#gate-clip)) and takes the approach line
+from the camera configuration saved in the API, so the line needs no setting
+again. It needs the containers running, because it sends its passages and live
+frames to the API:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml up -d
+```
+
+Start it from `apps/backend` (these commands assume PowerShell is open at the
+repository root):
+
+```powershell
+cd apps/backend
+```
+
+Run it continuously, replaying the clip like a camera that never stops. This is
+what feeds the live view on the monitor page:
+
+```powershell
+..\..\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real
+```
+
+Or play the clip once and exit (two passages):
+
+```powershell
+..\..\.venv-worker\Scripts\python.exe -m app.worker.run --adapter real --play-once
+```
+
+Add `--show` to either command to also open the [annotated view](#annotated-view)
+in a window.
+
+Loading the models takes 20 to 30 s; the monitor page shows the worker as
+"Menyiapkan model" until it is ready, then the live view appears. Every play
+adds passages to the access log. Keep the monitor page open in a visible
+browser tab while they come in: passage latency ends when the dashboard shows
+the access decision (ADR 0001), so a decision that no visible dashboard showed
+stays "Belum ditampilkan" in the access log, with no latency.
+
+To stop the worker, press Ctrl+C in its terminal, or q in the `--show` window.
+It reports itself stopped to the API. If its process is killed instead, the
+monitor page shows the worker offline once its last heartbeat is 30 s old.
 
 ## Demo procedure
 
