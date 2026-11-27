@@ -96,6 +96,13 @@ accounts, and it revokes that account's existing sessions:
 python -m app.cli set-role --username EXISTING_USERNAME --role admin
 ```
 
+There is no default password. If an account's password is lost, set a new one
+(at least 12 characters). This also signs that account out everywhere:
+
+```powershell
+python -m app.cli reset-password --username EXISTING_USERNAME
+```
+
 The schema is a single initial migration. A database created before it existed
 can't be upgraded: back up anything worth keeping (such as whitelist entries),
 then drop and recreate the database before running `alembic upgrade head`.

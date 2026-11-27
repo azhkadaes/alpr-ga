@@ -34,6 +34,22 @@ def test_accounts_and_roles_are_managed_from_the_command_line(system, monkeypatc
         run_cli(monkeypatch, "bootstrap", "--username", "new-officer")
 
 
+def test_a_forgotten_password_is_reset_from_the_command_line(system, monkeypatch):
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: NEW_PASSWORD)
+    run_cli(monkeypatch, "reset-password", "--username", "admin")
+    # Sessions signed in with the old password end.
+    assert system.get("/api/v1/passages").status_code == 401
+    assert login(system, "admin").status_code == 200
+    old = system.post("/api/v1/auth/login", json={"username": "admin", "password": "test-password-123"})
+    assert old.status_code == 401
+
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: "short")
+    with pytest.raises(SystemExit, match="too short"):
+        run_cli(monkeypatch, "reset-password", "--username", "admin")
+    with pytest.raises(SystemExit, match="Account not found"):
+        run_cli(monkeypatch, "reset-password", "--username", "nobody")
+
+
 def test_device_keys_are_issued_from_the_command_line(system, monkeypatch, capsys):
     run_cli(monkeypatch, "device", "--device-id", "worker-02", "--kind", "inference_worker")
     first = capsys.readouterr().out.strip().splitlines()[-1]

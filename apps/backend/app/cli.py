@@ -10,7 +10,8 @@ from app.db.session import SessionLocal
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["bootstrap", "device", "set-role", "camera-config", "camera-source"])
+    parser.add_argument("command", choices=["bootstrap", "reset-password", "device", "set-role", "camera-config",
+                                            "camera-source"])
     parser.add_argument("--username", default="operator")
     parser.add_argument("--role", choices=["admin", "security_officer"])
     parser.add_argument("--device-id", default="worker-01")
@@ -27,7 +28,7 @@ def main():
     if args.command == "camera-config" and (args.line is None or args.direction is None):
         parser.error("camera-config requires --line X1 Y1 X2 Y2 and --direction")
     with SessionLocal() as db:
-        if args.command != "set-role" and not db.get(Camera, "CAM-01"):
+        if args.command not in ("set-role", "reset-password") and not db.get(Camera, "CAM-01"):
             db.add(Camera(id="CAM-01", name="Gerbang Utama"))
             db.flush()
         if args.command == "camera-config":
@@ -51,6 +52,17 @@ def main():
             if len(password) < 12:
                 raise SystemExit("Password too short")
             db.add(User(username=args.username, password_hash=passwords.hash(password), role=args.role or "admin"))
+        elif args.command == "reset-password":
+            account = db.scalar(select(User).where(User.username == args.username))
+            if account is None:
+                raise SystemExit("Account not found")
+            password = getpass.getpass("New password (minimum 12 characters): ")
+            if len(password) < 12:
+                raise SystemExit("Password too short")
+            account.password_hash = passwords.hash(password)
+            from app.db.models import Session, utcnow
+            from sqlalchemy import update
+            db.execute(update(Session).where(Session.user_id == account.id).values(revoked_at=utcnow()))
         elif args.command == "set-role":
             account = db.scalar(select(User).where(User.username == args.username).with_for_update())
             if account is None:
