@@ -499,15 +499,15 @@ Switch back with `--camera-source clip` or `--camera-source nvr`.
 
 The gate controller can open a model gate driven by an Arduino Uno (servo,
 traffic light, HC-SR04 distance sensor, I2C LCD) instead of only printing
-`SIMULATED opening`. The firmware is the PlatformIO project `gate-access`,
-environment `uno_alpr` (`src/alpr/main.cpp`); its `uno` environment is the
-original sketch, which opens on the distance sensor alone, and is unchanged.
+`SIMULATED opening`. The firmware is the PlatformIO project in `arduino-gate/`
+(`src/main.cpp`). The original sketch, which opens on the distance sensor alone,
+stays in the old project, `D:\Apps\PlatformIO\Projects\gate-access`.
 
 1. Plug the Arduino in by USB and upload the ALPR firmware from the
-   `gate-access` project folder:
+   `arduino-gate` folder:
 
    ```powershell
-   pio run -e uno_alpr -t upload
+   pio run -t upload
    ```
 
    The gate starts closed with the red light on, and the LCD shows
@@ -541,9 +541,23 @@ on the next command. The Arduino closes the gate itself once a vehicle has come
 within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
 if no vehicle came; it never closes while something is within 15 cm.
 
+Every passage outcome also goes to the LCD, accepted or not: once a second the
+controller reads `GET /api/v1/gate-decisions/latest` and, for a new outcome,
+sends `SHOW <plate>|<decision>` before any `OPEN`. The LCD shows the plate on
+the top row and `DITERIMA`, `DITOLAK` or `GAGAL BACA` (a recognition failure,
+`Pelat ?` when no plate was read) below for 5 s, then the gate's status again.
+The dashboard's monitor page shows the same outcome. An LCD that does not
+answer never stops the gate from opening.
+
 To check the Arduino without the API, open its serial monitor
 (`pio device monitor -b 9600`), type `OPEN` and press Enter: it answers
-`ACK OPEN` then `GATE OPEN`.
+`ACK OPEN` then `GATE OPEN`. `SHOW KT 1234 US|DITERIMA` answers `ACK SHOW`
+and puts those two rows on the LCD.
+
+Edit the firmware in VS Code through `alpr-ga.code-workspace` at the repository
+root, which opens `arduino-gate` as its own folder: PlatformIO and IntelliSense
+only find the Arduino headers for a project opened as a workspace folder, not
+for `arduino-gate` reached through the repository folder.
 
 ## Demo procedure
 

@@ -129,6 +129,18 @@ def pending(device=Depends(controller), db=Depends(get_db)):
     db.commit()
     return [row_dict(row) for row in rows]
 
+@router.get("/gate-decisions/latest", tags=["Gate controller"], summary="This gate's latest passage outcome")
+def latest_decision(device=Depends(controller), db=Depends(get_db)):
+    """The last passage at this gate to get an access decision or become a recognition failure, for the gate's
+    LCD; null before the first. Only the latest is kept: the LCD shows one outcome at a time."""
+    passage = db.scalar(select(Passage).join(Device, Device.id == Passage.device_id)
+        .where(Device.gate_id == device.gate_id, Passage.decided_at.is_not(None))
+        .order_by(Passage.decided_at.desc(), Passage.id.desc()).limit(1))
+    if passage is None:
+        return None
+    return {"passage_id": passage.id, "plate": passage.plate, "decision": passage.decision,
+            "failure_type": passage.failure_type}
+
 @router.post("/gate-commands/{command_id}/ack", tags=["Gate controller"], summary="Acknowledge or report a gate command")
 def acknowledge(command_id: str, payload: Ack, device=Depends(controller), db=Depends(get_db)):
     row = db.scalar(select(GateCommand).where(GateCommand.id == command_id).with_for_update())

@@ -1,4 +1,5 @@
-"""The gate controller: polls the API's gate commands and opens the gate, simulated or through the Arduino."""
+"""The gate controller: polls the API's gate commands and latest passage outcome, and opens the gate and shows
+the outcome on its LCD, simulated or through the Arduino."""
 import argparse
 import time
 
@@ -11,10 +12,11 @@ class GateError(Exception):
 
 
 class ArduinoGate:
-    """Opens the physical gate through the gate-access sketch (PlatformIO env `uno_alpr`) over USB serial.
+    """Opens the physical gate through the arduino-gate firmware over USB serial.
 
     The controller writes "OPEN"; the sketch answers "ACK OPEN" when it takes the command and "GATE OPEN"
-    once the servo has moved. The sketch closes the gate itself after the vehicle has passed its distance
+    once the servo has moved. "SHOW top|bottom" puts a passage outcome on the LCD; the sketch answers "ACK SHOW".
+    The sketch closes the gate itself after the vehicle has passed its distance
     sensor. Opening the port resets an Uno, so the port stays open and the sketch's "READY" is awaited once."""
 
     def __init__(self, port, baudrate=9600, *, ready_timeout=5, open_timeout=4, connect=None):
@@ -49,25 +51,32 @@ class ArduinoGate:
             raise GateError(f"Arduino not reachable on {self.port}") from exc
         if self._wait_for({"READY"}, self.ready_timeout) is None:
             self.close()
-            raise GateError(f"Arduino on {self.port} did not report READY; is the uno_alpr firmware uploaded?")
+            raise GateError(f"Arduino on {self.port} did not report READY; is the arduino-gate firmware uploaded?")
 
-    def open(self):
-        """Open the gate; returns once the Arduino reports it open, raises GateError otherwise."""
+    def _exchange(self, command, *replies):
+        """Send one command line, then wait for each (reply, timeout) in turn; raises GateError otherwise."""
         self.ensure_connected()
         try:
             self.serial.reset_input_buffer()
-            self.serial.write(b"OPEN\n")
+            self.serial.write(command.encode("ascii") + b"\n")
             self.serial.flush()
-            if self._wait_for({"ACK OPEN"}, 1) is None:
-                raise GateError("Arduino did not acknowledge OPEN")
-            if self._wait_for({"GATE OPEN"}, self.open_timeout) is None:
-                raise GateError("Arduino did not report the gate open")
+            for reply, timeout in replies:
+                if self._wait_for({reply}, timeout) is None:
+                    raise GateError(f"Arduino did not answer {reply}")
         except GateError:
             raise
         except Exception as exc:
             # A dropped USB connection: reconnect on the next command.
             self.close()
             raise GateError(f"Arduino connection on {self.port} lost") from exc
+
+    def open(self):
+        """Open the gate; returns once the Arduino reports it open, raises GateError otherwise."""
+        self._exchange("OPEN", ("ACK OPEN", 1), ("GATE OPEN", self.open_timeout))
+
+    def show(self, top, bottom):
+        """Show a passage outcome on the LCD's two rows; the sketch holds it for a few seconds."""
+        self._exchange(f"SHOW {top}|{bottom}", ("ACK SHOW", 1))
 
     def close(self):
         if self.serial is not None:
@@ -77,8 +86,34 @@ class ArduinoGate:
                 self.serial = None
 
 
-def cycle(client, device_id, gate=None):
+LCD_COLUMNS = 16
+
+
+def lcd_rows(outcome):
+    """The LCD's two rows for a passage outcome: the plate read, and the access decision or that it failed."""
+    def row(text):
+        # Printable ASCII only, without the "|" that separates the rows in SHOW.
+        return "".join(c for c in text if " " <= c <= "~" and c != "|")[:LCD_COLUMNS]
+    return row(outcome["plate"] or "Pelat ?"), row((outcome["decision"] or "Gagal baca").upper())
+
+
+def cycle(client, device_id, gate=None, shown=None):
+    """One poll: show the gate's latest passage outcome if it is new, then carry out its gate commands.
+
+    Returns the passage id now on the display, to pass back as `shown` on the next poll."""
     client.request("POST", f"devices/{device_id}/heartbeat")
+    # Shown before the gate commands, so the LCD says "DITERIMA" before the gate moves.
+    outcome = client.request("GET", "gate-decisions/latest")
+    if outcome and outcome["passage_id"] != shown:
+        top, bottom = lcd_rows(outcome)
+        if gate is None:
+            print(f"SIMULATED display: {top} / {bottom}")
+        else:
+            try:
+                gate.show(top, bottom)
+            except GateError as exc:
+                print(f"LCD display FAILED for passage {outcome['passage_id']}: {exc}")
+        shown = outcome["passage_id"]
     for command in client.request("GET", "gate-commands/pending"):
         path = f"gate-commands/{command['id']}/ack"
         if gate is None:
@@ -98,6 +133,7 @@ def cycle(client, device_id, gate=None):
             continue
         client.request("POST", path, json={"status": "executed", "message": f"Arduino opened the gate on {gate.port}"})
         print(f"Gate OPEN for passage {command['passage_id']}: gate command {command['id']}")
+    return shown
 
 
 def main():
@@ -120,10 +156,11 @@ def main():
             # Keeps running: the next command retries the connection.
             print(f"{exc}; retrying on the next gate command")
     client = Publisher(settings.api_base_url, settings.controller_api_key)
+    shown = None
     try:
         while True:
             try:
-                cycle(client, settings.controller_device_id, gate)
+                shown = cycle(client, settings.controller_device_id, gate, shown)
             except Exception:
                 print("Controller communication failed; no unconfirmed command executed")
             time.sleep(1)

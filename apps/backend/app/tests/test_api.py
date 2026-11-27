@@ -128,6 +128,20 @@ def test_rejected_passage_gets_no_gate_command(system, plate, confidence, reason
     assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
 
 
+def test_the_gate_controller_reads_the_latest_outcome_for_its_lcd(system):
+    latest = lambda: system.get("/api/v1/gate-decisions/latest", headers=CONTROLLER).json()
+    assert latest() is None
+    accepted = publish(system).json()["passage_id"]
+    assert latest() == {"passage_id": accepted, "plate": "KT 1234 US", "decision": "Diterima", "failure_type": None}
+    rejected = publish(system, confirmed_plate("KT 9999 AA")).json()["passage_id"]
+    assert latest()["decision"] == "Ditolak" and latest()["passage_id"] == rejected
+    failed = start(system).json()["passage_id"]
+    assert latest()["passage_id"] == rejected  # still processing: no outcome yet
+    send_failure(system, failed)
+    assert latest() == {"passage_id": failed, "plate": None, "decision": None, "failure_type": "PLATE_UNREADABLE"}
+    assert system.get("/api/v1/gate-decisions/latest", headers=WORKER).status_code == 403
+
+
 def test_whitelisted_plate_read_below_the_threshold_is_a_recognition_failure(system):
     started = start(system).json()["passage_id"]
     payload = confirmed_plate(confidence_ocr=.699)

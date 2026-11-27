@@ -1,0 +1,16 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"name": "arduino-gate",
+			"path": "arduino-gate"
+		},
+		{
+			"name": "gate-access (old)",
+			"path": "D:/Apps/PlatformIO/Projects/gate-access"
+		}
+	],
+	"settings": {}
+}
