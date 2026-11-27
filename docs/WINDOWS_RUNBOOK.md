@@ -277,10 +277,10 @@ Three cars approach and pass a horizontal approach line at y = 0.65 of the
 frame:
 
 | Crossing order | Expected plate | Approximate crossing time in the clip |
-| --- | --- | --- |
-| 1 | B 1020 ZFN | 0.9 s |
-| 2 | B 2082 TKE | 4.4 s |
-| 3 | B 1134 RFW | 14.4 s |
+| -------------- | -------------- | ------------------------------------- |
+| 1              | B 1020 ZFN     | 0.9 s                                 |
+| 2              | B 2082 TKE     | 4.4 s                                 |
+| 3              | B 1134 RFW     | 14.4 s                                |
 
 The plates were read by eye from full-resolution frames. Everything else in the
 clip leaves the camera (motorcycles, a green angkot) or never reaches that line.
@@ -512,7 +512,8 @@ stays in the old project, `D:\Apps\PlatformIO\Projects\gate-access`.
 
    The gate starts closed with the red light on, and the LCD shows
    "Waiting ALPR".
-2. Find the Arduino's port in Device Manager under *Ports (COM & LPT)* (for
+
+2. Find the Arduino's port in Device Manager under _Ports (COM & LPT)_ (for
    example "USB-SERIAL CH340 (COM3)"), or with
    `.\.venv\Scripts\python.exe -m serial.tools.list_ports`, and set it in
    `apps/backend/.env`:
@@ -661,9 +662,9 @@ Open `http://localhost:5173`, sign in as `admin`, open **Whitelist
 Kendaraan** and add two whitelist entries with **Tambah Kendaraan**:
 
 | Nomor Pelat | Nama Pemilik | Status aktif |
-| --- | --- | --- |
-| B 1020 ZFN | any name | on |
-| B 1134 RFW | any name | off |
+| ----------- | ------------ | ------------ |
+| B 1020 ZFN  | any name     | on           |
+| B 1134 RFW  | any name     | off          |
 
 Do not add B 2082 TKE. The clip's three passages then cover the three access
 decision reasons, and `data/standin/ground-truth.csv` must hold the decisions
@@ -819,3 +820,29 @@ passage with its snapshot, an earlier successful result, and the synthetic
 whitelist row named in the test. The test also filters the access log to the
 recognition failures and opens the unreadable passage's snapshot. These tests do not measure model
 accuracy or camera latency.
+
+---
+
+Webcam:
+
+`docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source webcam`
+
+NVR:
+
+`docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source nvr`
+
+Test clip:
+
+`docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-source --camera-source clip`
+
+The camera points at a different scene in each case, so set a line once for each:
+
+`docker compose --env-file docker/.env -f docker/docker-compose.yml exec backend python -m app.cli camera-config --camera-source webcam --line 0.1 0.5 0.9 0.5 --direction negative_to_positive`
+
+Things to know for each input:
+
+Webcam: the camera must be on, and the Camera app, Teams or similar must be closed, because Windows gives the webcam to one program at a time.
+NVR: this laptop must be on the same network as 10.20.136.249. If the live view goes dark after switching, check the stream in VLC (Media → Open Network Stream) first.
+Clip: it loops forever like a camera. To score it once (one play, then stop), start the worker with --play-once; that always plays the clip, whatever input you've chosen.
+
+You only need to restart the worker after editing .env, for example a new NVR address or a different webcam number. Press Ctrl+C in the ALPR worker tab, then press ↑ and Enter.
