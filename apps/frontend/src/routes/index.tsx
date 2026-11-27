@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAnpr } from "@/lib/anpr/store";
 import { api } from "@/lib/anpr/api";
 import { LiveView } from "@/components/anpr/live-view";
-import { REASON_LABEL } from "@/lib/anpr/types";
+import { REASON_LABEL, type DecidedPassage } from "@/lib/anpr/types";
 import { formatDateTime, formatTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +73,7 @@ function MonitorPage() {
 
   const isCurrentPassage = currentPassage?.id === decidedId;
   const worker = health.find((device) => device.kind === "inference_worker");
-  const liveCameraId = worker?.cameraId;
+  const liveViewCameraId = worker?.cameraId ?? decided?.cameraId;
   useEffect(() => {
     if (decidedId === undefined) return;
     // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
@@ -96,7 +96,24 @@ function MonitorPage() {
       title="Monitor Perlintasan"
       subtitle="Perlintasan terkini, keputusan akses dan kondisi sistem"
     >
-      <PassageStatus passage={currentPassage} online={online} updatedAt={monitorUpdatedAt} />
+      {hydrated ? (
+        <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          {/* The live view replaces the decision's snapshot; the snapshot stays in the access log. */}
+          {liveViewCameraId ? (
+            <LiveView cameraId={liveViewCameraId} worker={worker} />
+          ) : (
+            <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
+          )}
+          <PassageStatus
+            passage={currentPassage}
+            online={online}
+            updatedAt={monitorUpdatedAt}
+            flash={flash && isCurrentPassage}
+          />
+        </div>
+      ) : (
+        <Skeleton className="mb-4 h-[380px] rounded-xl" />
+      )}
       <section className="mb-4 grid gap-4 lg:grid-cols-2" aria-label="Kondisi sistem">
         <div className="rounded-xl border bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
@@ -185,92 +202,16 @@ function MonitorPage() {
           )}
         </div>
       </section>
-      {!hydrated || !decided ? (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          {hydrated ? (
-            <>
-              {liveCameraId && <LiveView cameraId={liveCameraId} worker={worker} />}
-              <p className="rounded border p-6">Belum ada keputusan akses. Menunggu worker.</p>
-            </>
-          ) : (
-            <Skeleton className="h-[380px] rounded-xl" />
-          )}
-        </div>
-      ) : (
+      {hydrated && decided && (
         <div className="flex flex-col gap-4">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-            {/* The live view replaces the decision's snapshot; the snapshot stays in the access log. */}
-            <LiveView cameraId={liveCameraId ?? decided.cameraId} worker={worker} />
-
-            {/* Confirmed plate + access decision */}
-            <div className="flex flex-col gap-4">
-              <section className="rounded-xl border bg-card p-4" aria-label="Pelat terkonfirmasi">
-                <h2 className="text-sm font-semibold">
-                  {isCurrentPassage ? "Pelat perlintasan saat ini" : "Pelat perlintasan sebelumnya"}
-                </h2>
-                <p
-                  className={cn(
-                    "mt-3 rounded-lg border bg-surface py-3 text-center font-mono text-2xl font-semibold tracking-[0.15em] transition-colors",
-                    flash && "border-primary",
-                  )}
-                >
-                  {decided.confirmedPlate}
-                </p>
-                <div className="mt-4 flex flex-col gap-3">
-                  <ConfidenceBar label="Confidence OCR" value={decided.confidenceOcr} />
-                  <ConfidenceBar label="Confidence Deteksi" value={decided.confidenceDetection} />
-                </div>
-                <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-lg bg-surface p-2.5">
-                    <dt className="text-xs text-muted-foreground">ID Perlintasan</dt>
-                    <dd className="font-mono font-medium">#{decided.id}</dd>
-                  </div>
-                  <div className="rounded-lg bg-surface p-2.5">
-                    <dt className="text-xs text-muted-foreground">Latensi perlintasan</dt>
-                    <dd className="font-mono font-medium tabular">
-                      {decided.passageLatencyMs === null
-                        ? "Mengukur..."
-                        : `${decided.passageLatencyMs} ms`}
-                    </dd>
-                  </div>
-                  <div className="col-span-2 rounded-lg bg-surface p-2.5">
-                    <dt className="text-xs text-muted-foreground">Pemilik terdaftar</dt>
-                    <dd className="font-medium">{decided.ownerName ?? "Tidak ditemukan"}</dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section
-                className={cn(
-                  "rounded-xl border p-4 text-center",
-                  decided.accessDecision === "Diterima"
-                    ? "border-success/40 bg-success-muted"
-                    : "border-danger/40 bg-danger-muted",
-                )}
-                aria-live="polite"
-              >
-                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  {isCurrentPassage
-                    ? "Keputusan akses perlintasan saat ini"
-                    : "Keputusan akses perlintasan sebelumnya"}
-                </h2>
-                <p
-                  className={cn(
-                    "mt-2 flex items-center justify-center gap-2 text-2xl font-bold",
-                    decided.accessDecision === "Diterima" ? "text-success" : "text-danger",
-                  )}
-                >
-                  {decided.accessDecision === "Diterima" ? (
-                    <CheckCircle2 className="size-7" aria-hidden />
-                  ) : (
-                    <ShieldX className="size-7" aria-hidden />
-                  )}
-                  Akses {decided.accessDecision}
-                </p>
-                <p className="mt-1.5 text-sm text-foreground/80">{REASON_LABEL[decided.reason]}</p>
-              </section>
-            </div>
-          </div>
+          {!isCurrentPassage && (
+            <section aria-label="Perlintasan sebelumnya">
+              <h2 className="mb-3 text-sm font-semibold">Perlintasan sebelumnya</h2>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <DecisionPanel passage={decided} when="sebelumnya" flash={flash} />
+              </div>
+            </section>
+          )}
 
           {/* Stats */}
           <div className="grid gap-4 sm:grid-cols-3">
@@ -333,5 +274,80 @@ function MonitorPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+/** A decided passage's confirmed plate and access decision; `when` says which passage it is. */
+function DecisionPanel({
+  passage,
+  when,
+  flash,
+}: {
+  passage: DecidedPassage;
+  when: "sebelumnya";
+  flash: boolean;
+}) {
+  return (
+    <>
+      <section className="rounded-xl border bg-card p-4" aria-label="Pelat terkonfirmasi">
+        <h2 className="text-sm font-semibold">Pelat perlintasan {when}</h2>
+        <p
+          className={cn(
+            "mt-3 rounded-lg border bg-surface py-3 text-center font-mono text-2xl font-semibold tracking-[0.15em] transition-colors",
+            flash && "border-primary",
+          )}
+        >
+          {passage.confirmedPlate}
+        </p>
+        <div className="mt-4 flex flex-col gap-3">
+          <ConfidenceBar label="Confidence OCR" value={passage.confidenceOcr} />
+          <ConfidenceBar label="Confidence Deteksi" value={passage.confidenceDetection} />
+        </div>
+        <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+          <div className="rounded-lg bg-surface p-2.5">
+            <dt className="text-xs text-muted-foreground">ID Perlintasan</dt>
+            <dd className="font-mono font-medium">#{passage.id}</dd>
+          </div>
+          <div className="rounded-lg bg-surface p-2.5">
+            <dt className="text-xs text-muted-foreground">Latensi perlintasan</dt>
+            <dd className="font-mono font-medium tabular">
+              {passage.passageLatencyMs === null ? "Mengukur..." : `${passage.passageLatencyMs} ms`}
+            </dd>
+          </div>
+          <div className="col-span-2 rounded-lg bg-surface p-2.5">
+            <dt className="text-xs text-muted-foreground">Pemilik terdaftar</dt>
+            <dd className="font-medium">{passage.ownerName ?? "Tidak ditemukan"}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section
+        className={cn(
+          "rounded-xl border p-4 text-center",
+          passage.accessDecision === "Diterima"
+            ? "border-success/40 bg-success-muted"
+            : "border-danger/40 bg-danger-muted",
+        )}
+        aria-live="polite"
+      >
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          Keputusan akses perlintasan {when}
+        </h2>
+        <p
+          className={cn(
+            "mt-2 flex items-center justify-center gap-2 text-2xl font-bold",
+            passage.accessDecision === "Diterima" ? "text-success" : "text-danger",
+          )}
+        >
+          {passage.accessDecision === "Diterima" ? (
+            <CheckCircle2 className="size-7" aria-hidden />
+          ) : (
+            <ShieldX className="size-7" aria-hidden />
+          )}
+          Akses {passage.accessDecision}
+        </p>
+        <p className="mt-1.5 text-sm text-foreground/80">{REASON_LABEL[passage.reason]}</p>
+      </section>
+    </>
   );
 }
