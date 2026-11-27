@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1630" width="1024" height="1630" font-family="Inter, 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#1e2a5a"/>
+    </marker>
+    <g id="brackets" fill="none" stroke="#1e2a5a" stroke-width="3" stroke-linecap="round">
+      <path d="M-34,-14 V-24 H-24 M24,-24 H34 V-14 M34,14 V24 H24 M-24,24 H-34 V14"/>
+    </g>
+    <g id="car">
+      <path d="M-26,7 V-1 L-16,-4 L-9,-14 H9 L17,-4 L26,-1 V7 Z" fill="#1e3a8a"/>
+      <path d="M-7,-11 H-1 V-4 H-13 Z M2,-11 H8 L13,-4 H2 Z" fill="#dbe7ff"/>
+      <circle cx="-14" cy="8" r="6" fill="#1e3a8a" stroke="#fff" stroke-width="2.5"/>
+      <circle cx="14" cy="8" r="6" fill="#1e3a8a" stroke="#fff" stroke-width="2.5"/>
+    </g>
+    <style>
+      .t { font-size: 21px; font-weight: 700; fill: #0f172a; }
+      .s { font-size: 15.5px; fill: #334155; }
+      .ct { font-size: 15.5px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .cs { font-size: 13.5px; fill: #334155; text-anchor: middle; }
+      .gl { font-size: 15px; font-weight: 700; fill: #1e2a5a; text-anchor: middle; }
+      .ln { fill: none; stroke: #1e2a5a; stroke-width: 2.5; }
+      .blue { fill: #e3ecff; stroke: #6f93f2; stroke-width: 2.2; }
+      .green { fill: #e4f6e9; stroke: #56c17a; stroke-width: 2.2; }
+      .purple { fill: #efe9ff; stroke: #9c80f0; stroke-width: 2.2; }
+      .red { fill: #fde5e5; stroke: #ec6f6f; stroke-width: 2.2; }
+      .cell { fill: #ffffff; stroke: #d5def0; stroke-width: 1.5; }
+      .ic { fill: #1e3a8a; }
+    </style>
+  </defs>
+
+  <rect width="1024" height="1630" fill="#ffffff"/>
+
+  <!-- main column arrows -->
+  <g class="ln" marker-end="url(#arrow)">
+    <path d="M510,92 V120"/><path d="M510,194 V222"/><path d="M510,296 V324"/><path d="M510,398 V426"/>
+    <path d="M510,500 V528"/><path d="M510,602 V630"/><path d="M510,704 V732"/><path d="M510,806 V834"/>
+  </g>
+
+  <!-- 1 Camera source -->
+  <rect class="blue" x="200" y="20" width="620" height="72" rx="16"/>
+  <g transform="translate(290,56)">
+    <rect x="-28" y="-20" width="44" height="22" rx="5" class="ic" transform="rotate(14)"/>
+    <rect x="12" y="-10" width="10" height="14" rx="2" class="ic" transform="rotate(14)"/>
+    <circle cx="-24" cy="-14" r="4" fill="#dbe7ff" transform="rotate(14)"/>
+    <path d="M2,6 V18 H20" class="ln" stroke="#1e3a8a" stroke-width="4"/>
+  </g>
+  <text class="t" x="360" y="50">Camera Source</text>
+  <text class="s" x="360" y="74">NVR live stream (RTSP)  |  Test clip (.mp4 file)</text>
+
+  <!-- 2 Frame capture -->
+  <rect class="blue" x="200" y="122" width="620" height="72" rx="16"/>
+  <g transform="translate(290,158)">
+    <rect x="-30" y="-24" width="44" height="32" rx="4" fill="none" stroke="#1e3a8a" stroke-width="3"/>
+    <rect x="-22" y="-14" width="48" height="36" rx="4" class="ic"/>
+    <path d="M-10,-6 L6,4 L-10,14 Z" fill="#ffffff"/>
+  </g>
+  <text class="t" x="360" y="152">Frame Capture</text>
+  <text class="s" x="360" y="176">Latest-frame buffer, sampled every 0.1 s</text>
+
+  <!-- 3 Vehicle detection -->
+  <rect class="green" x="200" y="224" width="620" height="72" rx="16"/>
+  <g transform="translate(290,260)"><use href="#brackets"/><use href="#car" transform="scale(0.85)"/></g>
+  <text class="t" x="360" y="254">YOLOv11 Vehicle Detection</text>
+  <text class="s" x="360" y="278">Vehicle boxes: mobil, motor, truk, bis</text>
+
+  <!-- 4 Tracking -->
+  <rect class="blue" x="200" y="326" width="620" height="72" rx="16"/>
+  <g transform="translate(290,362)">
+    <path d="M-36,-6 H-24 M-38,2 H-26 M-34,10 H-22" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round"/>
+    <use href="#car" transform="translate(6,0) scale(0.95)"/>
+  </g>
+  <text class="t" x="360" y="356">Vehicle Tracking</text>
+  <text class="s" x="360" y="380">One track per vehicle across frames</text>
+
+  <!-- 5 Plate detection -->
+  <rect class="green" x="200" y="428" width="620" height="72" rx="16"/>
+  <g transform="translate(290,464)">
+    <use href="#brackets"/>
+    <rect x="-27" y="-13" width="54" height="26" rx="3" fill="#ffffff" stroke="#1e2a5a" stroke-width="2.5"/>
+    <text x="0" y="5" font-size="9" font-weight="700" fill="#0f172a" text-anchor="middle">B 1639 TAD</text>
+  </g>
+  <text class="t" x="360" y="458">YOLOv11 Plate Detection</text>
+  <text class="s" x="360" y="482">Inside each tracked vehicle box</text>
+
+  <!-- 6 OCR -->
+  <rect class="purple" x="200" y="530" width="620" height="72" rx="16"/>
+  <g transform="translate(290,566)">
+    <use href="#brackets"/>
+    <path d="M-18,-18 H10 L18,-10 V18 H-18 Z" fill="#ffffff" stroke="#1e2a5a" stroke-width="2.5"/>
+    <text x="0" y="6" font-size="12" font-weight="800" fill="#1e2a5a" text-anchor="middle">OCR</text>
+  </g>
+  <text class="t" x="360" y="560">PaddleOCR PP-OCRv5</text>
+  <text class="s" x="360" y="584">Text detection + recognition, repeated while approaching</text>
+
+  <!-- 7 Approach line -->
+  <rect class="blue" x="200" y="632" width="620" height="72" rx="16"/>
+  <g transform="translate(290,668)">
+    <path d="M-38,6 H38" stroke="#e0533d" stroke-width="3.5" stroke-dasharray="7 5"/>
+    <use href="#car" transform="translate(0,-8) scale(0.75)"/>
+    <path d="M0,10 V22" class="ln" stroke-width="3" marker-end="url(#arrow)"/>
+  </g>
+  <text class="t" x="360" y="662">Approach Line Crossing</text>
+  <text class="s" x="360" y="686">Crossing in the entry direction creates a passage</text>
+
+  <!-- 8 Confirmed plate -->
+  <rect class="green" x="200" y="734" width="620" height="72" rx="16"/>
+  <g transform="translate(290,770)">
+    <circle r="24" fill="#2e9e55"/>
+    <path d="M-11,0 L-3,9 L12,-8" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text class="t" x="360" y="764">Confirmed Plate</text>
+  <text class="s" x="360" y="788">Two readings from different frames agree</text>
+
+  <!-- 9 Backend -->
+  <rect class="blue" x="200" y="836" width="620" height="72" rx="16"/>
+  <g transform="translate(290,872)" class="ic">
+    <ellipse cx="0" cy="-17" rx="20" ry="7"/>
+    <path d="M-20,-13 V-3 A20,7 0 0 0 20,-3 V-13 A20,7 0 0 1 -20,-13 Z"/>
+    <path d="M-20,1 V11 A20,7 0 0 0 20,11 V1 A20,7 0 0 1 -20,1 Z"/>
+    <path d="M-20,15 V21 A20,7 0 0 0 20,21 V15 A20,7 0 0 1 -20,15 Z"/>
+  </g>
+  <text class="t" x="360" y="866">FastAPI Backend</text>
+  <text class="s" x="360" y="890">Store the passage, check the whitelist</text>
+
+  <!-- branch -->
+  <path class="ln" d="M510,908 V932"/>
+  <path class="ln" d="M280,932 H744"/>
+  <path class="ln" d="M280,932 V958" marker-end="url(#arrow)"/>
+  <path class="ln" d="M744,932 V958" marker-end="url(#arrow)"/>
+
+  <!-- Accepted column -->
+  <rect class="green" x="120" y="960" width="320" height="64" rx="14"/>
+  <g transform="translate(176,992)">
+    <circle r="20" fill="#2e9e55"/>
+    <path d="M-9,0 L-2,7 L10,-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text class="t" x="216" y="999">Accepted (Diterima)</text>
+  <path class="ln" d="M280,1024 V1050" marker-end="url(#arrow)"/>
+
+  <rect class="green" x="120" y="1052" width="320" height="70" rx="14"/>
+  <g transform="translate(176,1087)">
+    <rect x="-22" y="-8" width="9" height="28" rx="2" class="ic"/>
+    <circle cx="-17.5" cy="-9" r="6" fill="#2563eb"/>
+    <g transform="rotate(-14 -17 -9)">
+      <rect x="-12" y="-14" width="40" height="9" rx="2" fill="#ffffff" stroke="#1e3a8a" stroke-width="2"/>
+      <path d="M-4,-14 L-8,-5 M6,-14 L2,-5 M16,-14 L12,-5 M26,-14 L22,-5" stroke="#e0533d" stroke-width="4"/>
+    </g>
+  </g>
+  <text class="t" x="216" y="1082">Gate Command</text>
+  <text class="s" x="216" y="1105">Sent to the gate controller</text>
+
+
+  <!-- Rejected column -->
+  <rect class="red" x="584" y="960" width="320" height="64" rx="14"/>
+  <g transform="translate(640,992)">
+    <circle r="20" fill="#e5484d"/>
+    <path d="M-7,-7 L7,7 M7,-7 L-7,7" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+  <text class="t" x="680" y="999">Rejected (Ditolak)</text>
+  <path class="ln" d="M744,1024 V1050" marker-end="url(#arrow)"/>
+
+  <rect class="red" x="584" y="1052" width="320" height="70" rx="14"/>
+  <g transform="translate(640,1087)">
+    <circle r="20" fill="none" stroke="#e5484d" stroke-width="4"/>
+    <path d="M-11,0 H11" stroke="#e5484d" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text class="t" x="680" y="1082">No Gate Command</text>
+  <text class="s" x="680" y="1105">The gate stays closed</text>
+
+  <!-- merge -->
+  <path class="ln" d="M280,1122 V1152 H744 V1122"/>
+  <path class="ln" d="M510,1152 V1180" marker-end="url(#arrow)"/>
+
+  <g transform="translate(0,-110)">
+  <!-- Dashboard -->
+  <rect class="purple" x="200" y="1292" width="620" height="80" rx="16"/>
+  <g transform="translate(290,1330)">
+    <rect x="-34" y="-24" width="68" height="42" rx="4" fill="#ffffff" stroke="#1e2a5a" stroke-width="3.5"/>
+    <path d="M-6,18 V26 M6,18 V26 M-16,27 H16" stroke="#1e2a5a" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="-26" y="-4" width="6" height="14" class="ic"/><rect x="-17" y="-10" width="6" height="20" class="ic"/><rect x="-8" y="-15" width="6" height="25" class="ic"/>
+    <use href="#car" transform="translate(16,2) scale(0.45)"/>
+  </g>
+  <text class="t" x="360" y="1324">Monitor Page + Access Log</text>
+  <text class="s" x="360" y="1348">Live annotated view, access decision and its history</text>
+
+  <!-- Evaluation -->
+  <rect x="20" y="1414" width="984" height="306" rx="22" fill="#f6f9ff" stroke="#4f7be8" stroke-width="2.2" stroke-dasharray="10 7"/>
+  <rect x="402" y="1394" width="220" height="42" rx="21" fill="#16255c"/>
+  <text x="512" y="1422" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">Evaluation</text>
+
+  <!-- group labels -->
+  <text class="gl" x="200" y="1466">Model evaluation</text>
+  <text class="cs" x="200" y="1485">offline, held-out test split</text>
+  <text class="gl" x="678" y="1466">System evaluation</text>
+  <text class="cs" x="678" y="1485">scored test clip vs ground truth</text>
+  <path d="M370,1452 V1700" stroke="#c3cfe8" stroke-width="2"/>
+
+  <!-- model cells -->
+  <rect class="cell" x="40" y="1500" width="155" height="200" rx="12"/>
+  <g transform="translate(117.5,1545)" fill="none" stroke="#1e3a8a" stroke-width="3.5">
+    <circle r="20"/><circle r="11"/><circle r="3" fill="#1e3a8a"/>
+    <path d="M3,-3 L22,-22 M16,-24 L22,-22 L24,-16" stroke-linecap="round"/>
+  </g>
+  <text class="ct" x="117.5" y="1598">Vehicle Detection</text>
+  <text class="cs" x="117.5" y="1622">Precision, Recall,</text>
+  <text class="cs" x="117.5" y="1640">F1, mAP@50</text>
+  <text class="cs" x="117.5" y="1668" font-weight="700" fill="#1e3a8a">each ≥ 0.85</text>
+
+  <rect class="cell" x="205" y="1500" width="155" height="200" rx="12"/>
+  <g transform="translate(282.5,1545)">
+    <path d="M-16,-22 H6 L14,-14 V22 H-16 Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>
+    <path d="M-9,-10 H6 M-9,-2 H6 M-9,6 H0" stroke="#1e3a8a" stroke-width="2.5"/>
+    <circle cx="8" cy="10" r="8" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>
+    <path d="M14,16 L21,23" stroke="#1e3a8a" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <text class="ct" x="282.5" y="1598">OCR</text>
+  <text class="cs" x="282.5" y="1622">Character Error</text>
+  <text class="cs" x="282.5" y="1640">Rate (CER)</text>
+  <text class="cs" x="282.5" y="1668" font-weight="700" fill="#1e3a8a">≤ 10%</text>
+
+  <!-- system cells -->
+  <rect class="cell" x="382" y="1500" width="142" height="200" rx="12"/>
+  <g transform="translate(453,1545)">
+    <rect x="-20" y="-20" width="40" height="40" rx="8" fill="none" stroke="#1e3a8a" stroke-width="3"/>
+    <text x="0" y="8" font-size="22" font-weight="800" fill="#1e3a8a" text-anchor="middle">#</text>
+  </g>
+  <text class="ct" x="453" y="1598">Passage Count</text>
+  <text class="cs" x="453" y="1622">passages =</text>
+  <text class="cs" x="453" y="1640">ground-truth</text>
+  <text class="cs" x="453" y="1658">crossings</text>
+
+  <rect class="cell" x="532" y="1500" width="142" height="200" rx="12"/>
+  <g transform="translate(603,1545)">
+    <circle r="20" fill="none" stroke="#1e3a8a" stroke-width="3.5"/>
+    <path d="M-9,0 L-2,7 L10,-7" fill="none" stroke="#2e9e55" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text class="ct" x="603" y="1598">Decision Accuracy</text>
+  <text class="cs" x="603" y="1622">correct automatic</text>
+  <text class="cs" x="603" y="1640">decisions over all</text>
+  <text class="cs" x="603" y="1658">crossings</text>
+  <text class="cs" x="603" y="1684" font-weight="700" fill="#1e3a8a">≥ 90%</text>
+
+  <rect class="cell" x="682" y="1500" width="142" height="200" rx="12"/>
+  <g transform="translate(753,1545)">
+    <rect x="-24" y="-12" width="48" height="24" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="3"/>
+    <text x="0" y="5" font-size="8.5" font-weight="700" fill="#0f172a" text-anchor="middle">B 1639 TAD</text>
+  </g>
+  <text class="ct" x="753" y="1598">Plate CER</text>
+  <text class="cs" x="753" y="1622">on the confirmed</text>
+  <text class="cs" x="753" y="1640">plates of the run</text>
+  <text class="cs" x="753" y="1684" font-weight="700" fill="#1e3a8a">≤ 10%</text>
+
+  <rect class="cell" x="832" y="1500" width="152" height="200" rx="12"/>
+  <g transform="translate(908,1547)" fill="none" stroke="#1e3a8a" stroke-width="3.5" stroke-linecap="round">
+    <circle r="19"/>
+    <path d="M-5,-27 H5 M0,-27 V-19 M0,0 L0,-11 M0,0 L8,5"/>
+  </g>
+  <text class="ct" x="908" y="1598">Passage Latency</text>
+  <text class="cs" x="908" y="1622">line crossing →</text>
+  <text class="cs" x="908" y="1640">decision shown</text>
+  <text class="cs" x="908" y="1658">(median, P95 reported)</text>
+  <text class="cs" x="908" y="1680" font-weight="700" fill="#1e3a8a">≤ 2,000 ms</text>
+  <text class="cs" x="908" y="1696" font-weight="700" fill="#1e3a8a">for every passage</text>
+  </g>
+</svg>
