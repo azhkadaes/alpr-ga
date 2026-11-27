@@ -1,5 +1,4 @@
 import { PassageStatus } from "@/components/anpr/passage-status";
-import { MonitorLayoutVariants } from "@/components/anpr/monitor-layout-variants";
 import { failureLabel, ownerOrFailureLabel, runtimeLabel } from "@/lib/anpr/monitor-labels";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -277,7 +276,22 @@ function MonitorPage() {
       title="Monitor Perlintasan"
       subtitle="Perlintasan terkini, keputusan akses dan kondisi sistem"
     >
-      <MonitorLayoutVariants sections={sections} />
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          {sections.liveView}
+          {sections.current}
+        </div>
+        {sections.stats}
+        {/* The previous passage leads while there is one; otherwise the manual checks take its column. */}
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-4">{sections.previous ?? sections.review}</div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {sections.previous && sections.review}
+            {sections.health}
+          </div>
+          <div className="min-w-0">{sections.activity}</div>
+        </div>
+      </div>
     </AppShell>
   );
 }
