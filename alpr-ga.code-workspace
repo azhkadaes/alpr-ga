@@ -2,15 +2,30 @@
 	"folders": [
 		{
 			"path": "."
-		},
-		{
-			"name": "arduino-gate",
-			"path": "arduino-gate"
-		},
-		{
-			"name": "gate-access (old)",
-			"path": "D:/Apps/PlatformIO/Projects/gate-access"
 		}
 	],
-	"settings": {}
+	"settings": {
+		// IntelliSense for the gate firmware in arduino-gate/, which is not a workspace folder of its own;
+		// the paths match `pio run` (Arduino Uno). Build and upload from the arduino-gate folder with pio.
+		"C_Cpp.default.includePath": [
+			"${workspaceFolder}/arduino-gate/include",
+			"${workspaceFolder}/arduino-gate/src",
+			"${workspaceFolder}/arduino-gate/.pio/libdeps/uno/**",
+			"${env:USERPROFILE}/.platformio/packages/framework-arduino-avr/cores/arduino",
+			"${env:USERPROFILE}/.platformio/packages/framework-arduino-avr/variants/standard",
+			"${env:USERPROFILE}/.platformio/packages/framework-arduino-avr/libraries/**"
+		],
+		"C_Cpp.default.defines": [
+			"PLATFORMIO=60200",
+			"ARDUINO_AVR_UNO",
+			"F_CPU=16000000L",
+			"ARDUINO_ARCH_AVR",
+			"ARDUINO=10808",
+			"__AVR_ATmega328P__"
+		],
+		"C_Cpp.default.compilerPath": "${env:USERPROFILE}/.platformio/packages/toolchain-atmelavr/bin/avr-gcc.exe",
+		"C_Cpp.default.compilerArgs": ["-mmcu=atmega328p"],
+		"C_Cpp.default.cStandard": "gnu11",
+		"C_Cpp.default.cppStandard": "gnu++11"
+	}
 }

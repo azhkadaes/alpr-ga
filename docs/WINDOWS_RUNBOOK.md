@@ -555,9 +555,11 @@ To check the Arduino without the API, open its serial monitor
 and puts those two rows on the LCD.
 
 Edit the firmware in VS Code through `alpr-ga.code-workspace` at the repository
-root, which opens `arduino-gate` as its own folder: PlatformIO and IntelliSense
-only find the Arduino headers for a project opened as a workspace folder, not
-for `arduino-gate` reached through the repository folder.
+root: it opens the repository only, and its settings give IntelliSense the
+Arduino headers and the firmware's libraries. Build once (`pio run` in
+`arduino-gate`) so the libraries are downloaded. Build and upload from a
+terminal in `arduino-gate`; PlatformIO's toolbar buttons appear only when
+`arduino-gate` itself is the opened folder.
 
 ## Demo procedure
 
