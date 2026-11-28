@@ -1,4 +1,3 @@
-import hashlib
 import io
 from uuid import uuid4
 from fastapi import APIRouter, Depends, Request
@@ -28,11 +27,15 @@ def start(payload: PassageStart, device=Depends(worker), db=Depends(get_db)):
 @router.post("/passages/{passage_id}/snapshot", status_code=201, summary="Upload a passage's snapshot",
              openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}}})
 async def upload_snapshot(passage_id: int, request: Request, device=Depends(worker), db=Depends(get_db)):
-    """Upload the passage's snapshot as the raw JPEG request body, before closing the passage."""
+    """Upload the passage's snapshot as the raw JPEG request body, before closing the passage.
+
+    The first upload wins: a retry returns the stored snapshot."""
     passage = db.scalar(select(Passage).where(Passage.id == passage_id,
         Passage.device_id == device.id).with_for_update())
     if not passage:
         fail(404, "NOT_FOUND", "Passage not found for this device", "passage_id")
+    if passage.snapshot_id:
+        return {"snapshot_id": passage.snapshot_id, "snapshot_url": f"/api/v1/snapshots/{passage.snapshot_id}"}
     data = bytearray()
     async for chunk in request.stream():
         data.extend(chunk)
@@ -47,12 +50,6 @@ async def upload_snapshot(passage_id: int, request: Request, device=Depends(work
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         fail(400, "VALIDATION_ERROR", "Invalid image")
     content = clean.getvalue()
-    checksum = hashlib.sha256(content).hexdigest()
-    if passage.snapshot_id:
-        current = db.get(Snapshot, passage.snapshot_id)
-        if current and current.sha256 == checksum:
-            return {"snapshot_id": current.id, "snapshot_url": f"/api/v1/snapshots/{current.id}"}
-        fail(409, "CONFLICT", "Passage already has a different snapshot", "passage_id")
     if passage.status != "processing":
         fail(409, "PASSAGE_CLOSED", "Passage is already closed", "passage_id")
     identifier = str(uuid4())
@@ -60,7 +57,7 @@ async def upload_snapshot(passage_id: int, request: Request, device=Depends(work
     root.mkdir(parents=True, exist_ok=True)
     path = root / (identifier + ".jpg")
     path.write_bytes(content)
-    db.add(Snapshot(id=identifier, filename=path.name, sha256=checksum))
+    db.add(Snapshot(id=identifier, filename=path.name))
     try:
         # Insert the referenced snapshot before updating the passage's foreign key.
         db.flush()

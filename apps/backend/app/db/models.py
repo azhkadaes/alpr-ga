@@ -62,7 +62,6 @@ class Snapshot(Base):
     __tablename__ = "snapshots"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     filename: Mapped[str] = mapped_column(String(80))
-    sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 class Passage(Base):

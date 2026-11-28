@@ -208,7 +208,7 @@ def test_republishing_a_passage_is_idempotent(system):
     passage_id = first.json()["passage_id"]
     snapshot = upload_snapshot(system, passage_id, jpeg())
     assert upload_snapshot(system, passage_id, jpeg()).json() == snapshot.json()
-    assert upload_snapshot(system, passage_id, jpeg("white")).status_code == 409
+    assert upload_snapshot(system, passage_id, jpeg("white")).json() == snapshot.json()
     payload = confirmed_plate()
     decided = send_plate(system, passage_id, payload)
     assert send_plate(system, passage_id, payload).json() == decided.json()
