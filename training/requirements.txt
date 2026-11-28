@@ -1,0 +1,5 @@
+# Install the CUDA build of torch first, matching the worker:
+#   pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+# Ultralytics is pinned to the worker's version so a trained checkpoint loads the same way there.
+ultralytics==8.4.90
+huggingface_hub==2.4.0
