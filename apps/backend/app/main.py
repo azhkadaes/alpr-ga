@@ -41,7 +41,7 @@ async def lifespan(app):
 app = FastAPI(title="Gerbang OIKN API", version="1.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True,
                    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Content-Type", "X-Device-Key", "Idempotency-Key"])
+                   allow_headers=["Content-Type", "X-Device-Key"])
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc):

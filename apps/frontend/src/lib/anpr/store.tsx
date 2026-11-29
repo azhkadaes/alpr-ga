@@ -15,7 +15,7 @@ import {
   type DeviceHealth,
   type GateCommand,
 } from "./api";
-import { normalizePlate } from "./evaluate";
+import { normalizePlate } from "./plate";
 import type { DecidedPassage, Passage, WhitelistEntry } from "./types";
 import { toast } from "sonner";
 

@@ -46,7 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAnpr } from "@/lib/anpr/store";
-import { normalizePlate } from "@/lib/anpr/evaluate";
+import { normalizePlate } from "@/lib/anpr/plate";
 import type { WhitelistEntry } from "@/lib/anpr/types";
 import { cn } from "@/lib/utils";
 
