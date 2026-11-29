@@ -762,6 +762,11 @@ the worker started; if a latency is missing, the monitor was not in front.
 On 2026-11-19 this procedure ran on this laptop and passed with both options:
 three passages, decision accuracy 100% and CER 0% each time. Passage latency was
 334, 856 and 591 ms with option B, and 523, 660 and 626 ms with option A.
+On 2026-11-29, after the move of training into this repository and migration
+`0003`, it passed again with option A: three passages, decision accuracy 100%,
+CER 0% and passage latency 389, 490 and 709 ms. A monitor window that is
+minimised or fully covered counts as hidden, so keep it visible beside the
+worker's terminal.
 
 ### 9. Trace a passage
 
