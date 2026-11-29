@@ -24,9 +24,11 @@ real passwords, device keys, RTSP credentials, and weights outside Git.
 [Switch between the clip and the NVR](#switch-between-the-clip-and-the-nvr).
 `WEBCAM_SOURCE` is an optional third, a webcam on the worker's computer; see
 [Read the laptop's webcam](#read-the-laptops-webcam).
-For local inference, place approved weights at repository-root
-`models/vehicle/best.pt` and `models/plate/best.pt`. The `models/` directory is
-ignored by Git. Worker model paths resolve relative to the repository root even
+For local inference, `scripts/setup-worker.ps1` downloads the weights to
+repository-root `models/vehicle/best.pt` and `models/plate/best.pt` at the
+revisions in [the model checkpoint register](MODEL_CHECKPOINTS.md); a computer
+without access to the private Hugging Face repository gets them copied there
+instead. The `models/` directory is ignored by Git. Worker model paths resolve relative to the repository root even
 when the worker starts from another directory.
 
 ## Containerized application
@@ -140,8 +142,10 @@ the camera.
 ## Real inference
 
 Use `scripts/setup-worker.ps1` to create the isolated `.venv-worker`, install
-the explicit GPU wheels and worker dependencies, and execute the same-process
-GPU check. A successful install or compiled-CUDA flag alone is insufficient.
+the explicit GPU wheels and worker dependencies, download the vehicle and plate
+weights that are missing from `models/`, and execute the same-process GPU check.
+Downloading the vehicle detector needs `hf auth login` or `HF_TOKEN`, because its
+repository is private. A successful install or compiled-CUDA flag alone is insufficient.
 
 The script installs this tested runtime profile:
 
@@ -162,7 +166,7 @@ Set `CCTV_SOURCE`, `VEHICLE_WEIGHTS`, `PLATE_WEIGHTS`, and a non-simulated
 `MODEL_VERSION`. Supply existing local PaddleOCR detection and recognition model
 directories through `PADDLE_DET_MODEL_DIR` and `PADDLE_REC_MODEL_DIR`. The plate
 checkpoint must be a plate detector with a class matching `PLATE_CLASS_NAMES`;
-vehicle or QR weights cannot substitute for it. The vehicle checkpoint must
+vehicle weights cannot substitute for it. The vehicle checkpoint must
 contain `mobil`, `motor`, `truk`, and `bis` classes.
 
 To provision the official pretrained OCR profile after installing worker dependencies:
@@ -653,8 +657,8 @@ alpr app.cli device --device-id controller-01 --kind gate_controller
 `apps/backend/.env` as `WORKER_API_KEY` and the gate controller's as
 `CONTROLLER_API_KEY`. Running `device` again replaces a lost key.
 
-Keep `CCTV_SOURCE=data/standin/clip.mp4` and the `MODEL_VERSION` of the stand-in
-models as `.env.example` has them.
+Keep `CCTV_SOURCE=data/standin/clip.mp4` and `MODEL_VERSION` as `.env.example`
+has them.
 
 ### 3. Set up the whitelist
 

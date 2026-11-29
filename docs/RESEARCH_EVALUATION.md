@@ -3,7 +3,7 @@
 Real-model acceptance remains pending until trained weights and labeled datasets are supplied.
 
 1. Freeze model weights, model version, dataset split, camera position, NVIDIA GPU, driver/CUDA versions, and application configuration.
-2. Run YOLO validation on the held-out test set. Record precision, recall, F1, and mAP@50; each target is at least 0.85.
+2. Run `python training/evaluate.py --weights models/vehicle/best.pt --split test --device 0` from the repository root after `python training/get_dataset.py`. Record precision, recall, F1, mAP@50 and mAP@50-95; the target for the first four is at least 0.85. Checkpoints are compared on the test split (highest mAP@50, mAP@50-95 as tie-break), so it is also the selection split. `--area-r2` adds the R² of matched box areas, an extra diagnostic the thesis does not report.
 3. On the validation split, export `ground_truth,prediction,confidence`. Evaluate candidate confidence thresholds with `python -m app.evaluation threshold validation.csv`. Choose the lowest-risk threshold that meets the research criteria, update `OCR_CONFIDENCE_THRESHOLD` in the API settings, and freeze it before test evaluation.
 4. Run `python -m app.evaluation ocr test.csv`; target CER is at most 10%.
 5. Run the system and produce the system report for that run (below); decision accuracy must be at least 90%, CER of the confirmed plates at most 10%, and every passage must be displayed within 2,000 ms.
@@ -91,7 +91,7 @@ The report follows Subbab 4.8 of the thesis and is printed in Indonesian:
    mAP@50 are not part of it.
 
 Simulation validates software contracts only. Real qualification must freeze
-both model hashes, local OCR model directories, runtime versions, camera/line
+both models' pinned revisions (`MODEL_VERSION`), local OCR model directories, runtime versions, camera/line
 configuration and held-out footage. Report ID switches, duplicate/missed
 crossings and false accepts separately from OCR accuracy. A GPU arithmetic
 check establishes runtime execution, not real-model throughput or recognition.

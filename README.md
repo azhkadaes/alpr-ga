@@ -21,6 +21,9 @@ application database in development, tests, and deployment.
 - `apps/backend/migrations`: versioned Alembic migrations
 - `apps/backend/app/tests`: unit and MySQL integration tests
 - `apps/frontend`: React, TanStack Router, and Vite dashboard
+- `training`: dataset download and preparation, YOLO11m vehicle detector
+  training and detection metrics
+- `arduino-gate`: firmware for the Arduino gate (servo and LCD)
 - `docs/WINDOWS_RUNBOOK.md`: complete Windows setup and operating commands
 - `docs/RESEARCH_EVALUATION.md`: detection, OCR, decision, and latency evaluation
 - `docs/CODING_STANDARDS.md`: the rules every change is reviewed against
@@ -128,11 +131,38 @@ Follow [the Windows runbook](docs/WINDOWS_RUNBOOK.md). The required order is:
 The API refuses to start when the database is not at the current Alembic head.
 There is no automatic schema creation or SQLite fallback.
 
-The schema is one initial migration, `apps/backend/migrations/versions/0001_initial.py`.
-Until the integration branch is merged, schema changes amend that migration
-rather than adding new ones. A database created before it existed can't be
-upgraded: back up anything worth keeping (such as whitelist entries), then drop
-and recreate the database and run `alembic upgrade head`.
+Schema changes are new Alembic revisions in `apps/backend/migrations/versions`;
+`alembic upgrade head` (the Compose `migrate` service) applies them.
+
+## Train, deploy and evaluate
+
+The three workflows run independently. Data and weights live on Hugging Face,
+not in Git; the private repositories need `hf auth login` or `HF_TOKEN`.
+
+**Train** the vehicle detector on a separate CUDA machine, not the gate laptop
+while the worker runs. Install the CUDA build of torch, then:
+
+```powershell
+python -m pip install -r training/requirements.txt
+python training/get_dataset.py
+python training/train.py --device 0
+```
+
+`get_dataset.py` downloads the prepared splits of `azhkadaes/alpr-oikn` at a
+pinned commit into `data/dataset_archive` and checks their sizes;
+`get_dataset.py --raw` downloads the raw images, which
+`training/prepare_dataset.py` turns into a prepared dataset. `train.py` runs
+the recipe of the deployed checkpoint as one 104-epoch run and writes
+`runs/<name>/weights/best.pt`.
+
+**Deploy**: `scripts/setup-worker.ps1` downloads the vehicle detector
+(`azhkadaes/alpr-oikn-vehicle`) and the plate detector at pinned revisions into
+`models/`, keeping files already there. A new checkpoint is promoted as the
+[model checkpoint register](docs/MODEL_CHECKPOINTS.md#promoting-a-new-checkpoint)
+describes.
+
+**Evaluate** detection with `training/evaluate.py` and the running system with
+`python -m app.evaluation`; see [research evaluation](docs/RESEARCH_EVALUATION.md).
 
 ## Verification
 
@@ -150,11 +180,9 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Trained vehicle and plate weights are required before real-model accuracy and
-end-to-end performance acceptance can be completed. Physical boom-gate hardware,
-model training, architecture modification, and multi-camera scaling are outside
-this prototype.
+A physical boom gate, architecture modification and multi-camera scaling are
+outside this prototype.
 
-Each model's source, hash and qualification status is in
+Each model's source, pinned revision, SHA-256 and qualification status is in
 [the model checkpoint register](docs/MODEL_CHECKPOINTS.md); the tested GPU
 runtime is in [the Windows runbook](docs/WINDOWS_RUNBOOK.md#real-inference).
