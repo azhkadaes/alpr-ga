@@ -18,7 +18,8 @@ The shared test split is from the reference dataset, not the target CCTV/NVR. Th
 
 ### Dataset
 
-- Private Hugging Face dataset repository `azhkadaes/alpr-oikn` at commit `9de5e2fcf8750b35b06e44b245e8e90a0ad0fd22`, downloaded by `training/get_dataset.py` into `data/dataset_archive`.
+- Private Hugging Face dataset repository `azhkadaes/alpr-oikn` at commit `739cace8e587cdd8b9a6098a5a5cfda9d7a0272d`, downloaded by `training/get_dataset.py` into `data/dataset_archive`. The prepared splits are unchanged since commit `9de5e2fc`, which the scores above were reproduced on; `739cace8` adds the raw images under `raw/`.
+- Raw images: `training/get_dataset.py --raw` downloads the 35,617 unmodified source images and rebuilds from them, with `raw/archive_restore_manifest.csv`, the 34,517-image `archive/` folder (mobil 13,921, motor 16,631, truk 1,730, bis 2,235) that `training/prepare_dataset.py` reads, into `data/raw/archive`.
 - Split sizes: train 15,826 images, valid 2,966, test 992; `get_dataset.py` stops if they differ.
 - The test split was used to choose the active checkpoint above, so it is no longer an independent holdout. Use the valid split to pick a checkpoint within a run.
 

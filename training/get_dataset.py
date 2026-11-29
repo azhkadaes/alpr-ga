@@ -16,7 +16,7 @@ from huggingface_hub import snapshot_download
 
 REPO = "azhkadaes/alpr-oikn"
 # The data a run used is fixed by this commit; a changed dataset is a new commit and a new pin here.
-REVISION = "9de5e2fcf8750b35b06e44b245e8e90a0ad0fd22"
+REVISION = "739cace8e587cdd8b9a6098a5a5cfda9d7a0272d"
 DATA = Path(__file__).resolve().parents[1] / "data"
 SPLIT_SIZES = {"train": 15826, "valid": 2966, "test": 992}
 CLASSES = ["mobil", "motor", "truk", "bis"]
