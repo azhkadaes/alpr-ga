@@ -539,12 +539,17 @@ stays in the old project, `D:\Apps\PlatformIO\Projects\gate-access`.
 
 When the worker reads a whitelisted plate, the API issues a gate command; the
 controller acknowledges it, sends `OPEN` to the Arduino and reports the command
-executed once the Arduino answers `GATE OPEN` (yellow light, servo to 90°,
-green light). If the Arduino does not answer within 4 s, or is unplugged, the
-command is reported failed and the gate stays closed; the controller reconnects
-on the next command. The Arduino closes the gate itself once a vehicle has come
-within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
-if no vehicle came; it never closes while something is within 15 cm.
+executed once the Arduino answers `GATE OPEN`. The firmware turns the yellow
+light on for 700 ms before moving the servo to 90° and changes to green after
+500 ms of travel. If the Arduino fails to confirm opening, the controller
+reports the command as failed.
+
+The Arduino starts the closing sequence when a vehicle has come within 10 cm
+and the sensor subsequently reads at least 15 cm. The same clearance is required
+after the 15 s timeout if no vehicle came. Before closing, the firmware turns
+the yellow light on for 700 ms and reads the sensor again. A reading below
+15 cm or a missing echo cancels the closure and restores green. With clearance,
+the firmware moves the servo to 0° and changes to red after 500 ms of travel.
 
 Every passage outcome also goes to the LCD, accepted or not: once a second the
 controller reads `GET /api/v1/gate-decisions/latest` and, for a new outcome,

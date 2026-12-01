@@ -32,13 +32,15 @@ const byte SERVO_PIN = 5;
 
 const int CLOSED_ANGLE = 90;
 const int OPEN_ANGLE = 0;
+const unsigned long YELLOW_WARNING_MS = 700UL;
+const unsigned long SERVO_TRAVEL_MS = 500UL;
 
 // A vehicle this close is at the gate; the gate closes once it is this far again.
 const float VEHICLE_AT_GATE_CM = 10.0;
 const float CLOSED_DISTANCE_CM = 15.0;
 
 // An opened gate that no vehicle reaches closes again after this long.
-const unsigned long NO_VEHICLE_TIMEOUT_MS = 15000UL;
+const unsigned long NO_VEHICLE_TIMEOUT_MS = 1500UL;
 
 const byte LCD_COLUMNS = 16;
 const unsigned long DECISION_SHOW_MS = 5000UL;
@@ -64,7 +66,7 @@ byte commandLength = 0;
 void startDisplay() {
   Wire.begin();
 #if defined(WIRE_HAS_TIMEOUT)
-  Wire.setWireTimeout(25000, true);
+  Wire.setWireTimeout(2500, true);
 #endif
   const int status = lcd.begin(LCD_COLUMNS, LCD_ROWS);
 #if defined(WIRE_HAS_TIMEOUT)
@@ -127,9 +129,9 @@ void reportGate() {
 void openGate() {
   if (!gateOpen) {
     setLights(false, true, false);
-    delay(700);
+    delay(YELLOW_WARNING_MS);
     gateServo.write(OPEN_ANGLE);
-    delay(500);
+    delay(SERVO_TRAVEL_MS);
     gateOpen = true;
     setLights(false, false, true);
   }
@@ -139,18 +141,25 @@ void openGate() {
   reportGate();
 }
 
-// Closes unless something is under the gate; returns whether it closed.
-bool closeGate() {
-  float distance = readDistanceCm();
-  if (distance < 0 || distance < CLOSED_DISTANCE_CM) return false;
+void closeGate() {
   setLights(false, true, false);
-  delay(700);
+  delay(YELLOW_WARNING_MS);
+
+  float distance = readDistanceCm();
+
+  // A vehicle can enter the sensor zone during the warning.
+  if (distance >= 0 && distance < CLOSED_DISTANCE_CM) {
+    setLights(false, false, true);
+    return;
+  }
   gateServo.write(CLOSED_ANGLE);
-  delay(500);
+  delay(SERVO_TRAVEL_MS);
+
   gateOpen = false;
+  vehicleSeen = false; 
+  
   setLights(true, false, false);
   reportGate();
-  return true;
 }
 
 // Copies at most one LCD row of text, stopping at the row separator.
@@ -220,7 +229,24 @@ void loop() {
   if (gateOpen) {
     if (distance >= 0 && distance <= VEHICLE_AT_GATE_CM) vehicleSeen = true;
     // Close once the vehicle has passed, or when none came; closeGate refuses while anything is under it.
-    if (vehicleSeen || millis() - openedAt >= NO_VEHICLE_TIMEOUT_MS) closeGate();
+    // if (distance >= CLOSED_DISTANCE_CM &&
+    //     (vehicleSeen || millis() - openedAt >= NO_VEHICLE_TIMEOUT_MS)) {
+    //   closeGate();
+    // }
+
+    // auto close 
+    bool gateAreaClear = 
+    distance < 0 || distance >= CLOSED_DISTANCE_CM;
+
+    // make sure gate area clear/vehivle passed 
+    bool vehiclePassed = vehicleSeen && gateAreaClear;
+
+    // autoclose when no vehicle pass (timeout)
+    bool timeoutReached = millis() - openedAt >= NO_VEHICLE_TIMEOUT_MS;
+  
+    if(gateAreaClear && (vehiclePassed || timeoutReached)) {
+      closeGate();
+    }
   }
   showStatus(distance);
   delay(100);
