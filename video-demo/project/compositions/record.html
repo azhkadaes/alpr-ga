@@ -1,0 +1,54 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    #s6-ui { position: absolute; left: 1056px; top: 90px; width: 672px; height: 900px; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 12px; }
+.neon { position: absolute; overflow: visible; pointer-events: none; }
+    .neon rect { fill: none; stroke-linecap: round; }
+    .neon .nb { stroke-width: 2; opacity: .95; }
+    .neon .nh { stroke-width: 3.5; stroke: #fff; }
+    #s6-cam, #s6-zoom { position: absolute; inset: 0; }
+    #s6-video { position: absolute; left: -2208px; top: 0; width: 2880px; height: 1620px; }
+    #s6-kicker { position: absolute; left: 192px; top: 360px; font: 500 24px/1 var(--mono); color: var(--accent);
+      letter-spacing: .12em; text-transform: uppercase; }
+    #s6-cap { position: absolute; left: 192px; top: 416px; width: 760px; font: 700 48px/1.15 var(--sans); color: var(--ink); }
+    #s6-note { position: absolute; left: 192px; top: 600px; width: 760px; font: 400 30px/1.35 var(--sans); color: var(--warn); }
+  </style>
+  <div id="root" data-composition-id="record" data-width="1920" data-height="1080">
+   <div id="s6-cam">
+    <div id="s6-ui">
+      <div id="s6-zoom">
+      <video id="s6-video" class="clip" src="assets/capture/gate-dashboard.mp4" muted playsinline
+        data-start="0" data-duration="4" data-media-start="122.9" data-playback-rate="0.92" data-track-index="0"></video>
+      <svg class="neon" id="s6-ns" style="left:60px;top:117px;width:555px;height:315px;filter: drop-shadow(0 0 4px #4c8dff) drop-shadow(0 0 12px #4c8dff);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100" stroke="#4c8dff"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100"/></svg>
+      </div>
+    </div>
+    <div id="s6-kicker">Access log · passage #1739</div>
+    <div id="s6-cap">Every passage stored with its snapshot, decision and latency</div>
+    <div id="s6-note">Unreadable plate → no automatic decision, flagged for manual verification</div>
+   </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    function neon(id, at, lap) {
+      tl.fromTo(`#${id}`, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+      tl.fromTo(`#${id} .nb`, { strokeDasharray: "100 100", strokeDashoffset: 100 },
+        { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+      tl.fromTo(`#${id} .nh`, { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 },
+        { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+      tl.to(`#${id} .nh`, { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    }
+    // Lands large and settles (scene 5 zooms through into it).
+    tl.set("#s6-cam", { transformOrigin: "1392px 540px" }, 0);
+    tl.fromTo("#s6-cam", { scale: 1.15, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: "expo.out" }, 0);
+    // Close-up on the stored snapshot and decision badge.
+    tl.set("#s6-zoom", { transformOrigin: "120px 160px" }, 0);
+    tl.fromTo("#s6-zoom", { scale: 1 }, { scale: 1.25, duration: 0.7, ease: "power2.inOut" }, 1.7);
+    tl.fromTo("#s6-kicker", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0.2);
+    tl.fromTo("#s6-cap", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.3);
+    tl.fromTo("#s6-note", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "none" }, 1.2);
+    neon("s6-ns", 1.9, 1.3);
+    tl.to("#s6-cam", { opacity: 0, x: -60, duration: 0.25, ease: "power2.in" }, 3.75);
+    window.__timelines["record"] = tl;
+  </script>
+</template>

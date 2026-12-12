@@ -1,0 +1,1 @@
+Change the plate in the whitelist, and the car is no longer registered at all.

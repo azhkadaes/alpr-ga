@@ -1,0 +1,84 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    #s3-cam, #s3-frame { position: absolute; inset: 0; }
+    .neon { position: absolute; overflow: visible; pointer-events: none; }
+    .neon rect { fill: none; stroke-linecap: round; }
+    .neon .nb { stroke-width: 2; opacity: .95; }
+    .neon .nh { stroke-width: 3.5; stroke: #fff; }
+    #s3-plate span { display: inline-block; white-space: pre; }
+    #s3-video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    #s3-panel { position: absolute; right: 120px; top: 300px; width: 560px; padding: 36px 40px 38px;
+      background: rgba(18,24,33,.94); border: 1px solid var(--line); border-radius: 14px; }
+    #s3-label { font: 500 22px/1 var(--mono); color: var(--mute); letter-spacing: .12em; text-transform: uppercase; }
+    #s3-plate-box { position: relative; margin-top: 22px; padding: 18px 0; border: 1px solid var(--accent);
+      border-radius: 10px; text-align: center; overflow: hidden; }
+    #s3-plate { font: 700 64px/1 var(--mono); color: var(--ink); letter-spacing: .14em; }
+    #s3-scan { position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--accent); }
+    #s3-facts { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; }
+    .s3-k { font: 400 20px/1.2 var(--sans); color: var(--mute); }
+    .s3-v { margin-top: 6px; font: 700 30px/1.1 var(--mono); color: var(--ink); }
+    #s3-note { margin-top: 26px; font: 400 26px/1.35 var(--sans); color: var(--mute); }
+    #s3-tag { position: absolute; left: 96px; bottom: 64px; font: 500 22px/1 var(--mono); color: var(--ink);
+      letter-spacing: .08em; text-transform: uppercase; padding: 10px 14px; background: rgba(10,13,18,.8); border-radius: 6px; }
+  </style>
+  <div id="root" data-composition-id="detect" data-width="1920" data-height="1080">
+    <div id="s3-cam">
+    <div id="s3-frame">
+      <video id="s3-video" class="clip" src="assets/capture/gate-annotated.mp4" muted playsinline
+        data-start="0" data-duration="9" data-media-start="8.9" data-playback-rate="0.7" data-track-index="0"></video>
+      <svg class="neon" id="s3-lock" style="left:785px;top:588px;width:288px;height:140px;filter: drop-shadow(0 0 4px #38e1ff) drop-shadow(0 0 12px #38e1ff);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="6" pathLength="100" stroke="#38e1ff"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="6" pathLength="100"/></svg>
+    </div>
+    <div id="s3-panel">
+      <div id="s3-label">Confirmed plate · #1739</div>
+      <div id="s3-plate-box"><div id="s3-plate"><span class="s3-ch">B</span><span class="s3-ch"> </span><span class="s3-ch">1</span><span class="s3-ch">6</span><span class="s3-ch">3</span><span class="s3-ch">9</span><span class="s3-ch"> </span><span class="s3-ch">T</span><span class="s3-ch">A</span><span class="s3-ch">D</span></div><div id="s3-scan"></div></div>
+      <svg class="neon" id="s3-pn" style="left:40px;top:80px;width:480px;height:100px;filter: drop-shadow(0 0 4px #4c8dff) drop-shadow(0 0 12px #4c8dff);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="10" pathLength="100" stroke="#4c8dff"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="10" pathLength="100"/></svg>
+      <div id="s3-facts">
+        <div><div class="s3-k">Matching readings</div><div class="s3-v">6 frames</div></div>
+        <div><div class="s3-k">OCR confidence</div><div class="s3-v">99%</div></div>
+      </div>
+      <div id="s3-note">Confirmed only after matching readings in several frames, at the approach line.</div>
+    </div>
+    <div id="s3-tag">System capture · ALPR worker output, 5 fps</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    function neon(id, at, lap) {
+      tl.fromTo(`#${id}`, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+      tl.fromTo(`#${id} .nb`, { strokeDasharray: "100 100", strokeDashoffset: 100 },
+        { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+      tl.fromTo(`#${id} .nh`, { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 },
+        { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+      tl.to(`#${id} .nh`, { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    }
+    // Frame transform is screen = scale * source + (x, y), origin top left.
+    // Positions of the worker's magenta OCR box were measured from gate-annotated.mp4.
+    tl.set("#s3-frame", { transformOrigin: "0 0" }, 0);
+    tl.fromTo("#s3-frame", { scale: 1.2, x: -192, y: -108 }, { scale: 1, x: 0, y: 0, duration: 0.7, ease: "expo.out" }, 0);
+    tl.to("#s3-frame", { scale: 1.35, x: -244, y: -331, duration: 1.55, ease: "power1.inOut" }, 0.7);
+    // Hard punch-in onto the OCR box (source 892,660 at 2.3 s), then track it to the line.
+    tl.fromTo("#s3-frame", { scale: 2, x: -884, y: -720 }, { x: -956, y: -824, duration: 0.56, ease: "none", immediateRender: false }, 2.3);
+    tl.to("#s3-frame", { x: -1260, y: -1000, duration: 0.43, ease: "none" }, 2.86);
+    tl.to("#s3-frame", { x: -1420, y: -1080, duration: 0.42, ease: "none" }, 3.29);
+    // Neon lock-on around the worker's OCR box. Box bounds measured from gate-annotated.mp4
+    // (magenta pixels, source px, 10 px outset); the frame's zoom carries it.
+    neon("s3-lock", 2.3, 1.2);
+    tl.fromTo("#s3-lock", { x: 0, y: 0 }, { x: 52, y: 51, duration: 0.56, ease: "none" }, 2.3);
+    tl.to("#s3-lock", { x: 168, y: 150, duration: 0.43, ease: "none" }, 2.86);
+    tl.to("#s3-lock", { x: 236, y: 208, duration: 0.42, ease: "none" }, 3.29);
+    tl.to("#s3-lock", { opacity: 0, duration: 0.2, ease: "none" }, 3.71);
+    // Pull back as the car crosses the approach line (about 3.86 s).
+    tl.to("#s3-frame", { scale: 1.08, x: -147, y: -43, duration: 0.85, ease: "power2.inOut" }, 3.71);
+    tl.fromTo("#s3-tag", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0.2);
+    tl.fromTo("#s3-panel", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.7, ease: "expo.out" }, 4.3);
+    tl.fromTo(".s3-ch", { opacity: 0 }, { opacity: 1, duration: 0.05, ease: "none", stagger: 0.045 }, 4.55);
+    tl.fromTo("#s3-scan", { x: 0, opacity: 1 }, { x: 476, opacity: 0, duration: 0.9, ease: "power1.inOut" }, 4.6);
+    neon("s3-pn", 4.55, 1.3);
+    tl.fromTo("#s3-facts", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 5.2);
+    tl.fromTo("#s3-note", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, 5.3);
+    // Whip left into the whitelist check.
+    tl.to("#s3-cam", { x: -700, opacity: 0.4, duration: 0.3, ease: "power3.in" }, 8.7);
+    window.__timelines["detect"] = tl;
+  </script>
+</template>

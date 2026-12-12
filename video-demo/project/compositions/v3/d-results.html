@@ -1,0 +1,102 @@
+<template>
+  <style>
+  @font-face { font-family: "Space Grotesk"; font-weight: 400; src: url(assets/fonts/space-grotesk-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 400; src: url(assets/fonts/dm-sans-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 500; src: url(assets/fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 500; src: url(assets/fonts/dm-sans-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 600; src: url(assets/fonts/space-grotesk-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 600; src: url(assets/fonts/dm-sans-latin-600-normal.woff2) format("woff2"); }
+  .v3 { position: absolute; inset: 0; overflow: hidden; background: #0A0D12; }
+  .v3 .shot { position: absolute; inset: 0; overflow: hidden; }
+  .v3 .cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .v3 .cam video, .v3 .cam img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .v3 .neon { position: absolute; overflow: visible; pointer-events: none; opacity: 0; }
+  .v3 .neon rect { fill: none; stroke-linecap: round; }
+  .v3 .neon .nb { stroke-width: 2.5; }
+  .v3 .neon .nh { stroke-width: 3.5; stroke: #fff; }
+  .v3 .cursor { position: absolute; left: -3px; top: -2px; width: 26px; height: 26px; opacity: 0; }
+  .v3 .cursor svg { display: block; transform-origin: 3px 2px; }
+  .v3 .ripple { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+    border: 2.5px solid #fff; opacity: 0; }
+  .v3 .cap { position: absolute; left: 64px; bottom: 104px; max-width: 860px; padding: 18px 26px 20px 24px;
+    background: rgba(10,13,18,.9); border: 1px solid #263040; border-left: 3px solid #5B8FE0; border-radius: 10px; opacity: 0; }
+  .v3 .cap .k { font: 500 21px/1.3 "JetBrains Mono", monospace; color: #5B8FE0; letter-spacing: .01em; }
+  .v3 .cap .t { font: 500 33px/1.28 "DM Sans", sans-serif; color: #E6E9EE; margin-top: 6px; }
+  .v3 .cap .t b { font-weight: 600; }
+  .v3 .tag { position: absolute; left: 64px; bottom: 40px; font: 500 20px/1 "JetBrains Mono", monospace; color: #A7AFBD;
+    letter-spacing: .06em; background: rgba(10,13,18,.8); padding: 9px 12px; border-radius: 6px; border: 1px solid #263040; }
+  .v3 .log { position: absolute; left: 64px; bottom: 104px; width: 900px; padding: 16px 22px; opacity: 0;
+    background: rgba(10,13,18,.92); border: 1px solid #263040; border-radius: 10px; font: 400 22px/1.6 "JetBrains Mono", monospace; color: #8A93A3; }
+  .v3 .log .lh { font: 500 18px/1 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: #8A93A3; margin-bottom: 10px; }
+  .v3 .log .l { white-space: nowrap; opacity: 0; }
+  .v3 .log b { font-weight: 500; color: #E6E9EE; }
+  .v3 .log .ok b { color: #22C55E; } .v3 .log .bad b { color: #EF4444; }
+  .v3 .log .note { color: #8A93A3; font-style: italic; }
+
+    #d-results-kick { position: absolute; left: 140px; top: 170px; font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: .14em; color: #5B8FE0; }
+    #d-results-head { position: absolute; left: 140px; top: 210px; font: 600 52px/1.1 "Space Grotesk", sans-serif; color: #E6E9EE; }
+    .d-results-fig { position: absolute; top: 330px; width: 520px; padding: 34px 36px; border: 1px solid #263040; border-radius: 16px; background: #121821; opacity: 0; }
+    .d-results-fig .num { font: 600 96px/1 "Space Grotesk", sans-serif; color: #E6E9EE; }
+    .d-results-fig .num small { font-size: 48px; color: #8A93A3; }
+    .d-results-fig .lab { margin-top: 18px; font: 500 28px/1.3 "DM Sans", sans-serif; color: #E6E9EE; }
+    .d-results-fig .sub { margin-top: 8px; font: 500 24px/1.3 "JetBrains Mono", monospace; color: #8A93A3; }
+    #d-results-foot { position: absolute; left: 140px; top: 640px; font: 500 22px/1.4 "JetBrains Mono", monospace; color: #8A93A3; opacity: 0; }
+    #d-results-close { position: absolute; left: 140px; top: 760px; opacity: 0; }
+    #d-results-close .a { font: 600 44px/1.2 "Space Grotesk", sans-serif; color: #E6E9EE; }
+    #d-results-close .b { margin-top: 12px; font: 500 28px/1.3 "DM Sans", sans-serif; color: #5B8FE0; }
+  </style>
+  <div id="d-results-root" data-composition-id="d-results" data-width="1920" data-height="1080">
+  <div class="v3">
+
+    <div class="shot" id="d-results-shot">
+      <div id="d-results-kick">RESULTS · SCORED TEST CLIP</div>
+      <div id="d-results-head">Every decision correct</div>
+      <div class="d-results-fig" id="d-results-f0" style="left:140px"><div class="num"><span id="d-results-n0">0</span><small> / 3</small></div><div class="lab">Access decisions correct</div><div class="sub">Diterima / Ditolak as expected</div></div>
+      <div class="d-results-fig" id="d-results-f1" style="left:700px"><div class="num"><span id="d-results-n1">0</span><small> / 3</small></div><div class="lab">Plates read exactly</div><div class="sub">CER 0%</div></div>
+      <div class="d-results-fig" id="d-results-f2" style="left:1260px"><div class="num"><span id="d-results-n2">0</span><small> ms</small></div><div class="lab">Slowest decision</div><div class="sub">Target ≤ 2,000 ms</div></div>
+      <div id="d-results-foot">Scored test clip (stand-in footage) · run of 19 Nov 2026 · prototype tested on recorded footage</div>
+      <div id="d-results-close"><div class="a">Camera-based gate access, ready for on-site validation</div><div class="b">Next: live NVR footage and on-site gate integration</div></div>
+    </div>
+  </div>
+  </div>
+  <script>
+    (function () {
+    const tl = gsap.timeline({ paused: true });
+    
+  function neon(sel, at, lap, hold) {
+    tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+    tl.fromTo(sel + " .nb", { strokeDasharray: "100 100", strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+    tl.fromTo(sel + " .nh", { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+    tl.to(sel + " .nh", { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    if (hold != null) tl.to(sel, { opacity: 0, duration: 0.25, ease: "none" }, at + hold);
+  }
+  function cap(sel, at, end) {
+    tl.fromTo(sel, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, at);
+    if (end != null) tl.to(sel, { opacity: 0, y: -8, duration: 0.22, ease: "power2.in" }, end - 0.22);
+  }
+  function camTo(sel, at, dur, s, x, y, ease) { tl.to(sel, { scale: s, x: x, y: y, duration: dur, ease: ease || "power2.inOut" }, at); }
+  function curShow(sel, at, x, y) { tl.set(sel, { x: x, y: y }, at); tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at); }
+  function curHide(sel, at) { tl.to(sel, { opacity: 0, duration: 0.2, ease: "none" }, at); }
+  function curMove(sel, at, dur, x, y) { tl.to(sel, { x: x, y: y, duration: dur, ease: "power2.inOut" }, at); }
+  function click(sel, rip, at, x, y) {
+    tl.to(sel + " svg", { scale: 0.8, duration: 0.07, ease: "power1.in" }, at - 0.07);
+    tl.to(sel + " svg", { scale: 1, duration: 0.12, ease: "power1.out" }, at);
+    tl.set(rip, { x: x, y: y }, at);
+    tl.fromTo(rip, { scale: 0.3, opacity: 0.85 }, { scale: 1.5, opacity: 0, duration: 0.45, ease: "power2.out" }, at);
+  }
+
+
+    tl.fromTo("#d-results-shot", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "none" }, 0);
+    tl.fromTo("#d-results-kick, #d-results-head", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.327, ease: "power2.out", stagger: 0.087 }, 0.218);
+    tl.fromTo(".d-results-fig", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.363, ease: "power3.out", stagger: 0.182 }, 0.582);
+    const cnt = [{ v: 0 }, { v: 0 }, { v: 0 }];
+    [[3, 1.0], [3, 1.25], [856, 1.5]].forEach(function (p, i) {
+      tl.to(cnt[i], { v: p[0], duration: 0.727, ease: "power2.out", onUpdate: function () { document.getElementById("d-results-n" + i).textContent = Math.round(cnt[i].v); } }, p[1] * 0.727);
+    });
+    tl.fromTo("#d-results-foot", { opacity: 0 }, { opacity: 1, duration: 0.363, ease: "none" }, 2.181);
+    tl.fromTo("#d-results-close", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.436, ease: "power2.out" }, 4.071);
+    tl.to("#d-results-shot", { opacity: 0, duration: 0.8, ease: "none" }, 7.2);
+    window.__timelines["d-results"] = tl;
+    })();
+  </script>
+</template>

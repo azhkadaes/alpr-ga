@@ -1,0 +1,78 @@
+{
+  "voice": "af_heart",
+  "note": "Standalone cut (storyboard v3.1). `say` is what the text-to-speech engine reads (numbers and model names spelled for speech); `text` is the caption form. `at` is the planned start in seconds; the placed start is in project/standalone.html. Base files go to voice/base-v3/, converted files to project/assets/voice-v3/.",
+  "lines": [
+    {
+      "id": "vo-1",
+      "at": 0.4,
+      "text": "Every vehicle at a controlled gate has to be identified, straight from the camera.",
+      "say": "Every vehicle at a controlled gate has to be identified, straight from the camera."
+    },
+    {
+      "id": "vo-2",
+      "at": 4.3,
+      "text": "Each frame goes through three models: YOLOv11m finds the vehicle, a second detector finds the plate, and PaddleOCR reads it.",
+      "say": "Each frame goes through three models. YOLO v eleven M finds the vehicle, a second detector finds the plate, and Paddle O C R reads it."
+    },
+    {
+      "id": "vo-3",
+      "at": 11.3,
+      "text": "This is the system's own output. It tracks the car, and confirms the plate from several matching readings as it crosses the line.",
+      "say": "This is the system's own output. It tracks the car, and confirms the plate from several matching readings as it crosses the line."
+    },
+    {
+      "id": "vo-4",
+      "at": 20.3,
+      "text": "The monitor shows each passage live: the plate, how confident the reading and detection are, how many readings matched, the registered owner, the gate command, and the latency.",
+      "say": "The monitor shows each passage live. The plate, how confident the reading and detection are, how many readings matched, the registered owner, the gate command, and the latency."
+    },
+    {
+      "id": "vo-5",
+      "at": 32.0,
+      "text": "This plate is registered and active, so access is granted, and the simulated gate controller opens.",
+      "say": "This plate is registered and active, so access is granted, and the simulated gate controller opens."
+    },
+    {
+      "id": "vo-6",
+      "at": 35.3,
+      "text": "Below, today's counters, the previous passage, system health, and recent activity.",
+      "say": "Below, today's counters, the previous passage, system health, and recent activity."
+    },
+    {
+      "id": "vo-7",
+      "at": 40.3,
+      "text": "Now the same plate is deactivated in the whitelist, and the clip runs again.",
+      "say": "Now the same plate is deactivated in the whitelist, and the clip runs again."
+    },
+    {
+      "id": "vo-8",
+      "at": 47.5,
+      "text": "It's still recognised, but inactive, so access is refused. No gate command is sent.",
+      "say": "It's still recognised, but inactive, so access is refused. No gate command is sent."
+    },
+    {
+      "id": "vo-9",
+      "at": 54.3,
+      "text": "Change the plate in the whitelist, and the car is no longer registered at all.",
+      "say": "Change the plate in the whitelist, and the car is no longer registered at all."
+    },
+    {
+      "id": "vo-10",
+      "at": 60.5,
+      "text": "Refused again.",
+      "say": "Refused again."
+    },
+    {
+      "id": "vo-11",
+      "at": 66.3,
+      "text": "Every passage is stored with its snapshot, decision and latency. When the plate readings disagree, nothing is decided automatically. It's flagged for an officer to check.",
+      "say": "Every passage is stored with its snapshot, decision and latency. When the plate readings disagree, nothing is decided automatically. It's flagged for an officer to check."
+    },
+    {
+      "id": "vo-12",
+      "at": 79.3,
+      "text": "On the scored test clip, every decision was correct, within 856 milliseconds.",
+      "say": "On the scored test clip, every decision was correct, within eight hundred fifty-six milliseconds."
+    }
+  ]
+}

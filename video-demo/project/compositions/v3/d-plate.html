@@ -1,0 +1,133 @@
+<template>
+  <style>
+  @font-face { font-family: "Space Grotesk"; font-weight: 400; src: url(assets/fonts/space-grotesk-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 400; src: url(assets/fonts/dm-sans-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 500; src: url(assets/fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 500; src: url(assets/fonts/dm-sans-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 600; src: url(assets/fonts/space-grotesk-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 600; src: url(assets/fonts/dm-sans-latin-600-normal.woff2) format("woff2"); }
+  .v3 { position: absolute; inset: 0; overflow: hidden; background: #0A0D12; }
+  .v3 .shot { position: absolute; inset: 0; overflow: hidden; }
+  .v3 .cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .v3 .cam video, .v3 .cam img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .v3 .neon { position: absolute; overflow: visible; pointer-events: none; opacity: 0; }
+  .v3 .neon rect { fill: none; stroke-linecap: round; }
+  .v3 .neon .nb { stroke-width: 2.5; }
+  .v3 .neon .nh { stroke-width: 3.5; stroke: #fff; }
+  .v3 .cursor { position: absolute; left: -3px; top: -2px; width: 26px; height: 26px; opacity: 0; }
+  .v3 .cursor svg { display: block; transform-origin: 3px 2px; }
+  .v3 .ripple { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+    border: 2.5px solid #fff; opacity: 0; }
+  .v3 .cap { position: absolute; left: 64px; bottom: 104px; max-width: 860px; padding: 18px 26px 20px 24px;
+    background: rgba(10,13,18,.9); border: 1px solid #263040; border-left: 3px solid #5B8FE0; border-radius: 10px; opacity: 0; }
+  .v3 .cap .k { font: 500 21px/1.3 "JetBrains Mono", monospace; color: #5B8FE0; letter-spacing: .01em; }
+  .v3 .cap .t { font: 500 33px/1.28 "DM Sans", sans-serif; color: #E6E9EE; margin-top: 6px; }
+  .v3 .cap .t b { font-weight: 600; }
+  .v3 .tag { position: absolute; left: 64px; bottom: 40px; font: 500 20px/1 "JetBrains Mono", monospace; color: #A7AFBD;
+    letter-spacing: .06em; background: rgba(10,13,18,.8); padding: 9px 12px; border-radius: 6px; border: 1px solid #263040; }
+  .v3 .log { position: absolute; left: 64px; bottom: 104px; width: 900px; padding: 16px 22px; opacity: 0;
+    background: rgba(10,13,18,.92); border: 1px solid #263040; border-radius: 10px; font: 400 22px/1.6 "JetBrains Mono", monospace; color: #8A93A3; }
+  .v3 .log .lh { font: 500 18px/1 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: #8A93A3; margin-bottom: 10px; }
+  .v3 .log .l { white-space: nowrap; opacity: 0; }
+  .v3 .log b { font-weight: 500; color: #E6E9EE; }
+  .v3 .log .ok b { color: #22C55E; } .v3 .log .bad b { color: #EF4444; }
+  .v3 .log .note { color: #8A93A3; font-style: italic; }
+
+    #d-plate-frame { position: absolute; left: 80px; top: 150px; width: 1280px; height: 720px; overflow: hidden; border-radius: 14px; border: 1px solid #263040; background: #000; }
+    #d-plate-pf { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+    #d-plate-pf video { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+    #d-plate-lock { left: 0; top: 0; }
+    #d-plate-kick { position: absolute; left: 80px; top: 92px; font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: .14em; color: #5B8FE0; }
+    #d-plate-panel { position: absolute; left: 1410px; top: 150px; width: 440px; }
+    #d-plate-p1 { font: 500 24px/1.3 "DM Sans", sans-serif; color: #8A93A3; opacity: 0; }
+    #d-plate-plate { margin-top: 14px; padding: 18px 0; border-radius: 12px; border: 1px solid #263040; background: #121821; text-align: center;
+      font: 700 54px/1 "JetBrains Mono", monospace; color: #E6E9EE; letter-spacing: .06em; opacity: 0; position: relative; }
+    #d-plate-plate span { opacity: 0; }
+    .d-plate-row { display: flex; justify-content: space-between; margin-top: 18px; padding-bottom: 14px; border-bottom: 1px solid #263040;
+      font: 500 26px/1.2 "DM Sans", sans-serif; color: #8A93A3; opacity: 0; }
+    .d-plate-row b { font: 600 28px/1.2 "JetBrains Mono", monospace; color: #E6E9EE; }
+    #d-plate-pn { left: -10px; top: 40px; }
+    #d-plate-t1 { position: absolute; left: 1410px; top: 690px; width: 440px; font: 500 22px/1.45 "DM Sans", sans-serif; color: #8A93A3; opacity: 0; }
+  </style>
+  <div id="d-plate-root" data-composition-id="d-plate" data-width="1920" data-height="1080">
+  <div class="v3">
+
+    <div class="shot" id="d-plate-shot">
+      <div id="d-plate-kick">REAL OUTPUT · ALPR WORKER</div>
+      <div id="d-plate-frame"><div id="d-plate-pf">
+        <video id="d-plate-v" class="clip" src="assets/capture110/annotated-run1.mp4" muted playsinline data-start="0" data-duration="6" data-media-start="13.9" data-track-index="0"></video>
+        <svg class="neon" id="d-plate-lock" width="198" height="86" style="left:-6px;top:-6px;filter:drop-shadow(0 0 3px #22D3EE) drop-shadow(0 0 10px #22D3EE);"><rect class="nb" x="1.5" y="1.5" width="195" height="83" rx="6" pathLength="100" stroke="#22D3EE"/><rect class="nh" x="1.5" y="1.5" width="195" height="83" rx="6" pathLength="100"/></svg>
+      </div></div>
+      <div id="d-plate-panel">
+        <div id="d-plate-p1">Confirmed plate · passage #1751</div>
+        <div id="d-plate-plate"><span>B</span><span>&nbsp;</span><span>1</span><span>6</span><span>3</span><span>9</span><span>&nbsp;</span><span>T</span><span>A</span><span>D</span></div>
+        <div class="d-plate-row" id="d-plate-r1">Matching readings <b>5</b></div>
+        <div class="d-plate-row" id="d-plate-r2">OCR confidence <b>99%</b></div>
+        <div class="d-plate-row" id="d-plate-r3">Detection confidence <b>77%</b></div>
+      </div>
+      <div id="d-plate-t1">Confirmed when the car crosses the yellow approach line.</div>
+      <div class="tag">TEST CLIP · phone recording at a parking gate · not live NVR &nbsp;|&nbsp; SYSTEM CAPTURE · ALPR worker output, 5 fps</div>
+    </div>
+  </div>
+  </div>
+  <script>
+    (function () {
+    const tl = gsap.timeline({ paused: true });
+    
+  function neon(sel, at, lap, hold) {
+    tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+    tl.fromTo(sel + " .nb", { strokeDasharray: "100 100", strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+    tl.fromTo(sel + " .nh", { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+    tl.to(sel + " .nh", { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    if (hold != null) tl.to(sel, { opacity: 0, duration: 0.25, ease: "none" }, at + hold);
+  }
+  function cap(sel, at, end) {
+    tl.fromTo(sel, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, at);
+    if (end != null) tl.to(sel, { opacity: 0, y: -8, duration: 0.22, ease: "power2.in" }, end - 0.22);
+  }
+  function camTo(sel, at, dur, s, x, y, ease) { tl.to(sel, { scale: s, x: x, y: y, duration: dur, ease: ease || "power2.inOut" }, at); }
+  function curShow(sel, at, x, y) { tl.set(sel, { x: x, y: y }, at); tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at); }
+  function curHide(sel, at) { tl.to(sel, { opacity: 0, duration: 0.2, ease: "none" }, at); }
+  function curMove(sel, at, dur, x, y) { tl.to(sel, { x: x, y: y, duration: dur, ease: "power2.inOut" }, at); }
+  function click(sel, rip, at, x, y) {
+    tl.to(sel + " svg", { scale: 0.8, duration: 0.07, ease: "power1.in" }, at - 0.07);
+    tl.to(sel + " svg", { scale: 1, duration: 0.12, ease: "power1.out" }, at);
+    tl.set(rip, { x: x, y: y }, at);
+    tl.fromTo(rip, { scale: 0.3, opacity: 0.85 }, { scale: 1.5, opacity: 0, duration: 0.45, ease: "power2.out" }, at);
+  }
+
+
+    tl.fromTo("#d-plate-shot", { scale: 1.12, opacity: 0, filter: "blur(10px)" }, { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.6, ease: "expo.out" }, 0);
+    tl.fromTo("#d-plate-kick", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0.2);
+    tl.set("#d-plate-lock", { x: 500, y: 375 }, 0);
+    tl.to("#d-plate-lock", { x: 500, y: 375, duration: 0.4, ease: "none" }, 0);
+    tl.to("#d-plate-lock", { x: 507.5, y: 382.5, duration: 0.6, ease: "none" }, 0.4);
+    tl.to("#d-plate-lock", { x: 515, y: 390, duration: 0.4, ease: "none" }, 1);
+    tl.to("#d-plate-lock", { x: 525, y: 400, duration: 0.4, ease: "none" }, 1.4);
+    tl.to("#d-plate-lock", { x: 557.5, y: 432.5, duration: 0.6, ease: "none" }, 1.8);
+    tl.to("#d-plate-lock", { x: 590, y: 457.5, duration: 0.4, ease: "none" }, 2.4);
+    tl.to("#d-plate-lock", { x: 625, y: 485, duration: 0.4, ease: "none" }, 2.8);
+    tl.to("#d-plate-lock", { x: 662.5, y: 515, duration: 0.4, ease: "none" }, 3.2);
+    tl.to("#d-plate-lock", { x: 715, y: 552.5, duration: 0.4, ease: "none" }, 3.6);
+    tl.fromTo("#d-plate-pf", { scale: 1 }, { scale: 1.06, x: -38, y: -22, duration: 0.5, ease: "none" }, 0);
+    tl.to("#d-plate-pf", { scale: 2, x: -561, y: -485, duration: 0.22, ease: "power4.out" }, 0.6);
+    neon("#d-plate-lock", 0.7, 1.2);
+    tl.to("#d-plate-pf", { x: -561, y: -485, duration: 0.18, ease: "none" }, 0.82);
+    tl.to("#d-plate-pf", { x: -576, y: -500, duration: 0.4, ease: "none" }, 1);
+    tl.to("#d-plate-pf", { x: -596, y: -520, duration: 0.4, ease: "none" }, 1.4);
+    tl.to("#d-plate-pf", { x: -661, y: -585, duration: 0.6, ease: "none" }, 1.8);
+    tl.to("#d-plate-pf", { x: -726, y: -635, duration: 0.4, ease: "none" }, 2.4);
+    tl.to("#d-plate-pf", { x: -796, y: -690, duration: 0.4, ease: "none" }, 2.8);
+    tl.to("#d-plate-pf", { x: -871, y: -720, duration: 0.4, ease: "none" }, 3.2);
+    tl.to("#d-plate-pf", { scale: 1, x: 0, y: 0, duration: 0.7, ease: "power3.inOut" }, 3.9);
+    tl.to("#d-plate-lock", { opacity: 0, duration: 0.2, ease: "none" }, 4.1);
+    tl.fromTo("#d-plate-p1", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 4.2);
+    tl.fromTo("#d-plate-plate", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "none" }, 4.3);
+    tl.fromTo("#d-plate-plate span", { opacity: 0 }, { opacity: 1, duration: 0.01, ease: "none", stagger: 0.05 }, 4.4);
+    tl.fromTo(".d-plate-row", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out", stagger: 0.18 }, 4.9);
+    tl.fromTo("#d-plate-t1", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 5);
+    tl.to("#d-plate-shot", { x: -1100, filter: "blur(14px)", duration: 0.35, ease: "power3.in" }, 5.65);
+    window.__timelines["d-plate"] = tl;
+    })();
+  </script>
+</template>

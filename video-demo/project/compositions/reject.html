@@ -1,0 +1,108 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    .s5-mon { position: absolute; left: 140px; top: 48px; width: 1641px; height: 778px; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 12px; }
+.neon { position: absolute; overflow: visible; pointer-events: none; }
+    .neon rect { fill: none; stroke-linecap: round; }
+    .neon .nb { stroke-width: 2; opacity: .95; }
+    .neon .nh { stroke-width: 3.5; stroke: #fff; }
+    #s5-cam, .s5-zoom, #s5-dip { position: absolute; inset: 0; }
+    #s5-dip { background: #000; opacity: 0; }
+    .s5-mon video { position: absolute; left: -244px; top: -88px; width: 1920px; height: 1080px; }
+    .s5-log { position: absolute; left: 140px; top: 846px; width: 1130px; }
+    .s5-log-head { font: 500 20px/1 var(--mono); color: var(--mute); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
+    .s5-l { font: 400 24px/1.55 var(--mono); color: var(--mute); white-space: nowrap; }
+    .s5-l b { color: var(--ink); font-weight: 500; }
+    .s5-l b.s5-no { color: var(--bad); }
+    .s5-decision { position: absolute; left: 1290px; top: 862px; width: 491px; }
+    .s5-dec-1 { font: 700 34px/1.2 var(--sans); color: var(--ink); }
+    .s5-dec-1 span { color: var(--bad); }
+    .s5-dec-2 { margin-top: 12px; font: 400 26px/1.35 var(--sans); color: var(--mute); }
+    #s5-tag { position: absolute; left: 160px; top: 68px; font: 500 22px/1 var(--mono); color: var(--ink);
+      letter-spacing: .08em; text-transform: uppercase; padding: 10px 14px; background: rgba(10,13,18,.85); border-radius: 6px; }
+  </style>
+  <div id="root" data-composition-id="reject" data-width="1920" data-height="1080">
+   <div id="s5-cam">
+    <div class="s5-mon" id="s5-mon-a">
+      <div class="s5-zoom" id="s5-zoom-a">
+      <video id="s5-video-a" class="clip" src="assets/capture/standin-dashboard.mp4" muted playsinline
+        data-start="0" data-duration="4" data-media-start="38.6" data-track-index="0"></video>
+        <svg class="neon" id="s5-na" style="left:1283px;top:284px;width:360px;height:94px;filter: drop-shadow(0 0 4px #ef4444) drop-shadow(0 0 12px #ef4444);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100" stroke="#ef4444"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100"/></svg>
+      </div>
+    </div>
+    <div class="s5-mon" id="s5-mon-b">
+      <div class="s5-zoom" id="s5-zoom-b">
+      <video id="s5-video-b" class="clip" src="assets/capture/standin-dashboard.mp4" muted playsinline
+        data-start="4" data-duration="5" data-media-start="46.6" data-track-index="0"></video>
+        <svg class="neon" id="s5-nb" style="left:1283px;top:284px;width:360px;height:94px;filter: drop-shadow(0 0 4px #ef4444) drop-shadow(0 0 12px #ef4444);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100" stroke="#ef4444"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100"/></svg>
+      </div>
+    </div>
+    <div id="s5-tag">Stand-in test clip (Pexels) · live dashboard capture</div>
+
+    <div class="s5-log" id="s5-log-a">
+      <div class="s5-log-head">Worker and gate controller log · passage #1742</div>
+      <div class="s5-l" id="s5-a1">00:13:30.563 POST /api/v1/passages <b>201 Created</b></div>
+      <div class="s5-l" id="s5-a2">00:13:30.832 POST /api/v1/passages/1742/confirmed-plate <b>200 OK</b></div>
+      <div class="s5-l" id="s5-a3">00:13:31.628 SIMULATED display: B 2082 TKE / <b class="s5-no">DITOLAK</b> · no gate command</div>
+    </div>
+    <div class="s5-decision" id="s5-dec-a">
+      <div class="s5-dec-1">Not registered → <span>Rejected</span></div>
+      <div class="s5-dec-2">B 2082 TKE is not in the whitelist</div>
+    </div>
+
+    <div class="s5-log" id="s5-log-b">
+      <div class="s5-log-head">Worker and gate controller log · passage #1743</div>
+      <div class="s5-l" id="s5-b1">00:13:40.442 POST /api/v1/passages <b>201 Created</b></div>
+      <div class="s5-l" id="s5-b2">00:13:40.615 POST /api/v1/passages/1743/confirmed-plate <b>200 OK</b></div>
+      <div class="s5-l" id="s5-b3">00:13:41.309 SIMULATED display: B1134 RFW / <b class="s5-no">DITOLAK</b> · no gate command</div>
+    </div>
+    <div class="s5-decision" id="s5-dec-b">
+      <div class="s5-dec-1">Registered but inactive → <span>Rejected</span></div>
+      <div class="s5-dec-2">B 1134 RFW is deactivated</div>
+    </div>
+    <div id="s5-dip"></div>
+   </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    function neon(id, at, lap) {
+      tl.fromTo(`#${id}`, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+      tl.fromTo(`#${id} .nb`, { strokeDasharray: "100 100", strokeDashoffset: 100 },
+        { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+      tl.fromTo(`#${id} .nh`, { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 },
+        { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+      tl.to(`#${id} .nh`, { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    }
+    // Lands from below (scene 4 leaves upwards).
+    tl.fromTo("#s5-cam", { y: 600 }, { y: 0, duration: 0.5, ease: "power3.out" }, 0);
+    // Same dashboard layout as scene 4: push onto the current-passage card as it turns to "Akses Ditolak".
+    tl.set([".s5-zoom"], { transformOrigin: "0 0" }, 0);
+    tl.fromTo("#s5-zoom-a", { scale: 1, x: 0, y: 0 }, { scale: 1.8, x: -1330, y: 50, duration: 0.65, ease: "power2.inOut" }, 0.9);
+    tl.fromTo("#s5-tag", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0.3);
+    // Passage #1742: dashboard shows "Membaca" at 1.2 s and Ditolak at 1.6 s of this shot.
+    tl.fromTo("#s5-log-a .s5-log-head", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0.6);
+    tl.fromTo("#s5-a1", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 1.15);
+    tl.fromTo("#s5-a2", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 1.4);
+    tl.fromTo("#s5-dec-a", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 1.6);
+    tl.fromTo("#s5-a3", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 2.2);
+    tl.to(["#s5-log-a", "#s5-dec-a"], { opacity: 0, duration: 0.3, ease: "none" }, 3.8);
+    // Passage #1743: Ditolak at 3.0 s into the second shot.
+    neon("s5-na", 1.65, 1.3);
+    // Dip cut to the second passage.
+    tl.fromTo("#s5-dip", { opacity: 0 }, { opacity: 0.45, duration: 0.1, ease: "none" }, 3.9);
+    tl.set("#s5-dip", { opacity: 0 }, 4.0);
+    tl.fromTo("#s5-mon-b", { opacity: 0 }, { opacity: 1, duration: 0.03, ease: "none" }, 3.98);
+    tl.fromTo("#s5-zoom-b", { scale: 1, x: 0, y: 0 }, { scale: 1.8, x: -1330, y: 50, duration: 0.65, ease: "power2.inOut" }, 6.3);
+    tl.fromTo("#s5-log-b .s5-log-head", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 4.3);
+    tl.fromTo("#s5-b1", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 6.6);
+    tl.fromTo("#s5-b2", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 6.8);
+    tl.fromTo("#s5-dec-b", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 7.0);
+    tl.fromTo("#s5-b3", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 7.5);
+    neon("s5-nb", 7.05, 1.3);
+    // Zoom through the card into the access log.
+    tl.to(["#s5-log-b", "#s5-dec-b", "#s5-tag"], { opacity: 0, duration: 0.2, ease: "power2.in" }, 8.5);
+    tl.to("#s5-zoom-b", { scale: 2.6, x: -2499, y: -97, duration: 0.4, ease: "power3.in" }, 8.6);
+    window.__timelines["reject"] = tl;
+  </script>
+</template>

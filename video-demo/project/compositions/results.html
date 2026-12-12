@@ -1,0 +1,38 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    #s7-head { position: absolute; left: 192px; top: 220px; font: 500 24px/1 var(--mono); color: var(--accent);
+      letter-spacing: .12em; text-transform: uppercase; }
+    #s7-grid { position: absolute; left: 192px; right: 192px; top: 290px; display: grid;
+      grid-template-columns: repeat(3, 1fr); gap: 48px; }
+    .s7-cell { border-top: 1px solid var(--line); padding-top: 28px; }
+    .s7-num { font: 700 104px/1 var(--mono); color: var(--ink); letter-spacing: -.02em; }
+    .s7-lab { margin-top: 18px; font: 400 28px/1.3 var(--sans); color: var(--mute); }
+    #s7-foot { position: absolute; left: 192px; top: 620px; font: 400 26px/1.4 var(--mono); color: var(--mute); }
+    #s7-close { position: absolute; left: 192px; top: 760px; font: 700 44px/1.2 var(--sans); color: var(--ink); }
+    #s7-next { position: absolute; left: 192px; top: 830px; font: 400 30px/1.3 var(--sans); color: var(--mute); }
+  </style>
+  <div id="root" data-composition-id="results" data-width="1920" data-height="1080">
+    <div id="s7-head">Scored test clip · run of 19 Nov 2026</div>
+    <div id="s7-grid">
+      <div class="s7-cell" id="s7-c1"><div class="s7-num">3 / 3</div><div class="s7-lab">access decisions correct</div></div>
+      <div class="s7-cell" id="s7-c2"><div class="s7-num">3 / 3</div><div class="s7-lab">plates read exactly · CER 0%</div></div>
+      <div class="s7-cell" id="s7-c3"><div class="s7-num">856 ms</div><div class="s7-lab">slowest decision on screen · target ≤ 2,000 ms</div></div>
+    </div>
+    <div id="s7-foot">Prototype tested on recorded footage</div>
+    <div id="s7-close">Camera-based gate access, ready for on-site validation</div>
+    <div id="s7-next">Next: live NVR footage and on-site gate integration</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#s7-head", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0.1);
+    ["#s7-c1", "#s7-c2", "#s7-c3"].forEach((id, i) => {
+      tl.fromTo(id, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.3 + i * 0.35);
+    });
+    tl.fromTo("#s7-foot", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 1.3);
+    tl.fromTo("#s7-close", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 1.6);
+    tl.fromTo("#s7-next", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "none" }, 1.95);
+    tl.to("#root", { opacity: 0, duration: 0.5, ease: "none" }, 5.45);
+    window.__timelines["results"] = tl;
+  </script>
+</template>

@@ -1,0 +1,151 @@
+<template>
+  <style>
+  @font-face { font-family: "Space Grotesk"; font-weight: 400; src: url(assets/fonts/space-grotesk-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 400; src: url(assets/fonts/dm-sans-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 500; src: url(assets/fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 500; src: url(assets/fonts/dm-sans-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Space Grotesk"; font-weight: 600; src: url(assets/fonts/space-grotesk-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "DM Sans"; font-weight: 600; src: url(assets/fonts/dm-sans-latin-600-normal.woff2) format("woff2"); }
+  .v3 { position: absolute; inset: 0; overflow: hidden; background: #0A0D12; }
+  .v3 .shot { position: absolute; inset: 0; overflow: hidden; }
+  .v3 .cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .v3 .cam video, .v3 .cam img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .v3 .neon { position: absolute; overflow: visible; pointer-events: none; opacity: 0; }
+  .v3 .neon rect { fill: none; stroke-linecap: round; }
+  .v3 .neon .nb { stroke-width: 2.5; }
+  .v3 .neon .nh { stroke-width: 3.5; stroke: #fff; }
+  .v3 .cursor { position: absolute; left: -3px; top: -2px; width: 26px; height: 26px; opacity: 0; }
+  .v3 .cursor svg { display: block; transform-origin: 3px 2px; }
+  .v3 .ripple { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+    border: 2.5px solid #fff; opacity: 0; }
+  .v3 .cap { position: absolute; left: 64px; bottom: 104px; max-width: 860px; padding: 18px 26px 20px 24px;
+    background: rgba(10,13,18,.9); border: 1px solid #263040; border-left: 3px solid #5B8FE0; border-radius: 10px; opacity: 0; }
+  .v3 .cap .k { font: 500 21px/1.3 "JetBrains Mono", monospace; color: #5B8FE0; letter-spacing: .01em; }
+  .v3 .cap .t { font: 500 33px/1.28 "DM Sans", sans-serif; color: #E6E9EE; margin-top: 6px; }
+  .v3 .cap .t b { font-weight: 600; }
+  .v3 .tag { position: absolute; left: 64px; bottom: 40px; font: 500 20px/1 "JetBrains Mono", monospace; color: #A7AFBD;
+    letter-spacing: .06em; background: rgba(10,13,18,.8); padding: 9px 12px; border-radius: 6px; border: 1px solid #263040; }
+  .v3 .log { position: absolute; left: 64px; bottom: 104px; width: 900px; padding: 16px 22px; opacity: 0;
+    background: rgba(10,13,18,.92); border: 1px solid #263040; border-radius: 10px; font: 400 22px/1.6 "JetBrains Mono", monospace; color: #8A93A3; }
+  .v3 .log .lh { font: 500 18px/1 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: #8A93A3; margin-bottom: 10px; }
+  .v3 .log .l { white-space: nowrap; opacity: 0; }
+  .v3 .log b { font-weight: 500; color: #E6E9EE; }
+  .v3 .log .ok b { color: #22C55E; } .v3 .log .bad b { color: #EF4444; }
+  .v3 .log .note { color: #8A93A3; font-style: italic; }
+#s-tour-log { bottom: 104px; }
+  </style>
+  <div id="s-tour-root" data-composition-id="s-tour" data-width="1920" data-height="1080">
+  <div class="v3">
+
+    <div class="shot" id="s-tour-shot">
+      <div class="cam" id="s-tour-cam">
+        <video id="s-tour-v0" class="clip" src="assets/capture110/dashboard.mp4" muted playsinline data-start="0" data-duration="3.4" data-media-start="21.8" data-track-index="0"></video>
+        <video id="s-tour-v1" class="clip" src="assets/capture110/dashboard.mp4" muted playsinline data-start="3.4" data-duration="14.5" data-media-start="25.2" data-playback-rate="0.36" data-track-index="0"></video>
+        <video id="s-tour-v2" class="clip" src="assets/capture110/dashboard.mp4" muted playsinline data-start="17.9" data-duration="2.7" data-media-start="30.2" data-track-index="0"></video>
+        <video id="s-tour-v3" class="clip" src="assets/capture110/dashboard.mp4" muted playsinline data-start="20.6" data-duration="3" data-media-start="33.1" data-playback-rate="0.17" data-track-index="0"></video>
+        <video id="s-tour-v4" class="clip" src="assets/capture110/dashboard.mp4" muted playsinline data-start="23.6" data-duration="1.8" data-media-start="33.7" data-track-index="0"></video>
+        <svg class="neon" id="s-tour-n0" width="1140" height="720" style="left:290px;top:102px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="1137" height="717" rx="9" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="1137" height="717" rx="9" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n1" width="412" height="67" style="left:1455px;top:175px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="409" height="64" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="409" height="64" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n2" width="428" height="52" style="left:1448px;top:246px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="425" height="49" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="425" height="49" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n3" width="208" height="52" style="left:1448px;top:296px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n4" width="208" height="52" style="left:1448px;top:346px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n5" width="208" height="52" style="left:1658px;top:296px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="205" height="49" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n6" width="428" height="82" style="left:1448px;top:346px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="425" height="79" rx="6" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="425" height="79" rx="6" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n7" width="447" height="122" style="left:1438px;top:446px;filter:drop-shadow(0 0 3px #22C55E) drop-shadow(0 0 10px #22C55E);"><rect class="nb" x="1.5" y="1.5" width="444" height="119" rx="9" pathLength="100" stroke="#22C55E"/><rect class="nh" x="1.5" y="1.5" width="444" height="119" rx="9" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n8" width="1594" height="143" style="left:290px;top:229px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="1591" height="140" rx="9" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="1591" height="140" rx="9" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n9" width="526" height="637" style="left:290px;top:381px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="523" height="634" rx="9" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="523" height="634" rx="9" pathLength="100"/></svg>
+        <svg class="neon" id="s-tour-n10" width="526" height="680" style="left:1358px;top:381px;filter:drop-shadow(0 0 3px #5B8FE0) drop-shadow(0 0 10px #5B8FE0);"><rect class="nb" x="1.5" y="1.5" width="523" height="677" rx="9" pathLength="100" stroke="#5B8FE0"/><rect class="nh" x="1.5" y="1.5" width="523" height="677" rx="9" pathLength="100"/></svg>
+      <div class="ripple" id="s-tour-rip"></div>
+      <div class="cursor" id="s-tour-cur"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.2 L11.8 24 L15 22.6 L11.5 15 L18.6 15 Z" fill="#fff" stroke="#0A0D12" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+      </div>
+      <div class="cap" id="s-tour-c0" style="left:64px;bottom:104px;"><div class="k">Video kamera langsung</div><div class="t">Live camera view · approach line and tracked vehicle</div></div>
+      <div class="cap" id="s-tour-c1" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">Perlintasan saat ini · B 1639 TAD</div><div class="t">Current passage · the confirmed plate</div></div>
+      <div class="cap" id="s-tour-c2" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">OCR · Deteksi</div><div class="t">Reading and detection confidence</div></div>
+      <div class="cap" id="s-tour-c3" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">Pembacaan cocok · 6 frame</div><div class="t">Matching readings before the plate is confirmed</div></div>
+      <div class="cap" id="s-tour-c4" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">Pemilik terdaftar</div><div class="t">Owner from the whitelist</div></div>
+      <div class="cap" id="s-tour-c5" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">Eksekusi gerbang · Dilaksanakan</div><div class="t">Gate command status</div></div>
+      <div class="cap" id="s-tour-c6" style="left:64px;bottom:auto;top:330px;max-width:720px;"><div class="k">Latensi perlintasan · Diperbarui</div><div class="t">Time from line crossing to decision · last update</div></div>
+      <div class="cap" id="s-tour-c7" style="left:64px;bottom:auto;top:150px;max-width:760px;"><div class="k">Keputusan akses · Akses Diterima</div><div class="t">Registered and active → <b style="color:#22C55E">Diterima</b></div></div>
+      <div class="cap" id="s-tour-c8" style="left:64px;bottom:auto;top:470px;max-width:780px;"><div class="k">Perlintasan hari ini · Akses ditolak · Latensi</div><div class="t">Live counters for today</div></div>
+      <div class="cap" id="s-tour-c9" style="left:860px;bottom:auto;top:560px;max-width:620px;"><div class="k">Perlintasan sebelumnya · #1750</div><div class="t">Previous passage, kept while the next one is read</div></div>
+      <div class="cap" id="s-tour-c10" style="left:64px;bottom:auto;top:720px;max-width:760px;"><div class="k">Kesehatan Sistem · Aktivitas Terkini</div><div class="t">Worker status · earlier passages and decisions</div></div>
+      <div class="log" id="s-tour-log" style="left:64px;bottom:104px;"><div class="lh">Worker and gate controller log · passage 1750</div><div class="l " id="s-tour-l0">03:38:34.551 POST /api/v1/passages/1750/snapshot <b>201 Created</b></div><div class="l " id="s-tour-l1">03:38:34.566 POST /api/v1/passages/1750/confirmed-plate <b>200 OK</b></div><div class="l ok" id="s-tour-l2">03:38:35.539 SIMULATED display: <b>B 1639 TAD / DITERIMA</b></div><div class="l ok" id="s-tour-l3">03:38:35.621 <b>SIMULATED opening for passage 1750</b></div></div>
+      <div class="tag">LIVE DASHBOARD CAPTURE · 110% zoom</div>
+    </div>
+  </div>
+  </div>
+  <script>
+    (function () {
+    const tl = gsap.timeline({ paused: true });
+    
+  function neon(sel, at, lap, hold) {
+    tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+    tl.fromTo(sel + " .nb", { strokeDasharray: "100 100", strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+    tl.fromTo(sel + " .nh", { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+    tl.to(sel + " .nh", { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    if (hold != null) tl.to(sel, { opacity: 0, duration: 0.25, ease: "none" }, at + hold);
+  }
+  function cap(sel, at, end) {
+    tl.fromTo(sel, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, at);
+    if (end != null) tl.to(sel, { opacity: 0, y: -8, duration: 0.22, ease: "power2.in" }, end - 0.22);
+  }
+  function camTo(sel, at, dur, s, x, y, ease) { tl.to(sel, { scale: s, x: x, y: y, duration: dur, ease: ease || "power2.inOut" }, at); }
+  function curShow(sel, at, x, y) { tl.set(sel, { x: x, y: y }, at); tl.fromTo(sel, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: "none" }, at); }
+  function curHide(sel, at) { tl.to(sel, { opacity: 0, duration: 0.2, ease: "none" }, at); }
+  function curMove(sel, at, dur, x, y) { tl.to(sel, { x: x, y: y, duration: dur, ease: "power2.inOut" }, at); }
+  function click(sel, rip, at, x, y) {
+    tl.to(sel + " svg", { scale: 0.8, duration: 0.07, ease: "power1.in" }, at - 0.07);
+    tl.to(sel + " svg", { scale: 1, duration: 0.12, ease: "power1.out" }, at);
+    tl.set(rip, { x: x, y: y }, at);
+    tl.fromTo(rip, { scale: 0.3, opacity: 0.85 }, { scale: 1.5, opacity: 0, duration: 0.45, ease: "power2.out" }, at);
+  }
+
+
+    tl.fromTo("#s-tour-shot", { x: 1100, filter: "blur(14px)" }, { x: 0, filter: "blur(0px)", duration: 0.45, ease: "power3.out" }, 0);
+    tl.set("#s-tour-cam", { scale: 1, x: 0, y: 0 }, 0);
+    tl.set("#s-tour-cam", { scale: 1.08, x: -29, y: 0 }, 0);
+    camTo("#s-tour-cam", 3.25, 0.6, 2.05, -2016, 0);
+    camTo("#s-tour-cam", 4.25, 0.6, 2.05, -2016, 0);
+    camTo("#s-tour-cam", 5.65, 0.6, 2.05, -1822, -100);
+    camTo("#s-tour-cam", 7.05, 0.6, 2.05, -1822, -203);
+    camTo("#s-tour-cam", 8.15, 0.6, 2.05, -2016, -100);
+    camTo("#s-tour-cam", 9.35, 0.6, 2.05, -2016, -233);
+    camTo("#s-tour-cam", 11.1, 0.6, 1.75, -1440, -116);
+    camTo("#s-tour-cam", 17.75, 0.5, 1, 0, 0);
+    neon("#s-tour-n0", 0.5, 1.4, 3.1);
+    neon("#s-tour-n1", 3.6, 0.9, 0.95);
+    neon("#s-tour-n2", 4.6, 0.9, 1.35);
+    neon("#s-tour-n3", 6, 0.9, 1.35);
+    neon("#s-tour-n4", 7.4, 0.9, 1.05);
+    neon("#s-tour-n5", 8.5, 0.9, 1.15);
+    neon("#s-tour-n6", 9.7, 0.9, 1.65);
+    neon("#s-tour-n7", 11.5, 1.3, 6.2);
+    neon("#s-tour-n8", 19.5, 1, 1.75);
+    neon("#s-tour-n9", 21.3, 1, 2.25);
+    neon("#s-tour-n10", 23.6, 1, 1.15);
+    cap("#s-tour-c0", 0.5, 3.4);
+    cap("#s-tour-c1", 3.6, 4.6);
+    cap("#s-tour-c2", 4.6, 6);
+    cap("#s-tour-c3", 6, 7.4);
+    cap("#s-tour-c4", 7.4, 8.5);
+    cap("#s-tour-c5", 8.5, 9.7);
+    cap("#s-tour-c6", 9.7, 11.4);
+    cap("#s-tour-c7", 11.5, 17.8);
+    cap("#s-tour-c8", 19.5, 21.3);
+    cap("#s-tour-c9", 21.3, 23.6);
+    cap("#s-tour-c10", 23.6, 24.8);
+    curShow("#s-tour-cur", 17.95, 1120, 760);
+    curMove("#s-tour-cur", 18.15, 1.9, 1120, 790);
+    curMove("#s-tour-cur", 24.1, 0.8, 135, 307);
+    click("#s-tour-cur", "#s-tour-rip", 25, 135, 307);
+    tl.fromTo("#s-tour-log", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 12.4);
+    tl.fromTo("#s-tour-l0", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 12.65);
+    tl.fromTo("#s-tour-l1", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 12.665);
+    tl.fromTo("#s-tour-l2", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 13.64);
+    tl.fromTo("#s-tour-l3", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 13.72);
+    tl.to("#s-tour-log", { opacity: 0, duration: 0.25, ease: "none" }, 17.55);
+    tl.to("#s-tour-shot", { scale: 1.03, opacity: 0, duration: 0.25, ease: "power2.in" }, 25.15);
+    window.__timelines["s-tour"] = tl;
+    })();
+  </script>
+</template>

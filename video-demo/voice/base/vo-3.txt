@@ -1,0 +1,1 @@
+This is the system's own output. It tracks the car, and confirms the plate from several matching readings as it crosses the line.
