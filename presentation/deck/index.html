@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Thesis Defense · ALPR for Vehicle Access Automation at OIKN</title>
+<link rel="stylesheet" href="deck.css">
+</head>
+<body>
+
+<nav class="toolbar" aria-label="Deck controls">
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <span id="counter">1 / 17</span>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <span class="sep"></span>
+  <a href="sidang-deck.pdf" download>Download PDF</a>
+  <a href="sidang-deck.pptx" download>Download PPTX</a>
+</nav>
+
+<main id="deck">
+
+<!-- 01 COVER -->
+<section class="slide cover" data-n="1">
+  <div class="cover-text">
+    <p class="label">Final Thesis Defense 2026</p>
+    <div class="chips"><span>YOLOv11</span><span>PaddleOCR</span><span>Vehicle Access Automation</span></div>
+    <h1>Implementation of <em>Automatic License Plate Recognition (ALPR)</em> Using YOLOv11 and Optical Character Recognition for Automated Vehicle Access at the Nusantara Capital City Authority</h1>
+    <div class="byline">
+      <strong>Dahayu Azhka Daeshawnda</strong>
+      <span>10231027 · Information Systems · Institut Teknologi Kalimantan</span>
+    </div>
+  </div>
+  <figure class="cover-shot">
+    <img src="img/test-clip-cover.jpg" alt="Recorded test clip: a white car with plate B 1639 TAD approaching the gate post">
+    <figcaption><span class="dot ok"></span>Recorded test clip · B 1639 TAD</figcaption>
+  </figure>
+  <p class="cover-corner">Sidang Tugas Akhir</p>
+</section>
+
+<!-- 02 BACKGROUND -->
+<section class="slide" data-n="2">
+  <p class="label">Background</p>
+  <h2>Gate access depends on a physical card, while the CCTV is <em>already there</em></h2>
+  <div class="grid g-12 mt-l">
+    <div class="span-7 grid g-3">
+      <article class="card"><p class="label sm">Identity</p><h3>RFID card</h3><p>The only official identity of an employee vehicle at the office gate.</p></article>
+      <article class="card"><p class="label sm">Access point</p><h3>Boom gate</h3><p>Opens only after the card is tapped on the RFID reader.</p></article>
+      <article class="card"><p class="label sm">Other device</p><h3>Gate CCTV</h3><p>Installed, but used only for surveillance and recording.</p></article>
+    </div>
+    <article class="card accent span-5">
+      <p class="label sm">Opportunity</p>
+      <div class="today-potential">
+        <ul><li>Watches the gate area</li><li>Records incidents</li><li>Not linked to access decisions</li></ul>
+        <span class="arrow">→</span>
+        <ul class="strong"><li>Reads the license plate</li><li>Checks it against registered vehicles</li><li>Automates the access decision</li></ul>
+      </div>
+    </article>
+  </div>
+  <blockquote class="quote">Verification relies on a <em>physical card</em>, while the existing camera <em>is not used for access</em>.</blockquote>
+  <footer></footer>
+</section>
+
+<!-- 03 RESEARCH GAP -->
+<section class="slide" data-n="3">
+  <p class="label">Research gap</p>
+  <h2>The technology is mature, but it <em>stops at model performance</em></h2>
+  <table class="tbl gap mt-l">
+    <thead><tr><th></th><th>Nafis et al. (2025)</th><th>Armantya et al. (2025)</th><th class="hl">This work</th></tr></thead>
+    <tbody>
+      <tr><td>Detection + OCR</td><td>YOLOv11 + PaddleOCR</td><td>YOLOv11 + PaddleOCR</td><td class="hl">YOLOv11 + PaddleOCR</td></tr>
+      <tr><td>Reported results</td><td>Detection 98% · OCR 97%</td><td>mAP@50 0.883</td><td class="hl"><strong>Model and system</strong> metrics</td></tr>
+      <tr><td>Whitelist verification</td><td class="no">—</td><td class="no">—</td><td class="hl yes">✓</td></tr>
+      <tr><td>Automatic accept / reject</td><td class="no">—</td><td class="no">—</td><td class="hl yes">✓</td></tr>
+      <tr><td>Decision sent to the gate</td><td class="no">—</td><td class="no">—</td><td class="hl yes">✓</td></tr>
+    </tbody>
+  </table>
+  <footer></footer>
+</section>
+
+<!-- 04 RQ <-> OBJECTIVES -->
+<section class="slide" data-n="4">
+  <p class="label">Research questions &amp; objectives</p>
+  <h2>Two questions, two evaluations</h2>
+  <div class="rq-rows mt-l">
+    <div class="rq-row">
+      <div class="card"><p class="label sm">RQ1 · Model</p><p>How well does the YOLOv11- and OCR-based ALPR model detect and recognize vehicle license plates, as measured by <em>precision, recall, F1 score, mAP and character error rate (CER)</em>?</p></div>
+      <span class="arrow">→</span>
+      <div class="card"><p class="label sm">Objective 1</p><p>To evaluate how well the model detects and recognizes license plates using precision, recall, F1, mAP and CER.</p><span class="tag">Answered on slides 7–9</span></div>
+    </div>
+    <div class="rq-row">
+      <div class="card"><p class="label sm">RQ2 · System</p><p>How well does the ALPR system support vehicle access automation at the Nusantara Capital City Authority, as measured by <em>access decision accuracy and system response time</em> in milliseconds?</p></div>
+      <span class="arrow">→</span>
+      <div class="card"><p class="label sm">Objective 2</p><p>To evaluate how well the system supports access automation using decision accuracy and response time.</p><span class="tag">Answered on slides 10–14</span></div>
+    </div>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 05 SCOPE -->
+<section class="slide" data-n="5">
+  <p class="label">Design constraints</p>
+  <h2>Ten design constraints</h2>
+  <div class="scope-groups mt-l">
+    <div class="card">
+      <p class="label sm">Focus &amp; technology</p>
+      <ol start="1">
+        <li>Focuses on implementing ALPR to automate vehicle access at the Nusantara Capital City Authority (OIKN).</li>
+        <li>Plates are detected with YOLOv11 and characters are recognized with PaddleOCR.</li>
+        <li>No architectural modification or optimization of YOLOv11 and PaddleOCR.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <p class="label sm">Detection &amp; access scope</p>
+      <ol start="4">
+        <li>Plates are recognized only for vehicles captured by the CCTV and within the camera's range.</li>
+        <li>Access decisions are based on the plate reading and the whitelist match.</li>
+        <li>Does not cover identifying the driver, face or vehicle attributes other than the plate number.</li>
+        <li>Boom gate integration is limited to the access decision mechanism, not hardware development.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <p class="label sm">Evaluation scope</p>
+      <ol start="8">
+        <li>Evaluation focuses on detection accuracy, OCR results, whitelist validation and the soundness of access decisions; not every aspect of physical parking security.</li>
+        <li>Testing uses the data and operational environment available at OIKN.</li>
+        <li>Does not cover scalability, load testing, or multi-gate or city-scale deployment.</li>
+      </ol>
+    </div>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 06 METHODOLOGY -->
+<section class="slide method" data-n="6">
+  <div class="method-left">
+    <p class="label">Methodology</p>
+    <h2>Prototype development stages</h2>
+    <div class="steps mt-m">
+      <ol><li class="req"><span class="num">1</span>Literature review</li><li class="req"><span class="num">2</span>Problem identification</li><li class="imp"><span class="num">3</span>Data collection</li><li class="imp"><span class="num">4</span>Data pre-processing</li><li class="imp"><span class="num">5</span>Dataset splitting</li><li class="imp"><span class="num">6</span>YOLOv11 and PaddleOCR model implementation</li></ol>
+      <ol start="7"><li class="imp"><span class="num">7</span>Model performance evaluation</li><li class="imp"><span class="num">8</span>Vehicle access automation system development</li><li class="int"><span class="num">9</span>Model and system integration</li><li class="int"><span class="num">10</span>System performance evaluation</li><li class="int"><span class="num">11</span>Result validation</li><li class="hand"><span class="num">12</span>Prototype handover</li></ol>
+    </div>
+    <div class="card phase-key">
+      <p class="label sm">Mapped to Waterfall</p>
+      <ul>
+        <li class="req"><b>Requirements</b> 1–2</li>
+        <li class="des"><b>Design</b> prototype concept · 3.4</li>
+        <li class="imp"><b>Implementation</b> 3–8</li>
+        <li class="int"><b>Integration &amp; testing</b> 9–11</li>
+        <li class="hand"><b>Handover</b> 12</li>
+        <li class="out"><b>Operation &amp; maintenance</b> out of scope</li>
+      </ul>
+    </div>
+  </div>
+  <figure class="card method-flow">
+    <svg class="flow" viewBox="-4 0 718 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Prototype development flow in twelve steps, from literature review to prototype handover">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0f172b"/></marker></defs>
+<ellipse cx="80.0" cy="20" rx="56" ry="18" fill="#e7f5ee" stroke="#18794e" stroke-width="1.6"/><text x="80.0" y="26" class="t">Start</text>
+<line x1="80.0" y1="38" x2="80.0" y2="64" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<ellipse cx="626.0" cy="606" rx="56" ry="18" fill="#fdecea" stroke="#b42318" stroke-width="1.6"/><text x="626.0" y="612" class="t">End</text>
+<line x1="626.0" y1="542" x2="626.0" y2="586" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="160" y1="118.0" x2="180" y2="118.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="342" y1="118.0" x2="362" y2="118.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="524" y1="118.0" x2="544" y2="118.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="160" y1="490.0" x2="180" y2="490.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="342" y1="490.0" x2="362" y2="490.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="524" y1="490.0" x2="544" y2="490.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="546" y1="304.0" x2="526" y2="304.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="364" y1="304.0" x2="344" y2="304.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="182" y1="304.0" x2="162" y2="304.0" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="626.0" y1="170" x2="626.0" y2="250" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="80.0" y1="356" x2="80.0" y2="436" stroke="#0f172b" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="0" y="66" width="160" height="104" rx="10" fill="#fff" stroke="#6b8fd6" stroke-width="2"/>
+<rect x="0" y="66" width="160" height="7" rx="3" fill="#6b8fd6"/>
+<text x="11" y="93" class="n" fill="#6b8fd6">1</text>
+<text class="t s"><tspan x="80.0" y="126.5">Literature</tspan><tspan x="80.0" y="145.5">review</tspan></text>
+<rect x="182" y="66" width="160" height="104" rx="10" fill="#fff" stroke="#6b8fd6" stroke-width="2"/>
+<rect x="182" y="66" width="160" height="7" rx="3" fill="#6b8fd6"/>
+<text x="193" y="93" class="n" fill="#6b8fd6">2</text>
+<text class="t s"><tspan x="262.0" y="126.5">Problem</tspan><tspan x="262.0" y="145.5">identification</tspan></text>
+<rect x="364" y="66" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="364" y="66" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="375" y="93" class="n" fill="#1d56b1">3</text>
+<text class="t s"><tspan x="444.0" y="126.5">Data</tspan><tspan x="444.0" y="145.5">collection</tspan></text>
+<rect x="546" y="66" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="546" y="66" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="557" y="93" class="n" fill="#1d56b1">4</text>
+<text class="t s"><tspan x="626.0" y="126.5">Data</tspan><tspan x="626.0" y="145.5">pre-processing</tspan></text>
+<rect x="546" y="252" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="546" y="252" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="557" y="279" class="n" fill="#1d56b1">5</text>
+<text class="t s"><tspan x="626.0" y="312.5">Dataset</tspan><tspan x="626.0" y="331.5">splitting</tspan></text>
+<rect x="364" y="252" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="364" y="252" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="375" y="279" class="n" fill="#1d56b1">6</text>
+<text class="t s"><tspan x="444.0" y="303.0">YOLOv11 and</tspan><tspan x="444.0" y="322.0">PaddleOCR model</tspan><tspan x="444.0" y="341.0">implementation</tspan></text>
+<rect x="182" y="252" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="182" y="252" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="193" y="279" class="n" fill="#1d56b1">7</text>
+<text class="t s"><tspan x="262.0" y="303.0">Model</tspan><tspan x="262.0" y="322.0">performance</tspan><tspan x="262.0" y="341.0">evaluation</tspan></text>
+<rect x="0" y="252" width="160" height="104" rx="10" fill="#fff" stroke="#1d56b1" stroke-width="2"/>
+<rect x="0" y="252" width="160" height="7" rx="3" fill="#1d56b1"/>
+<text x="11" y="279" class="n" fill="#1d56b1">8</text>
+<text class="t s"><tspan x="80.0" y="303.0">Vehicle access</tspan><tspan x="80.0" y="322.0">automation system</tspan><tspan x="80.0" y="341.0">development</tspan></text>
+<rect x="0" y="438" width="160" height="104" rx="10" fill="#fff" stroke="#18794e" stroke-width="2"/>
+<rect x="0" y="438" width="160" height="7" rx="3" fill="#18794e"/>
+<text x="11" y="465" class="n" fill="#18794e">9</text>
+<text class="t s"><tspan x="80.0" y="498.5">Model and system</tspan><tspan x="80.0" y="517.5">integration</tspan></text>
+<rect x="182" y="438" width="160" height="104" rx="10" fill="#fff" stroke="#18794e" stroke-width="2"/>
+<rect x="182" y="438" width="160" height="7" rx="3" fill="#18794e"/>
+<text x="193" y="465" class="n" fill="#18794e">10</text>
+<text class="t s"><tspan x="262.0" y="489.0">System</tspan><tspan x="262.0" y="508.0">performance</tspan><tspan x="262.0" y="527.0">evaluation</tspan></text>
+<rect x="364" y="438" width="160" height="104" rx="10" fill="#fff" stroke="#18794e" stroke-width="2"/>
+<rect x="364" y="438" width="160" height="7" rx="3" fill="#18794e"/>
+<text x="375" y="465" class="n" fill="#18794e">11</text>
+<text class="t s"><tspan x="444.0" y="498.5">Result</tspan><tspan x="444.0" y="517.5">validation</tspan></text>
+<rect x="546" y="438" width="160" height="104" rx="10" fill="#fff" stroke="#b54708" stroke-width="2"/>
+<rect x="546" y="438" width="160" height="7" rx="3" fill="#b54708"/>
+<text x="557" y="465" class="n" fill="#b54708">12</text>
+<text class="t s"><tspan x="626.0" y="498.5">Prototype</tspan><tspan x="626.0" y="517.5">handover</tspan></text>
+</svg>
+  </figure>
+  <footer></footer>
+</section>
+
+<!-- 07 DATA & TRAINING -->
+<section class="slide" data-n="7">
+  <span class="block-chip">RQ1 · Model</span>
+  <p class="label">Data &amp; training</p>
+  <h2>19,784 labelled images, <em>104 epochs</em> of YOLOv11m</h2>
+  <div class="grid g-2 mt-l">
+    <article class="card">
+      <p class="label sm">Vehicle image archive · Table 4.1</p>
+      <p class="big">19,784</p>
+      <p class="muted">image–label pairs · 4 classes</p>
+      <div class="chips sm"><span>mobil</span><span>motor</span><span>truk</span><span>bis</span></div>
+      <div class="splitbar" role="img" aria-label="Train 15,826, valid 2,966, test 992">
+        <span style="flex:15826">Train 15,826</span><span style="flex:2966">Valid 2,966</span><span style="flex:992" class="t">992</span>
+      </div>
+      <p class="muted sm">80 / 15 / 5 split · the test split holds 992 images with 1,441 vehicles</p>
+    </article>
+    <article class="card">
+      <p class="label sm">Training chain · yolo11m_dataset_archive</p>
+      <div class="chain">
+        <div><b>-4</b><span>22 ep</span></div><i>→</i>
+        <div><b>-6</b><span>8 ep</span></div><i>→</i>
+        <div><b>-7</b><span>24 ep</span></div><i>→</i>
+        <div class="sel"><b>-8</b><span>50 ep</span></div>
+      </div>
+      <p class="big">104 <small>epochs</small></p>
+      <ul class="facts">
+        <li>Validation peak: mAP@50 <b>0.8619</b> at epoch 95</li>
+        <li><b>best.pt</b> ranked 1st of 17 checkpoints on the test split</li>
+      </ul>
+    </article>
+  </div>
+  <p class="footnote">Preprocessing (4.2): letterbox 960 × 960 · COCO auto-labels · augmentation</p>
+  <footer></footer>
+</section>
+
+<!-- 08 DETECTION -->
+<section class="slide" data-n="8">
+  <span class="block-chip">RQ1 · Model</span>
+  <p class="label">Model evaluation · vehicle detection</p>
+  <h2>YOLOv11m meets <em>every model target</em></h2>
+  <div class="grid g-12 mt-m">
+    <div class="span-6">
+      <table class="tbl metric">
+        <thead><tr><th>Metric</th><th>Target (3.3.7)</th><th>Result</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Precision</td><td>≥ 0.80</td><td>0.8337</td><td class="yes">✓</td></tr>
+          <tr><td>Recall</td><td>≥ 0.75</td><td>0.7876</td><td class="yes">✓</td></tr>
+          <tr><td>F1 score</td><td>≥ 0.75</td><td>0.8100</td><td class="yes">✓</td></tr>
+          <tr class="key"><td>mAP@50</td><td>≥ 0.85</td><td>0.8896</td><td class="yes">✓</td></tr>
+          <tr class="desc"><td>mAP@50–95</td><td>descriptive</td><td>0.7834</td><td>—</td></tr>
+        </tbody>
+      </table>
+      <p class="muted sm mt-s">Reference evaluation on the test split, 29 Nov 2026 · Table 4.2</p>
+    </div>
+    <figure class="card fig span-6">
+      <img src="img/training-curves.png" alt="Training and validation loss and metric curves of the selected YOLOv11m run">
+      <figcaption>Fig 4.12 · Training and validation curves of the selected run</figcaption>
+    </figure>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 09 OCR -->
+<section class="slide" data-n="9">
+  <span class="block-chip">RQ1 · Model</span>
+  <p class="label">Model evaluation · plate reading</p>
+  <h2>Every character read <em>correctly</em></h2>
+  <div class="grid g-12 mt-l">
+    <article class="card span-4">
+      <p class="label sm">Character error rate</p>
+      <p class="big xl">0%</p>
+      <p>0 of 24 characters wrong</p>
+      <p>3 of 3 plates read exactly</p>
+      <p class="muted sm mt-s">Target: CER ≤ 10%</p>
+    </article>
+    <div class="plates span-8">
+      <div class="plate"><img src="img/test-plate-1.png" alt="Plate crop from the recorded test clip"><p><span class="muted">Ground truth</span> B 1020 ZFN</p><p><span class="muted">Reading</span> B 1020 ZFN <b class="yes">✓</b></p></div>
+      <div class="plate"><img src="img/test-plate-2.png" alt="Plate crop from the recorded test clip"><p><span class="muted">Ground truth</span> B 2082 TKE</p><p><span class="muted">Reading</span> B 2082 TKE <b class="yes">✓</b></p></div>
+      <div class="plate"><img src="img/test-plate-3.png" alt="Plate crop from the recorded test clip"><p><span class="muted">Ground truth</span> B 1134 RFW</p><p><span class="muted">Reading</span> B 1134 RFW <b class="yes">✓</b></p></div>
+    </div>
+  </div>
+  <p class="footnote">Plate detector (pretrained YOLOv11) → PP-OCRv5 → multi-frame voting · confidence threshold 0.70 · confirmed readings of the scored test clip</p>
+  <footer></footer>
+</section>
+
+<!-- 10 DEMO -->
+<section class="slide demo" data-n="10">
+  <span class="block-chip">RQ2 · System</span>
+  <div class="demo-head"><p class="label">Demo</p><p class="caption-bar">Test clip → monitor page decision → simulated gate command</p></div>
+  <div class="video-frame">
+    <video id="demo-video" src="media/demo.mp4" poster="img/demo-poster.jpg" controls playsinline preload="metadata"></video>
+    <div class="video-missing">Demo video goes here · save it as <code>deck/media/demo.mp4</code></div>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 11 BUILT SYSTEM -->
+<section class="slide" data-n="11">
+  <span class="block-chip">RQ2 · System</span>
+  <p class="label">Implementation</p>
+  <h2>The built system</h2>
+  <div class="stackline">
+    <span><b>ALPR worker</b> YOLOv11m · plate YOLOv11 · PP-OCRv5</span><i>→</i>
+    <span><b>Access application</b> FastAPI · MySQL · React</span><i>→</i>
+    <span><b>Simulated gate controller</b></span>
+  </div>
+  <div class="grid g-12 mt-s shots">
+    <figure class="shot span-8 tall"><img src="img/monitor-test-decided.png" alt="Passage monitor page showing B 1639 TAD accepted from the recorded test clip"><figcaption>Fig 4.16 · Passage monitor page</figcaption></figure>
+    <div class="span-4 stack">
+      <figure class="shot"><img src="img/access-log-test.png" alt="Access log page"><figcaption>Fig 4.17 · Access log</figcaption></figure>
+      <figure class="shot"><img src="img/whitelist-test.png" alt="Vehicle whitelist page"><figcaption>Fig 4.18 · Vehicle whitelist</figcaption></figure>
+    </div>
+  </div>
+  <span class="pill ok corner">97 of 98 backend tests passed · 1 skipped</span>
+  <footer></footer>
+</section>
+
+<!-- 12 SCORED RUNS -->
+<section class="slide" data-n="12">
+  <span class="block-chip">RQ2 · System</span>
+  <p class="label">System evaluation · scored bench runs</p>
+  <h2>Every crossing decided correctly, <em>well under 2 seconds</em></h2>
+  <div class="grid g-12 mt-m">
+    <article class="card span-3"><p class="label sm">Decision accuracy</p><p class="big">100%</p><p class="muted sm">Target ≥ 90%</p></article>
+    <article class="card span-3"><p class="label sm">Slowest crossing</p><p class="big">856 <small>ms</small></p><p class="muted sm">Target ≤ 2,000 ms</p></article>
+    <div class="span-6">
+      <table class="tbl compact">
+        <thead><tr><th>#</th><th>Plate</th><th>Expected</th><th>Decision</th><th>Reading</th><th>Latency</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>B 1020 ZFN</td><td>Accepted</td><td class="ok-t">Accepted</td><td>Exact</td><td>334 ms</td></tr>
+          <tr><td>2</td><td>B 2082 TKE</td><td>Rejected</td><td class="no-t">Rejected</td><td>Exact</td><td>856 ms</td></tr>
+          <tr><td>3</td><td>B 1134 RFW</td><td>Rejected</td><td class="no-t">Rejected</td><td>Exact</td><td>591 ms</td></tr>
+        </tbody>
+      </table>
+      <p class="muted sm mt-s">First bench run, scored test clip · Table 4.3</p>
+    </div>
+  </div>
+  <div class="strip mt-m">
+    <span><b>Second bench run</b> 523 / 660 / 626 ms · 100%</span>
+    <span><b>0</b> false accepts</span>
+    <span><b>0</b> false rejects</span>
+    <span>Median 591 ms · mean 594 ms</span>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 13 INSIDE ONE PASSAGE -->
+<section class="slide" data-n="13">
+  <span class="block-chip">RQ2 · System</span>
+  <p class="label">System behaviour</p>
+  <h2>Inside one passage, and <em>when reading fails</em></h2>
+  <div class="grid g-12 mt-l">
+    <article class="card span-8">
+      <p class="label sm">Crossing 1 · B 1020 ZFN · Fig 4.23</p>
+      <div class="timeline">
+        <div class="tick"><b>0 ms</b><span>Line crossed</span></div>
+        <div class="tick"><b>68 ms</b><span>Received by API</span></div>
+        <div class="tick"><b>212 ms</b><span>Decided: Accepted</span></div>
+        <div class="tick end"><b>334 ms</b><span>Shown on monitor</span></div>
+      </div>
+      <div class="brace"><span>334 ms end to end · limit 2,000 ms</span></div>
+      <div class="branch"><span class="pill">Gate command issued at 217 ms → executed by the simulated gate controller</span></div>
+      <p class="muted sm mt-s">Detection confidence 0.796 · OCR confidence 0.970</p>
+    </article>
+    <article class="card warn span-4">
+      <p class="label sm">Fault injection</p>
+      <h3>Unreadable plate</h3>
+      <img class="thumb" src="img/monitor-test-failed.png" alt="Monitor page with a passage marked as needing manual verification">
+      <ul class="facts">
+        <li>Shown as <b>needs manual verification</b></li>
+        <li><b>No</b> gate command sent</li>
+        <li>Run flagged: 4 passages vs 3 expected</li>
+      </ul>
+    </article>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 14 UAT & HANDOVER -->
+<section class="slide" data-n="14">
+  <span class="block-chip">RQ2 · System</span>
+  <p class="label">User acceptance testing &amp; handover</p>
+  <h2>Accepted against the <em>UAT criteria</em></h2>
+  <div class="grid g-12 mt-m">
+    <div class="span-8">
+      <table class="tbl compact uat">
+        <thead><tr><th>ID</th><th>Acceptance criterion (UAT-ALPR-OIKN-01)</th><th>Target</th><th>Result</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>AC-1</td><td>Passage count matches ground truth</td><td>= expected</td><td>3 / 3</td><td class="yes">✓</td></tr>
+          <tr><td>AC-2</td><td>Access decision accuracy</td><td>≥ 90%</td><td>100%</td><td class="yes">✓</td></tr>
+          <tr><td>AC-3</td><td>Character error rate of confirmed readings</td><td>≤ 10%</td><td>0%</td><td class="yes">✓</td></tr>
+          <tr><td>AC-4</td><td>Decision shown within 2,000 ms of the crossing</td><td>100%</td><td>3 / 3</td><td class="yes">✓</td></tr>
+          <tr><td>AC-5</td><td>Vehicle scenarios: active (UAT-04), inactive (UAT-05), unregistered (UAT-06)</td><td>all pass</td><td>438 / 428 / 463 ms</td><td class="yes">✓</td></tr>
+          <tr><td>AC-6</td><td>Unreadable plate → manual verification, no gate command</td><td>100%</td><td>1 / 1</td><td class="yes">✓</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <article class="card stamp span-4">
+      <p class="label sm">Handover</p>
+      <p class="stamp-mark">Accepted by OIKN</p>
+      <p class="big sm">23 Nov 2026</p>
+      <ul class="facts">
+        <li>Windows runbook (setup)</li>
+        <li>Evaluation data &amp; reports</li>
+        <li>Short user guide</li>
+      </ul>
+    </article>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 15 CONCLUSIONS -->
+<section class="slide" data-n="15">
+  <p class="label">Conclusions</p>
+  <h2>Both research questions answered</h2>
+  <div class="rq-rows mt-l">
+    <div class="rq-row concl">
+      <div class="card"><p class="label sm">RQ1 · Model</p><p>How well does the model detect and recognize license plates?</p></div>
+      <span class="arrow">→</span>
+      <div class="card accent"><p class="label sm">Answer</p><p class="lead">All model targets met: P <b>0.834</b> · R <b>0.788</b> · F1 <b>0.810</b> · mAP@50 <b>0.890</b>; CER <b>0%</b>.</p></div>
+    </div>
+    <div class="rq-row concl">
+      <div class="card"><p class="label sm">RQ2 · System</p><p>How well does the system support access automation?</p></div>
+      <span class="arrow">→</span>
+      <div class="card accent"><p class="label sm">Answer</p><p class="lead"><b>100%</b> decision accuracy in both runs; <b>334–856 ms</b>, within 2,000 ms; UAT passed; accepted by OIKN.</p></div>
+    </div>
+  </div>
+  <p class="validity"><b>Scope of validity</b> Bench conditions · one short scored test clip · pretrained plate detector · simulated gate controller</p>
+  <footer></footer>
+</section>
+
+<!-- 16 RECOMMENDATIONS -->
+<section class="slide" data-n="16">
+  <p class="label">Recommendations</p>
+  <h2>Next steps toward <em>a real gate</em></h2>
+  <div class="grid g-3 mt-l rec">
+    <article class="card"><p class="label sm">Model</p><ul class="facts">
+      <li>Raise precision and recall toward ≥ 0.85 with images like the gate view</li>
+      <li>Train a plate detector on Indonesian plates</li>
+      <li>Tune the OCR confidence threshold</li>
+      <li>Compare colour, grayscale and contrast-enhanced crops per plate colour</li></ul></article>
+    <article class="card"><p class="label sm">Data &amp; testing</p><ul class="facts">
+      <li>Collect and label NVR recordings across conditions, with a held-out test set</li>
+      <li>Repeat the system evaluation on more crossings and edge cases</li>
+      <li>Repeat the UAT with more officers and admins</li></ul></article>
+    <article class="card"><p class="label sm">Deployment</p><ul class="facts">
+      <li>Replace the simulated controller with the real boom gate</li>
+      <li>Check the camera position and resolution at the gate</li></ul></article>
+  </div>
+  <footer></footer>
+</section>
+
+<!-- 17 THANK YOU -->
+<section class="slide closing" data-n="17">
+  <div class="closing-text">
+    <p class="label">Final Thesis Defense 2026</p>
+    <h2 class="xl">Thank you</h2>
+    <p class="lead">Thank you for your time, attention and feedback, Bapak and Ibu <em>supervisors and examiners</em>.</p>
+    <div class="byline">
+      <strong>Dahayu Azhka Daeshawnda</strong>
+      <span>10231027 · Information Systems · Institut Teknologi Kalimantan</span>
+    </div>
+  </div>
+  <figure class="cover-shot">
+    <img src="img/test-clip-cover.jpg" alt="Recorded test clip: a white car with plate B 1639 TAD at the gate post">
+    <figcaption>Questions &amp; discussion</figcaption>
+  </figure>
+</section>
+
+<!-- ================= BACKUP ================= -->
+
+<section class="slide backup" data-b="B1">
+  <p class="label">Backup · processing flow</p>
+  <h2>From camera frame to decision</h2>
+  <figure class="fig-center"><img src="img/alpr-flow.png" alt="ALPR processing flow diagram"></figure>
+  <footer></footer>
+</section>
+
+<section class="slide backup" data-b="B2">
+  <p class="label">Backup · Table 4.2 &amp; Table E.2</p>
+  <h2>Vehicle detector results by evaluation context</h2>
+  <table class="tbl compact mt-m">
+    <thead><tr><th>Context</th><th>P</th><th>R</th><th>F1</th><th>mAP@50</th><th>mAP@50–95</th></tr></thead>
+    <tbody>
+      <tr><td>Validation, epoch 104</td><td>0.8082</td><td>0.7818</td><td>0.7948</td><td>0.8546</td><td>0.7475</td></tr>
+      <tr class="key"><td>Reference evaluation, 29 Nov 2026</td><td>0.8337</td><td>0.7876</td><td>0.8100</td><td>0.8896</td><td>0.7834</td></tr>
+    </tbody>
+  </table>
+  <table class="tbl compact mt-m narrow">
+    <thead><tr><th>Top-4 checkpoints (test split)</th><th>mAP@50</th><th>mAP@50–95</th></tr></thead>
+    <tbody>
+      <tr class="key"><td>yolo11m_dataset_archive-8 (selected)</td><td>0.890</td><td>0.784</td></tr>
+      <tr><td>yolo11m_dataset_archive-7</td><td>0.868</td><td>0.758</td></tr>
+      <tr><td>yolo11m_dataset_archive-6</td><td>0.858</td><td>0.739</td></tr>
+      <tr><td>yolo11m_dataset_archive-4</td><td>0.853</td><td>0.728</td></tr>
+    </tbody>
+  </table>
+  <footer></footer>
+</section>
+
+<section class="slide backup" data-b="B3">
+  <p class="label">Backup · API</p>
+  <h2>Access application endpoints</h2>
+  <div class="grid g-2 mt-l">
+    <article class="card"><p class="label sm">ALPR worker → API</p><ul class="facts mono">
+      <li>POST /api/v1/passages</li>
+      <li>POST /api/v1/passages/{id}/snapshot</li>
+      <li>POST /api/v1/passages/{id}/confirmed-plate</li>
+      <li>POST /api/v1/passages/{id}/recognition-failure</li>
+      <li>GET  /api/v1/worker/config</li>
+      <li>POST /api/v1/devices/{id}/heartbeat</li></ul></article>
+    <article class="card"><p class="label sm">Gate controller ↔ API</p><ul class="facts mono">
+      <li>GET  /api/v1/gate-commands/pending</li>
+      <li>POST /api/v1/gate-commands/{id}/ack</li>
+      <li>GET  /api/v1/gate-decisions/latest</li></ul>
+      <p class="label sm mt-m">Decision order</p>
+      <p>Recognition failure → manual verification · not registered or inactive → Rejected · whitelist match → Accepted</p></article>
+  </div>
+  <footer></footer>
+</section>
+
+<section class="slide backup" data-b="B4">
+  <p class="label">Backup · changes since the proposal</p>
+  <h2>What changed after the seminar</h2>
+  <table class="tbl compact mt-l">
+    <thead><tr><th>Item</th><th>Proposal</th><th>Final prototype</th></tr></thead>
+    <tbody>
+      <tr><td>Development method</td><td>Agile</td><td>Waterfall</td></tr>
+      <tr><td>Whitelist database</td><td>SQLite</td><td>MySQL</td></tr>
+      <tr><td>OCR</td><td>PaddleOCR v3.3</td><td>PaddleOCR 3.x with PP-OCRv5 models</td></tr>
+      <tr><td>Plate detection</td><td>YOLOv11</td><td>Pretrained YOLOv11 plate detector</td></tr>
+      <tr><td>Latency start</td><td>first frame of the pass</td><td>approach-line crossing</td></tr>
+    </tbody>
+  </table>
+  <footer></footer>
+</section>
+
+<section class="slide backup" data-b="B5">
+  <p class="label">Backup · UAT scenarios</p>
+  <h2>Functional scenarios in the UAT document</h2>
+  <div class="grid g-3 mt-m uat-groups">
+    <article class="card"><p class="label sm">Access &amp; roles</p><ul class="facts"><li>UAT-01 Sign in</li><li>UAT-02 Officer cannot change the whitelist</li><li>UAT-03 Admin manages the whitelist</li></ul></article>
+    <article class="card"><p class="label sm">Access decisions</p><ul class="facts"><li>UAT-04 Active vehicle → Accepted</li><li>UAT-05 Inactive vehicle → Rejected</li><li>UAT-06 Unregistered plate → Rejected</li></ul></article>
+    <article class="card"><p class="label sm">Manual verification</p><ul class="facts"><li>UAT-07 Low-confidence reading</li><li>UAT-08 No plate / unreadable plate</li><li>UAT-09 Passage timeout (&gt; 5 s)</li></ul></article>
+    <article class="card"><p class="label sm">Robustness</p><ul class="facts"><li>UAT-10 Malformed payload rejected</li><li>UAT-11 Retry without duplicates</li><li>UAT-12 Worker status online / offline</li></ul></article>
+    <article class="card"><p class="label sm">Audit &amp; security</p><ul class="facts"><li>UAT-13 Access log with snapshots</li><li>UAT-14 Log filters</li><li>UAT-15 Signed-out access refused</li><li>UAT-16 One command per accepted passage</li></ul></article>
+    <article class="card"><p class="label sm">Full run</p><ul class="facts"><li>UAT-17 Full scored footage and scoring report (AC-1 to AC-4)</li></ul></article>
+  </div>
+  <footer></footer>
+</section>
+
+</main>
+<script src="deck.js"></script>
+</body>
+</html>
