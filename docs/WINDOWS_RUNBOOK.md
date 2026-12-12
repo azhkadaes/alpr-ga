@@ -860,3 +860,5 @@ NVR: this laptop must be on the same network as 10.20.136.249. If the live view 
 Clip: it loops forever like a camera. To score it once (one play, then stop), start the worker with --play-once; that always plays the clip, whatever input you've chosen.
 
 You only need to restart the worker after editing .env, for example a new NVR address or a different webcam number. Press Ctrl+C in the ALPR worker tab, then press ↑ and Enter.
+
+For officers and admins using the running system, see the short user guide in Indonesian: docs/USER_GUIDE.md.
