@@ -166,3 +166,31 @@ def test_a_box_seen_once_does_not_wait_to_take_over_the_next_vehicle():
         passages.extend(flow.process_frame(start + timedelta(milliseconds=250 * index), (100, 100), detections,
                                            each(lambda _detection: plate_observation("KT 1234 US"))))
     assert passages == []
+
+
+def queue(plates, frames=40, gap=26):
+    """Passages of vehicles driving one behind the other in a single lane, every one of them in view."""
+    flow = VehicleFlow(((.5, 0), (.5, 1)))
+    start = datetime.now(timezone.utc)
+    passages = []
+    for index in range(frames):
+        cars = {(80 + 4 * index - gap * place): plate for place, plate in enumerate(plates)}
+
+        def read(detection):
+            plate = cars[round((detection.bbox[0] + detection.bbox[2]) / 2)]
+            return plate_observation(plate) if plate else {"failure_type": "PLATE_UNREADABLE"}
+
+        passages.extend(flow.process_frame(start + timedelta(milliseconds=200 * index), (200, 100),
+                                           [vehicle(x) for x in cars], each(read)))
+    return passages
+
+
+@pytest.mark.parametrize("gap", [40, 26])  # 26 < the 30-wide boxes: bumper to bumper, the boxes overlap.
+def test_vehicles_queued_in_one_lane_each_cross_with_their_own_plate_in_order(gap):
+    passages = queue(["KT 1234 US", "KT 9999 AA", "B 1134 RFW"], gap=gap)
+    assert [passage.winner.key for passage in passages] == ["KT1234US", "KT9999AA", "B1134RFW"]
+
+
+def test_an_unreadable_vehicle_does_not_take_the_plate_of_the_one_behind_it():
+    passages = queue([None, "KT 1234 US"])
+    assert [(p.winner and p.winner.key, p.issue) for p in passages] == [(None, "PLATE_UNREADABLE"), ("KT1234US", None)]

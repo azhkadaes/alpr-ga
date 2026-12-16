@@ -44,6 +44,7 @@ const SCENARIOS = [
   'UAT-01 Login', 'UAT-02/03 Hak akses & kelola whitelist', 'UAT-04 Kendaraan terdaftar aktif',
   'UAT-05 Kendaraan tidak aktif', 'UAT-06 Pelat tidak terdaftar', 'UAT-07/08 Verifikasi manual (pelat tidak terbaca)',
   'UAT-09 Batas waktu passage', 'UAT-12 Status worker', 'UAT-13/14 Log akses & filter', 'UAT-17 Rekaman uji penuh',
+  'UAT-18–23 Antrean kendaraan & pelat terpotong',
 ];
 
 function createUatForm() {

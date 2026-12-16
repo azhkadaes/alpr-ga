@@ -37,6 +37,35 @@ every scenario.
 | Both GPU engines | Same Windows process executes Torch and Paddle GPU operations; no CPU fallback. |
 | Real-footage tracking | Record occlusions, identity switches, missed/duplicate crossings, false authorization and full-denominator latency. |
 
+## Vehicle queue
+
+Run these with several vehicles lined up in the one lane. Use the Arduino gate
+(`--gate arduino`) for a full result: the simulated gate shows the order of the
+openings but has no distance sensor. The IDs are those of the
+[UAT form](uat/UAT_ALPR_OIKN.docx). For every vehicle, record the crossing time,
+plate read, access decision, time displayed and gate command status.
+
+| ID | Queue, front to back | Expected result |
+| --- | --- | --- |
+| UAT-18 | Accepted, accepted; the second crosses while the gate is open for the first | Each has its own plate and one command. The gate closes after the first vehicle, then opens again for the second. |
+| UAT-19 | Accepted, rejected, accepted | The rejected vehicle has no command. The officer directs it out of the lane before the third drives up. |
+| UAT-20 | Rejected, accepted | The gate stays closed for the first. The officer directs it out before the second crosses the approach line, and the gate then opens once. |
+| UAT-21 | Unreadable plate, accepted | The first is _Perlu verifikasi manual_ with no command and never takes the plate behind it. The second is accepted on its own plate. |
+| UAT-22 | Two accepted vehicles bumper to bumper, then again with the minimum gap | The access log has two passages with the right plates. With the minimum gap (more than 15 cm on the model gate) the gate closes between them. |
+| UAT-23 | A registered plate with its last letters covered | Never _Diterima_ on the partial plate: `PLATE_NOT_REGISTERED` or a recognition failure. The officer compares the snapshot with the vehicle. |
+
+Known limits to record with the results:
+
+- The gate opens for a decision, not for a vehicle it can see. If a rejected or
+  unreadable vehicle is in front when the next one is accepted, the gate opens
+  in front of it, so the officer must clear it first.
+- Without the minimum gap, the second vehicle passes on the first one's opening
+  and the gate then opens once more, for up to 15 s, with nobody expected.
+- A plate without final letters is valid, so the format alone cannot show that a
+  reading is cut off.
+
+## Sign-off
+
 The acceptance owner signs the recorded results. Any failed row receives an
 issue ID, owner, corrective action, and retest date. Real-model scenarios remain
 blocked until trained weights and the frozen validation threshold are available.
