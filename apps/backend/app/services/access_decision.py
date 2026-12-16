@@ -11,12 +11,20 @@ class WhitelistEntry(Protocol):
     nama_pemilik: str
 
 
+PLATE_GROUPS = re.compile(r"([A-Z]{1,2}) ?(\d{1,4}) ?([A-Z]{0,3})")
+
+
 def normalize_plate(value: str) -> str:
-    return " ".join(value.strip().upper().split())
+    """The plate as it is stored and shown: region, number and suffix separated by single spaces.
+
+    Text that is not a plate only has its whitespace collapsed."""
+    text = " ".join(value.upper().split())
+    match = PLATE_GROUPS.fullmatch(text)
+    return " ".join(filter(None, match.groups())) if match else text
 
 
 def plate_key(value: str) -> str:
-    return normalize_plate(value).replace(" ", "")
+    return "".join(value.upper().split())
 
 
 def is_valid_plate(value: str) -> bool:

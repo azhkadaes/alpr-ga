@@ -276,6 +276,27 @@ def test_whitelist(system):
     assert system.post("/api/v1/whitelist", json=restore).status_code == 201
 
 
+def test_a_whitelist_entry_is_stored_with_canonical_spacing(system):
+    added = system.post("/api/v1/whitelist", json={"nomor_pelat": "b1134rfw", "nama_pemilik": "Owner"}).json()
+    assert added["nomor_pelat"] == "B 1134 RFW"
+    changed = system.patch(f"/api/v1/whitelist/{added['id']}", json={"nomor_pelat": "b1135 rfw"}).json()
+    assert changed["nomor_pelat"] == "B 1135 RFW"
+
+
+def test_upgrading_rewrites_saved_plates_with_canonical_spacing(system):
+    from alembic import command
+    from alembic.config import Config
+    config = Config("alembic.ini")
+    command.downgrade(config, "0003")
+    with SessionLocal() as db:
+        db.add_all([Whitelist(nomor_pelat="B1134RFW", plate_key="B1134RFW", nama_pemilik="Owner"),
+                    Whitelist(nomor_pelat="B 1", plate_key="B1", nama_pemilik="Owner")])
+        db.commit()
+    command.upgrade(config, "head")
+    with SessionLocal() as db:
+        assert set(db.scalars(select(Whitelist.nomor_pelat))) == {"KT 1234 US", "B 1134 RFW", "B 1"}
+
+
 def access_log(system, **params):
     return system.get("/api/v1/passages", params=params).json()
 
@@ -355,7 +376,7 @@ def test_plate_key_matches_spacing_variants(system):
     assert response.json()["reason"] == "WHITELIST_MATCH"
     with SessionLocal() as db:
         stored = db.scalar(select(Passage))
-        assert (stored.plate, stored.plate_key, stored.raw_ocr_text) == ("KT1234US", "KT1234US", "KT 1234 US")
+        assert (stored.plate, stored.plate_key, stored.raw_ocr_text) == ("KT 1234 US", "KT1234US", "KT 1234 US")
 
 
 def test_stale_and_expired_gate_commands_never_open_the_gate(system):
