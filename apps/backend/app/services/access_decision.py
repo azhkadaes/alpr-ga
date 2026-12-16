@@ -11,7 +11,7 @@ class WhitelistEntry(Protocol):
 
 
 # Region letters, a number that does not start with 0, and a suffix that some plates lack (Perpol 7/2021, Pasal 6).
-PLATE_GROUPS = re.compile(r"([A-Z]{1,2}) ?([1-9]\d{0,3}) ?([A-Z]{0,3})")
+PLATE_GROUPS = re.compile(r"([A-Z]{1,2}) ?([1-9][0-9]{0,3}) ?([A-Z]{0,3})")
 # The project's own minimum, stricter than the regulation: it leaves out plates such as B 1.
 MIN_PLATE_CHARACTERS = 3
 

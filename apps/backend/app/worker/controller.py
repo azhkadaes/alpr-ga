@@ -19,7 +19,7 @@ class ArduinoGate:
     The sketch closes the gate itself after the vehicle has passed its distance
     sensor. Opening the port resets an Uno, so the port stays open and the sketch's "READY" is awaited once."""
 
-    opened = "Gate OPEN"
+    opened_message = "Gate OPEN"
 
     def __init__(self, port, baudrate=9600, *, ready_timeout=5, open_timeout=4, connect=None):
         self.port = port
@@ -56,15 +56,19 @@ class ArduinoGate:
             raise GateError(f"Arduino on {self.port} did not report READY; is the arduino-gate firmware uploaded?")
 
     def _exchange(self, command, *replies):
-        """Send one command line, then wait for each (reply, timeout) in turn; raises GateError otherwise."""
+        """Send one command line, then wait for each (accepted lines, timeout) in turn.
+
+        Returns the last line received; raises GateError if one does not come."""
         self.ensure_connected()
         try:
             self.serial.reset_input_buffer()
             self.serial.write(command.encode("ascii") + b"\n")
             self.serial.flush()
-            for reply, timeout in replies:
-                if self._wait_for({reply}, timeout) is None:
-                    raise GateError(f"Arduino did not answer {reply}")
+            for expected, timeout in replies:
+                line = self._wait_for(expected, timeout)
+                if line is None:
+                    raise GateError(f"Arduino did not answer {' or '.join(sorted(expected))}")
+            return line
         except GateError:
             raise
         except Exception as exc:
@@ -74,26 +78,15 @@ class ArduinoGate:
 
     def is_open(self):
         """Whether the gate is open now; the sketch answers only after a closing it has begun."""
-        self.ensure_connected()
-        try:
-            self.serial.reset_input_buffer()
-            self.serial.write(b"STATUS\n")
-            self.serial.flush()
-            line = self._wait_for({"GATE OPEN", "GATE CLOSED"}, self.open_timeout)
-        except Exception as exc:
-            self.close()
-            raise GateError(f"Arduino connection on {self.port} lost") from exc
-        if line is None:
-            raise GateError("Arduino did not report the gate's status")
-        return line == "GATE OPEN"
+        return self._exchange("STATUS", ({"GATE OPEN", "GATE CLOSED"}, self.open_timeout)) == "GATE OPEN"
 
     def open(self):
         """Open the gate; returns once the Arduino reports it open, raises GateError otherwise."""
-        self._exchange("OPEN", ("ACK OPEN", 1), ("GATE OPEN", self.open_timeout))
+        self._exchange("OPEN", ({"ACK OPEN"}, 1), ({"GATE OPEN"}, self.open_timeout))
 
     def show(self, top, bottom):
         """Show a passage outcome on the LCD's two rows; the sketch holds it for a few seconds."""
-        self._exchange(f"SHOW {top}|{bottom}", ("ACK SHOW", 1))
+        self._exchange(f"SHOW {top}|{bottom}", ({"ACK SHOW"}, 1))
 
     def close(self):
         if self.serial is not None:
@@ -106,7 +99,7 @@ class ArduinoGate:
 class SimulatedGate:
     """Stands in for the Arduino without hardware: each opening lasts as long as one vehicle takes to pass."""
 
-    opened = "SIMULATED opening"
+    opened_message = "SIMULATED opening"
     PASSING_SECONDS = 5
 
     def __init__(self, clock=time.monotonic):
@@ -157,9 +150,14 @@ def cycle(client, device_id, gate, shown=None):
         path = f"gate-commands/{command['id']}/ack"
         try:
             gate_busy = gate_busy or gate.is_open()
-            if gate_busy:
-                client.request("POST", path, json={"status": "waiting", "message": "Gate still open for an earlier passage"})
-                continue
+        except GateError as exc:
+            # No OPEN was sent, so the commands stay pending for the next poll until they expire.
+            print(f"Gate status unknown, passage {command['passage_id']} is tried again: {exc}")
+            break
+        if gate_busy:
+            client.request("POST", path, json={"status": "waiting", "message": "Gate still open for an earlier passage"})
+            continue
+        try:
             # Acknowledged before the gate moves: a command the API no longer accepts never opens the gate.
             client.request("POST", path, json={"status": "acknowledged", "message": "Gate controller accepted"})
             gate.open()
@@ -168,8 +166,8 @@ def cycle(client, device_id, gate, shown=None):
             print(f"Gate opening FAILED for passage {command['passage_id']}: {exc}")
             continue
         gate_busy = True
-        client.request("POST", path, json={"status": "executed", "message": gate.opened})
-        print(f"{gate.opened} for passage {command['passage_id']}: gate command {command['id']}")
+        client.request("POST", path, json={"status": "executed", "message": gate.opened_message})
+        print(f"{gate.opened_message} for passage {command['passage_id']}: gate command {command['id']}")
     return shown
 
 

@@ -112,6 +112,7 @@ def test_accepted_passage_gets_a_gate_command_the_gate_carries_out(system):
 
 @pytest.mark.parametrize("plate,confidence,reason", [
     ("KT 9999 AA", .95, "PLATE_NOT_REGISTERED"),
+    ("KT 1234", .95, "PLATE_NOT_REGISTERED"),  # A cut-off reading of the whitelisted KT 1234 US.
     ("KT 1234 US", .95, "ENTRY_DISABLED"),
 ])
 def test_rejected_passage_gets_no_gate_command(system, plate, confidence, reason):
@@ -311,6 +312,16 @@ def test_the_whitelist_total_matches_its_entries_across_pages_and_changes(system
     restore = {k: entry[k] for k in ("id", "nomor_pelat", "nama_pemilik", "status", "catatan")}
     assert system.post("/api/v1/whitelist", json=restore).status_code == 201
     assert len(listed()) == 121
+
+
+def test_deleting_an_entry_older_than_the_plate_format_can_be_undone(system):
+    with SessionLocal() as db:
+        db.add(Whitelist(nomor_pelat="B 1", plate_key="B1", nama_pemilik="Owner"))
+        db.commit()
+    entry = next(e for e in system.get("/api/v1/whitelist").json()["items"] if e["nomor_pelat"] == "B 1")
+    assert system.delete(f"/api/v1/whitelist/{entry['id']}").status_code == 204
+    restore = {k: entry[k] for k in ("id", "nomor_pelat", "nama_pemilik", "status", "catatan")}
+    assert system.post("/api/v1/whitelist", json=restore).status_code == 201
 
 
 def test_upgrading_rewrites_saved_plates_with_canonical_spacing(system):

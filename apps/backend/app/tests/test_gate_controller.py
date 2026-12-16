@@ -64,13 +64,25 @@ def test_a_gate_the_arduino_does_not_report_open_is_reported_failed():
     assert [r[2] for r in api.requests if "ack" in r[1]] == ["acknowledged", "failed"]
 
 
-def test_an_unreachable_arduino_fails_the_command_without_opening():
+def test_an_unreachable_arduino_leaves_the_command_pending_without_opening():
     def unplugged():
         raise OSError("could not open port 'COM9'")
 
     api = FakeApi([{"id": "cmd-1", "passage_id": "p-1"}])
     cycle(api, "controller-01", ArduinoGate("COM9", connect=unplugged))
-    assert [r[2] for r in api.requests if "ack" in r[1]] == ["failed"]
+    assert [r[2] for r in api.requests if "ack" in r[1]] == []
+
+
+def test_a_missed_status_reply_does_not_lose_a_queued_opening():
+    arduino = FakeArduino()
+    gate = gate_for(arduino)
+    api = FakeApi([{"id": "b", "passage_id": 2}])
+    write, arduino.write = arduino.write, lambda data: None
+    cycle(api, "controller-01", gate)
+    assert acks(api) == []
+    arduino.write = write
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("b", "acknowledged"), ("b", "executed")]
 
 
 def acks(api):

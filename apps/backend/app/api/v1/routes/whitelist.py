@@ -35,7 +35,8 @@ def whitelist(q: str | None = None, status: bool | None = None,
 @router.post("/whitelist", status_code=201)
 def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends(get_db)):
     values = payload.model_dump(exclude={"id"})
-    values["nomor_pelat"] = plate(payload.nomor_pelat)
+    # A restored entry may predate the plate format; it gets its plate back as it was.
+    values["nomor_pelat"] = normalize_plate(payload.nomor_pelat) if payload.id else plate(payload.nomor_pelat)
     values["plate_key"] = plate_key(values["nomor_pelat"])
     values["nama_pemilik"] = payload.nama_pemilik.strip()
     if not values["nama_pemilik"]:

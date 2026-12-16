@@ -60,7 +60,10 @@ Known limits to record with the results:
   unreadable vehicle is in front when the next one is accepted, the gate opens
   in front of it, so the officer must clear it first.
 - Without the minimum gap, the second vehicle passes on the first one's opening
-  and the gate then opens once more, for up to 15 s, with nobody expected.
+  and the gate then opens once more, for up to 15 s. A rejected vehicle next in
+  line could enter on it, so the officer must hold it back.
+- The gate does not close while its distance sensor gets no echo, and the next
+  accepted vehicle's command then waits. The officer clears the sensor.
 - A plate without final letters is valid, so the format alone cannot show that a
   reading is cut off.
 

@@ -540,16 +540,16 @@ stays in the old project, `D:\Apps\PlatformIO\Projects\gate-access`.
 When the worker reads a whitelisted plate, the API issues a gate command; the
 controller acknowledges it, sends `OPEN` to the Arduino and reports the command
 executed once the Arduino answers `GATE OPEN` (yellow light, servo to 90°,
-green light). If the Arduino does not answer within 4 s, or is unplugged, the
-command is reported failed and the gate stays closed; the controller reconnects
-on the next command. The Arduino closes the gate itself once a vehicle has come
+green light). If the gate does not open within 4 s, the command is reported
+failed. If the Arduino is unplugged or does not answer `STATUS`, nothing is sent
+and the controller tries again every second until the command expires (10 s). The Arduino closes the gate itself once a vehicle has come
 within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
 if no vehicle came; it never closes while something is within 15 cm.
 
 Vehicles in a queue each get their own opening. Before every `OPEN` the
 controller asks the Arduino for `STATUS`; while the gate is open for one vehicle,
 the next accepted one's command waits and is sent once the gate has closed. The
-wait does not let the command expire, unless the controller itself stops. Keep a
+wait does not let the command expire, unless the controller or the API stops. Keep a
 gap of more than 15 cm on the model gate between vehicles: without it the gate
 cannot tell two vehicles apart, the second passes on the first one's opening, and
 the gate then opens once more for a vehicle that has already gone.
