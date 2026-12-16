@@ -546,6 +546,14 @@ on the next command. The Arduino closes the gate itself once a vehicle has come
 within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
 if no vehicle came; it never closes while something is within 15 cm.
 
+Vehicles in a queue each get their own opening. Before every `OPEN` the
+controller asks the Arduino for `STATUS`; while the gate is open for one vehicle,
+the next accepted one's command waits and is sent once the gate has closed. The
+wait does not let the command expire, unless the controller itself stops. Keep a
+gap of more than 15 cm on the model gate between vehicles: without it the gate
+cannot tell two vehicles apart, the second passes on the first one's opening, and
+the gate then opens once more for a vehicle that has already gone.
+
 Every passage outcome also goes to the LCD, accepted or not: once a second the
 controller reads `GET /api/v1/gate-decisions/latest` and, for a new outcome,
 sends `SHOW <plate>|<decision>` before any `OPEN`. The LCD shows the plate on
@@ -802,7 +810,7 @@ volumes for the next run.
 
 ## Simulated gate semantics
 
-The controller polls short-lived commands, acknowledges them, and marks them executed. It prints `SIMULATED opening`; it does not connect to physical hardware unless started with `--gate arduino` (see [Open the real gate with the Arduino](#open-the-real-gate-with-the-arduino)). Replayed or historical decisions never create commands.
+The controller polls short-lived commands, acknowledges them, and marks them executed. Each simulated opening lasts 5 s, and the next accepted passage's command waits for it to end, as with the real gate. It prints `SIMULATED opening`; it does not connect to physical hardware unless started with `--gate arduino` (see [Open the real gate with the Arduino](#open-the-real-gate-with-the-arduino)). Replayed or historical decisions never create commands.
 
 ## Verification
 

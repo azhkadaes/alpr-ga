@@ -1,5 +1,6 @@
 import threading
 import time
+from datetime import timedelta
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
@@ -122,7 +123,7 @@ def pending(device=Depends(controller), db=Depends(get_db)):
     """Fetch this gate's open gate commands; each references the accepted passage it was issued for."""
     rows = db.scalars(select(GateCommand).where(GateCommand.gate_id == device.gate_id,
         GateCommand.status.in_(["issued", "delivered"]), GateCommand.expires_at > utcnow(),
-        (GateCommand.controller_id.is_(None)) | (GateCommand.controller_id == device.id)).order_by(GateCommand.issued_at).limit(20).with_for_update()).all()
+        (GateCommand.controller_id.is_(None)) | (GateCommand.controller_id == device.id)).order_by(GateCommand.passage_id).limit(20).with_for_update()).all()
     for row in rows:
         if row.status == "issued":
             row.status, row.controller_id, row.delivered_at = "delivered", device.id, utcnow()
@@ -152,6 +153,14 @@ def acknowledge(command_id: str, payload: Ack, device=Depends(controller), db=De
         return row_dict(row)
     if row.expires_at <= utcnow() or row.status in ("expired", "executed", "failed"):
         fail(409, "COMMAND_CLOSED", "Command expired or already completed")
+    if payload.status == "waiting":
+        if row.status != "delivered":
+            fail(409, "CONFLICT", "Invalid command transition")
+        # The vehicle is queued behind one the gate is open for. Each poll renews the command for one more
+        # TTL, so it still expires soon after a controller stops asking for it.
+        row.expires_at = utcnow() + timedelta(seconds=settings.gate_command_ttl_seconds)
+        db.commit()
+        return row_dict(row)
     allowed = {"delivered": {"acknowledged", "failed"}, "acknowledged": {"executed", "failed"}}
     if payload.status not in allowed.get(row.status, set()):
         fail(409, "CONFLICT", "Invalid command transition")

@@ -115,5 +115,6 @@ class WhitelistPatch(Strict):
     catatan: str | None = Field(None, max_length=140)
 
 class Ack(Strict):
-    status: Literal["acknowledged", "executed", "failed"]
+    # waiting: the gate is still open for an earlier passage; the command stays pending.
+    status: Literal["waiting", "acknowledged", "executed", "failed"]
     message: str = Field("", max_length=255)

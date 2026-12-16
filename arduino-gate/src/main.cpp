@@ -133,7 +133,8 @@ void openGate() {
     gateOpen = true;
     setLights(false, false, true);
   }
-  // A second OPEN while open (the next vehicle) restarts the wait for a vehicle.
+  // A second OPEN while open restarts the wait for a vehicle. The gate controller never sends one: it asks
+  // for STATUS and holds the next vehicle's OPEN until the gate has closed.
   vehicleSeen = false;
   openedAt = millis();
   reportGate();

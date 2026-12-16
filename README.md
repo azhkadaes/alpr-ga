@@ -111,8 +111,8 @@ Before publishing, the worker reads its camera and approach line from
 dashboard shows as device health; after `WORKER_STALE_AFTER_SECONDS` without a
 heartbeat the worker shows as disconnected. The simulated gate controller sends
 the same heartbeat, polls `GET /api/v1/gate-commands/pending` for gate commands
-(each references its passage) and acknowledges each one, then reports it
-executed, through `POST /api/v1/gate-commands/{command_id}/ack`. It also reads
+(each references its passage), reports a command as waiting while the gate is
+still open for an earlier passage, and acknowledges it, then reports it executed, through `POST /api/v1/gate-commands/{command_id}/ack`. It also reads
 `GET /api/v1/gate-decisions/latest`, the gate's latest passage outcome, for the
 gate's LCD.
 

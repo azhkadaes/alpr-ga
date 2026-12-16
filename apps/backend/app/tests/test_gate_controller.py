@@ -1,4 +1,4 @@
-from app.worker.controller import ArduinoGate, cycle, lcd_rows
+from app.worker.controller import ArduinoGate, SimulatedGate, cycle, lcd_rows
 
 
 class FakeArduino:
@@ -6,6 +6,7 @@ class FakeArduino:
 
     def __init__(self, servo_works=True):
         self.servo_works = servo_works
+        self.open = False
         self.lines = [b"READY\r\n"]
         self.written = []
         self.closed = False
@@ -15,7 +16,10 @@ class FakeArduino:
 
     def write(self, data):
         self.written.append(data)
-        if data == b"OPEN\n":
+        if data == b"STATUS\n":
+            self.lines += [b"GATE OPEN\r\n" if self.open else b"GATE CLOSED\r\n"]
+        elif data == b"OPEN\n":
+            self.open = self.servo_works
             self.lines += [b"ACK OPEN\r\n"] + ([b"GATE OPEN\r\n"] if self.servo_works else [])
         elif data.startswith(b"SHOW "):
             self.lines += [b"ACK SHOW\r\n"]
@@ -49,7 +53,7 @@ def test_a_gate_command_opens_the_gate_through_the_arduino():
     arduino = FakeArduino()
     api = FakeApi([{"id": "cmd-1", "passage_id": "p-1"}])
     cycle(api, "controller-01", gate_for(arduino))
-    assert arduino.written == [b"OPEN\n"]
+    assert arduino.written == [b"STATUS\n", b"OPEN\n"]
     assert [r for r in api.requests if r[0] == "POST" and "ack" in r[1]] == [
         ("POST", "gate-commands/cmd-1/ack", "acknowledged"), ("POST", "gate-commands/cmd-1/ack", "executed")]
 
@@ -66,7 +70,40 @@ def test_an_unreachable_arduino_fails_the_command_without_opening():
 
     api = FakeApi([{"id": "cmd-1", "passage_id": "p-1"}])
     cycle(api, "controller-01", ArduinoGate("COM9", connect=unplugged))
-    assert [r[2] for r in api.requests if "ack" in r[1]] == ["acknowledged", "failed"]
+    assert [r[2] for r in api.requests if "ack" in r[1]] == ["failed"]
+
+
+def acks(api):
+    return [(r[1].split("/")[1], r[2]) for r in api.requests if "ack" in r[1]]
+
+
+def test_each_accepted_passage_in_a_queue_gets_its_own_opening():
+    arduino = FakeArduino()
+    gate = gate_for(arduino)
+    a, b = {"id": "a", "passage_id": 1}, {"id": "b", "passage_id": 2}
+    api = FakeApi([a, b])
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("a", "acknowledged"), ("a", "executed"), ("b", "waiting")]
+    api.commands, api.requests = [b], []
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("b", "waiting")]
+    arduino.open = False  # The first vehicle has passed and the sketch closed the gate.
+    api.requests = []
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("b", "acknowledged"), ("b", "executed")]
+    assert arduino.written.count(b"OPEN\n") == 2
+
+
+def test_the_simulated_gate_also_opens_once_per_passage():
+    now = [0.0]
+    gate = SimulatedGate(clock=lambda: now[0])
+    api = FakeApi([{"id": "a", "passage_id": 1}, {"id": "b", "passage_id": 2}])
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("a", "acknowledged"), ("a", "executed"), ("b", "waiting")]
+    now[0] += SimulatedGate.PASSING_SECONDS
+    api.commands, api.requests = api.commands[1:], []
+    cycle(api, "controller-01", gate)
+    assert acks(api) == [("b", "acknowledged"), ("b", "executed")]
 
 
 ACCEPTED = {"passage_id": 7, "plate": "KT 1234 US", "decision": "Diterima", "failure_type": None}
@@ -77,10 +114,10 @@ def test_the_lcd_shows_each_outcome_once_before_the_gate_opens():
     gate = gate_for(arduino)
     api = FakeApi([{"id": "cmd-1", "passage_id": 7}], ACCEPTED)
     assert cycle(api, "controller-01", gate) == 7
-    assert arduino.written == [b"SHOW KT 1234 US|DITERIMA\n", b"OPEN\n"]
+    assert arduino.written == [b"SHOW KT 1234 US|DITERIMA\n", b"STATUS\n", b"OPEN\n"]
     api.commands = []
     assert cycle(api, "controller-01", gate, shown=7) == 7
-    assert len(arduino.written) == 2
+    assert len(arduino.written) == 3
 
 
 def test_lcd_rows_name_the_outcome_and_fit_the_display():

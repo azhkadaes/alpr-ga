@@ -423,6 +423,35 @@ def test_stale_and_expired_gate_commands_never_open_the_gate(system):
     assert system.get("/api/v1/gate-commands").json()[0]["status"] == "expired"
 
 
+def test_a_gate_command_waiting_for_the_gate_to_close_does_not_expire(system):
+    assert publish(system).json()["gate_command_issued"] is True
+    command = system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json()[0]
+    url = f"/api/v1/gate-commands/{command['id']}/ack"
+    with SessionLocal() as db:
+        db.scalar(select(GateCommand)).expires_at = utcnow() + timedelta(seconds=1)
+        db.commit()
+    waiting = system.post(url, headers=CONTROLLER, json={"status": "waiting"})
+    assert waiting.status_code == 200, waiting.text
+    with SessionLocal() as db:
+        assert db.scalar(select(GateCommand)).expires_at > utcnow() + timedelta(seconds=5)
+    # Still pending, so the controller gets it again; without the controller it expires as before.
+    assert [c["id"] for c in system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json()] == [command["id"]]
+    assert system.post(url, headers=CONTROLLER, json={"status": "acknowledged"}).status_code == 200
+    assert system.post(url, headers=CONTROLLER, json={"status": "waiting"}).status_code == 409
+
+
+def test_a_queue_of_passages_each_gets_its_own_decision_and_command(system):
+    assert system.post("/api/v1/whitelist", json={"nomor_pelat": "B 1134 RFW", "nama_pemilik": "Owner"}).status_code == 201
+    first = publish(system, confirmed_plate("KT 1234 US")).json()
+    rejected = publish(system, confirmed_plate("KT 9999 AA")).json()
+    unread = start(system).json()["passage_id"]
+    assert send_failure(system, unread).status_code == 200
+    last = publish(system, confirmed_plate("B1134 RFW")).json()
+    assert [p["decision"] for p in (first, rejected, last)] == ["Diterima", "Ditolak", "Diterima"]
+    commands = system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json()
+    assert [c["passage_id"] for c in commands] == [first["passage_id"], last["passage_id"]]
+
+
 def test_passages_persist_across_api_restarts(system):
     assert publish(system).status_code == 200
     from app.main import app

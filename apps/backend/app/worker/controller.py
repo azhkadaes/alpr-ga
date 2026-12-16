@@ -19,6 +19,8 @@ class ArduinoGate:
     The sketch closes the gate itself after the vehicle has passed its distance
     sensor. Opening the port resets an Uno, so the port stays open and the sketch's "READY" is awaited once."""
 
+    opened = "Gate OPEN"
+
     def __init__(self, port, baudrate=9600, *, ready_timeout=5, open_timeout=4, connect=None):
         self.port = port
         self.baudrate = baudrate
@@ -70,6 +72,21 @@ class ArduinoGate:
             self.close()
             raise GateError(f"Arduino connection on {self.port} lost") from exc
 
+    def is_open(self):
+        """Whether the gate is open now; the sketch answers only after a closing it has begun."""
+        self.ensure_connected()
+        try:
+            self.serial.reset_input_buffer()
+            self.serial.write(b"STATUS\n")
+            self.serial.flush()
+            line = self._wait_for({"GATE OPEN", "GATE CLOSED"}, self.open_timeout)
+        except Exception as exc:
+            self.close()
+            raise GateError(f"Arduino connection on {self.port} lost") from exc
+        if line is None:
+            raise GateError("Arduino did not report the gate's status")
+        return line == "GATE OPEN"
+
     def open(self):
         """Open the gate; returns once the Arduino reports it open, raises GateError otherwise."""
         self._exchange("OPEN", ("ACK OPEN", 1), ("GATE OPEN", self.open_timeout))
@@ -86,6 +103,26 @@ class ArduinoGate:
                 self.serial = None
 
 
+class SimulatedGate:
+    """Stands in for the Arduino without hardware: each opening lasts as long as one vehicle takes to pass."""
+
+    opened = "SIMULATED opening"
+    PASSING_SECONDS = 5
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.closes_at = 0
+
+    def is_open(self):
+        return self.clock() < self.closes_at
+
+    def open(self):
+        self.closes_at = self.clock() + self.PASSING_SECONDS
+
+    def show(self, top, bottom):
+        print(f"SIMULATED display: {top} / {bottom}")
+
+
 LCD_COLUMNS = 16
 
 
@@ -97,8 +134,12 @@ def lcd_rows(outcome):
     return row(outcome["plate"] or "Pelat ?"), row((outcome["decision"] or "Gagal baca").upper())
 
 
-def cycle(client, device_id, gate=None, shown=None):
+def cycle(client, device_id, gate, shown=None):
     """One poll: show the gate's latest passage outcome if it is new, then carry out its gate commands.
+
+    Each accepted passage gets its own opening: while the gate is open for one vehicle, the commands of the
+    vehicles queued behind it wait until it has closed again. Sent at once, they would share that opening and
+    the gate could close in front of them.
 
     Returns the passage id now on the display, to pass back as `shown` on the next poll."""
     client.request("POST", f"devices/{device_id}/heartbeat")
@@ -106,33 +147,29 @@ def cycle(client, device_id, gate=None, shown=None):
     outcome = client.request("GET", "gate-decisions/latest")
     if outcome and outcome["passage_id"] != shown:
         top, bottom = lcd_rows(outcome)
-        if gate is None:
-            print(f"SIMULATED display: {top} / {bottom}")
-        else:
-            try:
-                gate.show(top, bottom)
-            except GateError as exc:
-                print(f"LCD display FAILED for passage {outcome['passage_id']}: {exc}")
+        try:
+            gate.show(top, bottom)
+        except GateError as exc:
+            print(f"LCD display FAILED for passage {outcome['passage_id']}: {exc}")
         shown = outcome["passage_id"]
+    gate_busy = False
     for command in client.request("GET", "gate-commands/pending"):
         path = f"gate-commands/{command['id']}/ack"
-        if gate is None:
-            # Server state is the durable simulator journal. Acknowledged commands
-            # are not redelivered; uncertain execution fails closed after restart.
-            client.request("POST", path, json={"status": "acknowledged", "message": "Simulator accepted"})
-            client.request("POST", path, json={"status": "executed", "message": "SIMULATED gate opening; no hardware"})
-            print(f"SIMULATED opening for passage {command['passage_id']}: gate command {command['id']}")
-            continue
-        # Acknowledged before the Arduino moves: a command the API no longer accepts never opens the gate.
-        client.request("POST", path, json={"status": "acknowledged", "message": "Arduino controller accepted"})
         try:
+            gate_busy = gate_busy or gate.is_open()
+            if gate_busy:
+                client.request("POST", path, json={"status": "waiting", "message": "Gate still open for an earlier passage"})
+                continue
+            # Acknowledged before the gate moves: a command the API no longer accepts never opens the gate.
+            client.request("POST", path, json={"status": "acknowledged", "message": "Gate controller accepted"})
             gate.open()
         except GateError as exc:
             client.request("POST", path, json={"status": "failed", "message": str(exc)[:255]})
             print(f"Gate opening FAILED for passage {command['passage_id']}: {exc}")
             continue
-        client.request("POST", path, json={"status": "executed", "message": f"Arduino opened the gate on {gate.port}"})
-        print(f"Gate OPEN for passage {command['passage_id']}: gate command {command['id']}")
+        gate_busy = True
+        client.request("POST", path, json={"status": "executed", "message": gate.opened})
+        print(f"{gate.opened} for passage {command['passage_id']}: gate command {command['id']}")
     return shown
 
 
@@ -144,7 +181,7 @@ def main():
     args = parser.parse_args()
     if not settings.controller_api_key:
         raise SystemExit("CONTROLLER_API_KEY is required")
-    gate = None
+    gate = SimulatedGate()
     if args.gate == "arduino":
         if not settings.gate_serial_port:
             raise SystemExit("GATE_SERIAL_PORT is required for --gate arduino, e.g. COM3")
@@ -165,7 +202,7 @@ def main():
                 print("Controller communication failed; no unconfirmed command executed")
             time.sleep(1)
     finally:
-        if gate:
+        if args.gate == "arduino":
             gate.close()
 
 

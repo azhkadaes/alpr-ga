@@ -47,7 +47,7 @@ The history of passages and their access decisions.
 _Avoid_: Logs, audit trail, records
 
 **Gate command**:
-Permission to open the gate for an accepted passage, which the gate acknowledges and carries out.
+Permission to open the gate for one accepted passage, which the gate acknowledges and carries out. It waits while the gate is still open for an earlier passage.
 _Avoid_: Open signal, gate event
 
 ## People
