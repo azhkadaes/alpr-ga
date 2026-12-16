@@ -29,6 +29,13 @@ export function relativeTime(iso: string, now: number): string {
   return `${Math.floor(hours / 24)} hari lalu`;
 }
 
+/** Which rows of a paged list are on screen: "1–10 dari 75 kendaraan". */
+export function rowRange(page: number, pageSize: number, total: number, noun: string): string {
+  if (!total) return `0 ${noun}`;
+  const first = (page - 1) * pageSize + 1;
+  return `${first}–${Math.min(page * pageSize, total)} dari ${total} ${noun}`;
+}
+
 export function percent(value: number): string {
   // Rounded down, so a confidence just below the OCR threshold never shows as the threshold itself;
   // the epsilon keeps binary fractions such as 0.29 * 100 = 28.999... at their intended percentage.

@@ -49,6 +49,7 @@ import { ApiError } from "@/lib/anpr/api";
 import { useAnpr } from "@/lib/anpr/store";
 import { PLATE_HINT, plateError, plateKey } from "@/lib/anpr/plate";
 import type { WhitelistEntry } from "@/lib/anpr/types";
+import { rowRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/whitelist")({
@@ -117,8 +118,6 @@ function WhitelistPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const visibleEntries = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const firstVisible = filtered.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
-  const lastVisible = Math.min(currentPage * PAGE_SIZE, filtered.length);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -293,7 +292,12 @@ function WhitelistPage() {
             <div>
               <h2 className="text-sm font-semibold">Daftar Whitelist</h2>
               <p className="mt-0.5 text-xs text-muted-foreground" role="status" aria-live="polite">
-                Menampilkan {filtered.length} dari {whitelist.length} kendaraan
+                {rowRange(
+                  currentPage,
+                  PAGE_SIZE,
+                  filtered.length,
+                  search.trim() ? "hasil" : "kendaraan",
+                )}
               </p>
             </div>
             <div className="relative ml-auto w-full sm:w-64">
@@ -437,15 +441,11 @@ function WhitelistPage() {
             </Table>
           </div>
           {filtered.length > PAGE_SIZE && (
-            <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-center text-sm text-muted-foreground sm:text-left">
-                Menampilkan {firstVisible}–{lastVisible} dari {filtered.length} kendaraan
-              </p>
+            <div className="flex justify-center border-t px-4 py-3 sm:justify-end">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onPageChange={setPage}
-                className="mx-auto sm:mx-0"
               />
             </div>
           )}

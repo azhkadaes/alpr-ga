@@ -290,6 +290,29 @@ def test_a_whitelist_entry_must_follow_the_plate_format(system):
     assert response.json()["error"]["field"] == "nomor_pelat"
 
 
+def test_the_whitelist_total_matches_its_entries_across_pages_and_changes(system):
+    def listed():
+        pages = [system.get("/api/v1/whitelist", params={"page": page, "page_size": 100}).json() for page in (1, 2)]
+        entries = {entry["id"]: entry for page in pages for entry in page["items"]}
+        assert {page["total"] for page in pages} == {len(entries)}
+        return entries
+
+    for number in range(1, 121):
+        assert system.post("/api/v1/whitelist", json={"nomor_pelat": f"B {number} AA", "nama_pemilik": "Owner"}).status_code == 201
+    entries = listed()
+    assert len(entries) == 121
+    entry = next(iter(entries.values()))
+    url = f"/api/v1/whitelist/{entry['id']}"
+    system.patch(url, json={"status": False})
+    assert len(listed()) == 121
+    assert listed()[entry["id"]]["status"] is False
+    system.delete(url)
+    assert len(listed()) == 120
+    restore = {k: entry[k] for k in ("id", "nomor_pelat", "nama_pemilik", "status", "catatan")}
+    assert system.post("/api/v1/whitelist", json=restore).status_code == 201
+    assert len(listed()) == 121
+
+
 def test_upgrading_rewrites_saved_plates_with_canonical_spacing(system):
     from alembic import command
     from alembic.config import Config
