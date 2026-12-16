@@ -53,13 +53,14 @@ application database in development, tests, and deployment.
 - Vehicle-local tracking and one passage per directional approach-line
   crossing, with at least two matching distinct-frame readings and selected evidence
 - Independent visible-page monitor polling at 500 ms, secondary data at 5 s,
-  and whitelist at 30 s; current failures stay separate from historical results
+  and whitelist at 30 s; the five newest passages are listed, each with its own
+  access decision and gate state
 
 ## Roles and permissions
 
 | Operation | Admin | Security Officer |
 | --- | --- | --- |
-| Monitor the current passage, recognition failures and device health | Yes | Yes |
+| Monitor the recent passages, recognition failures and device health | Yes | Yes |
 | View the access log, snapshots and gate commands | Yes | Yes |
 | Read the whitelist | Yes | Yes |
 | Add, edit, deactivate, delete or restore whitelist entries | Yes | No |

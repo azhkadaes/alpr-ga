@@ -21,7 +21,7 @@ live_frames_lock = threading.Lock()
 # A frame older than this means the worker has stopped sending; the dashboard then says the live view is off.
 LIVE_FRAME_MAX_AGE_SECONDS = 3
 
-@router.get("/monitor/current", tags=["Dashboard"], summary="The current passage and device health")
+@router.get("/monitor/current", tags=["Dashboard"], summary="The recent passages and device health")
 def monitor(user=Depends(current_user), db=Depends(get_db)):
     """The newest passage, the last passage with an access decision, and the health of the worker and gate.
 
@@ -113,10 +113,6 @@ def snapshot(snapshot_id: str, user=Depends(current_user), db=Depends(get_db)):
     if not path.is_relative_to(root) or not path.is_file():
         fail(404, "NOT_FOUND", "Snapshot unavailable")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
-
-@router.get("/gate-commands", tags=["Dashboard"], summary="Recent gate commands")
-def commands(user=Depends(current_user), db=Depends(get_db)):
-    return [row_dict(c) for c in db.scalars(select(GateCommand).order_by(GateCommand.issued_at.desc()).limit(100))]
 
 @router.get("/gate-commands/pending", tags=["Gate controller"], summary="Fetch pending gate commands")
 def pending(device=Depends(controller), db=Depends(get_db)):

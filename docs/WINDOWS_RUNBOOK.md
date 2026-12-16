@@ -354,8 +354,8 @@ frames the worker processed to a video, at 5 fps since the worker processes
 only a few frames a second.
 
 The real worker also sends these frames to the API, at most five a second, and
-the monitor page shows them under "Video kamera langsung", in the place of
-the last access decision's snapshot, which stays in the access log. The API
+the monitor page shows them above the recent passages. A passage's snapshot is
+in its detail: click the passage there or in the access log. The API
 keeps only each camera's latest frame, in memory, and stops serving it 3 s
 after the worker stops sending, when the dashboard says the live view is
 unavailable.
@@ -715,8 +715,8 @@ It prints nothing until it receives a gate command.
 
 ### 6. Watch the dashboard
 
-In the browser, open **Monitor Perlintasan** and leave it in front for the
-whole run. The page reports each access decision as displayed when it shows it,
+In the browser, open **Monitor** and leave it in front for the
+whole run. The page lists the five newest passages and reports each access decision as displayed when it shows it,
 and passage latency ends at that moment ([ADR 0001](adr/0001-passage-latency-starts-at-line-crossing.md)).
 The monitor stops polling while its tab is hidden, so a passage decided then is
 displayed late and fails the 2,000 ms limit.

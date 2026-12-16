@@ -7,7 +7,7 @@ export function SnapshotImage({ src, ...props }: ImgHTMLAttributes<HTMLImageElem
     return (
       <div
         role="status"
-        className="grid min-h-32 place-items-center bg-muted p-6 text-muted-foreground"
+        className="grid min-h-32 place-items-center rounded-md bg-muted p-6 text-center text-sm text-muted-foreground"
       >
         <p>Snapshot belum dapat ditampilkan atau sudah kedaluwarsa.</p>
         {src && (

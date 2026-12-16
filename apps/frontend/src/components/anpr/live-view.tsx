@@ -17,7 +17,8 @@ export function LiveView({
   cameraId,
   worker,
 }: {
-  cameraId: string;
+  /** Unknown until a worker or a passage names the camera. */
+  cameraId: string | undefined;
   /** The camera's inference worker; absent until it has registered. */
   worker: DeviceHealth | undefined;
 }) {
@@ -26,6 +27,7 @@ export function LiveView({
   const reading = worker?.status === "online" ? (worker.runtime?.camera_source ?? null) : null;
 
   useEffect(() => {
+    if (!cameraId) return;
     let cancelled = false;
     let current: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -63,50 +65,35 @@ export function LiveView({
 
   return (
     <section
-      className="overflow-hidden rounded-xl border bg-card"
       aria-label="Video kamera langsung"
+      className="relative aspect-video w-full overflow-hidden rounded-lg bg-video text-white lg:aspect-auto lg:h-[clamp(20rem,calc(100dvh-23rem),56rem)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold">Video kamera langsung</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Garis pendekatan, kendaraan dan pelat yang dideteksi worker
-          </p>
+      {frameUrl ? (
+        <img
+          src={frameUrl}
+          alt={`Video langsung kamera ${cameraId} dengan anotasi deteksi`}
+          className="size-full object-contain"
+        />
+      ) : (
+        <div
+          role="status"
+          className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-white/80"
+        >
+          <VideoOff className="size-6" aria-hidden />
+          <p>Video langsung tidak tersedia. Worker belum mengirim gambar kamera.</p>
         </div>
-        <span className="inline-flex flex-wrap items-center gap-2">
-          {frameUrl && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-              <span className="size-2 rounded-full bg-destructive" aria-hidden />
-              Langsung{reading && ` · ${CAMERA_SOURCE_LABEL[reading]}`}
-            </span>
-          )}
-          {chosen && reading && chosen !== reading && (
-            <span role="status" className="text-xs text-muted-foreground">
-              Beralih ke {CAMERA_SOURCE_LABEL[chosen]}…
-            </span>
-          )}
-          <span className="rounded-md bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-            {cameraId}
+      )}
+      <div className="absolute right-3 top-3 flex flex-wrap justify-end gap-2 text-sm font-semibold">
+        {chosen && reading && chosen !== reading && (
+          <span role="status" className="rounded-md bg-black/75 px-2.5 py-1">
+            Beralih ke {CAMERA_SOURCE_LABEL[chosen]}…
           </span>
-        </span>
-      </div>
-      <div className="bg-muted">
-        {frameUrl ? (
-          <img
-            src={frameUrl}
-            alt={`Video langsung kamera ${cameraId} dengan anotasi deteksi`}
-            className="aspect-[16/9] w-full object-contain"
-          />
-        ) : (
-          <div
-            role="status"
-            className="grid aspect-[16/9] w-full place-items-center p-6 text-center text-sm text-muted-foreground"
-          >
-            <span className="flex flex-col items-center gap-2">
-              <VideoOff className="size-6" aria-hidden />
-              Video langsung tidak tersedia. Worker belum mengirim gambar kamera.
-            </span>
-          </div>
+        )}
+        {frameUrl && (
+          <span className="inline-flex items-center gap-2 rounded-md bg-black/75 px-2.5 py-1">
+            <span className="size-2 rounded-full bg-[#ff7362]" aria-hidden />
+            Langsung{reading && ` · ${CAMERA_SOURCE_LABEL[reading]}`} · {cameraId}
+          </span>
         )}
       </div>
     </section>

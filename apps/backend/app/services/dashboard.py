@@ -8,6 +8,9 @@ from app.db.models import Camera, Device, GateCommand, Passage, utcnow
 # Passage latency (ADR 0001) in SQL, for sorting the access log and averaging a day's passages.
 PASSAGE_LATENCY_MS = func.timestampdiff(literal_column("MICROSECOND"), Passage.crossed_at, Passage.displayed_at) / 1000
 
+# How many passages the monitor lists, newest first.
+RECENT_PASSAGES = 5
+
 
 def snapshot_url(passage):
     return f"/api/v1/snapshots/{passage.snapshot_id}" if passage.snapshot_id else None
@@ -54,17 +57,12 @@ def device_health(device, camera):
 
 
 def monitor_view(db):
-    def view(passage):
-        if passage is None:
-            return None
-        return passage_view(passage, db.scalar(select(GateCommand.status).where(GateCommand.passage_id == passage.id)))
-
     cameras = {camera.id: camera for camera in db.scalars(select(Camera))}
-    current = db.scalar(select(Passage).order_by(Passage.id.desc()).limit(1))
-    # The newest passage may be a recognition failure; the last access decision is shown separately as history.
-    decided = db.scalar(select(Passage).where(Passage.status == "decided").order_by(Passage.id.desc()).limit(1))
-    return {"checked_at": iso(utcnow()), "current_passage": view(current),
-            "last_decided_passage": view(decided),
+    # Several passages rather than one: two vehicles can be decided between two polls, and each access
+    # decision has to reach the screen for its passage latency to end (ADR 0001).
+    recent = db.execute(select(Passage, GateCommand.status).outerjoin(GateCommand, GateCommand.passage_id == Passage.id)
+                        .order_by(Passage.id.desc()).limit(RECENT_PASSAGES))
+    return {"checked_at": iso(utcnow()), "recent_passages": [passage_view(*row) for row in recent],
             "devices": [device_health(d, cameras.get(d.camera_id)) for d in db.scalars(select(Device).order_by(Device.id))]}
 
 

@@ -4,7 +4,8 @@ import { JSDOM } from "jsdom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AnprProvider, useAnpr } from "../src/lib/anpr/store.tsx";
-import { failureLabel, ownerOrFailureLabel, passageLabel } from "../src/lib/anpr/monitor-labels.ts";
+import { RecentPassages } from "../src/components/anpr/recent-passages.tsx";
+import { failureLabel, gateLabel, ownerOrFailureLabel } from "../src/lib/anpr/monitor-labels.ts";
 
 let root, dom, state, tick, clock, calls, respond, hidden;
 const original = {
@@ -48,17 +49,16 @@ const decided = (id) =>
     gate_command_status: "executed",
     passage_latency_ms: 640,
   });
-const monitor = (id = 1, lastDecided = null) => ({
+const monitor = (...recent) => ({
   checked_at: new Date().toISOString(),
-  current_passage: passage(id),
-  last_decided_passage: lastDecided,
+  recent_passages: recent.length ? recent : [passage(1)],
   devices: [],
 });
 const json = (value, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 function Consumer() {
   state = useAnpr();
-  return React.createElement("span", null, String(state.currentPassage?.id));
+  return React.createElement("span", null, String(state.recentPassages[0]?.id));
 }
 async function flush(action = () => {}) {
   await act(async () => {
@@ -99,8 +99,7 @@ beforeEach(() => {
   respond = (url) => {
     if (url.endsWith("/auth/me")) return json({ id: 1, username: "test", role: "admin" });
     if (url.endsWith("/monitor/current")) return json(monitor());
-    if (url.includes("/passages?") || url.includes("/whitelist"))
-      return json({ items: [], total: 0 });
+    if (url.includes("/whitelist")) return json({ items: [], total: 0 });
     if (url.includes("/stats"))
       return json({
         date: "2026-11-18",
@@ -128,19 +127,21 @@ afterEach(async () => {
   Date.now = original.now;
   delete globalThis.window;
   delete globalThis.document;
+  delete globalThis.requestAnimationFrame;
+  delete globalThis.cancelAnimationFrame;
 });
 
 test("monitor refreshes at 500 ms while secondary and whitelist reads keep their slower cadence", async () => {
   await mount();
-  assert.equal(state.currentPassage.id, 1);
+  assert.equal(state.recentPassages[0].id, 1);
   const count = (part) => calls.filter(({ url }) => url.includes(part)).length;
   await advance();
   assert.equal(count("/monitor/current"), 2);
-  for (const secondary of ["/passages?", "/stats/daily", "/recognition-failures", "/gate-commands"])
+  for (const secondary of ["/stats/daily", "/recognition-failures"])
     assert.equal(count(secondary), 1, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(4500);
-  for (const secondary of ["/passages?", "/stats/daily", "/recognition-failures", "/gate-commands"])
+  for (const secondary of ["/stats/daily", "/recognition-failures"])
     assert.equal(count(secondary), 2, secondary);
   assert.equal(count("/whitelist"), 1);
   await advance(25000);
@@ -150,12 +151,8 @@ test("monitor refreshes at 500 ms while secondary and whitelist reads keep their
 test("a new recognition failure is the current passage while the last access decision stays separate", async () => {
   const base = respond;
   respond = (url) => {
-    if (url.endsWith("/monitor/current")) return json(monitor(2, decided(1)));
+    if (url.endsWith("/monitor/current")) return json(monitor(passage(2), decided(1)));
     if (url.endsWith("/recognition-failures")) return json([passage(2)]);
-    if (url.endsWith("/gate-commands"))
-      return json([
-        { id: "c1", passage_id: 1, status: "executed", issued_at: "2026-11-18T00:00:00Z" },
-      ]);
     if (url.includes("/stats"))
       return json({
         date: "2026-11-18",
@@ -167,18 +164,19 @@ test("a new recognition failure is the current passage while the last access dec
     return base(url);
   };
   await mount();
-  assert.equal(state.currentPassage.id, 2);
-  assert.equal(state.currentPassage.failureType, "PLATE_UNREADABLE");
-  assert.equal(state.currentPassage.unconfirmedReason, "insufficient_confirmation");
-  assert.equal(state.currentPassage.accessDecision, null);
-  assert.equal(state.lastDecidedPassage.id, 1);
-  assert.equal(state.lastDecidedPassage.accessDecision, "Diterima");
-  assert.equal(state.lastDecidedPassage.passageLatencyMs, 640);
+  assert.equal(state.recentPassages[0].id, 2);
+  assert.equal(state.recentPassages[0].failureType, "PLATE_UNREADABLE");
+  assert.equal(state.recentPassages[0].unconfirmedReason, "insufficient_confirmation");
+  assert.equal(state.recentPassages[0].accessDecision, null);
+  assert.equal(state.recentPassages[1].id, 1);
+  assert.equal(state.recentPassages[1].accessDecision, "Diterima");
+  assert.equal(state.recentPassages[1].passageLatencyMs, 640);
   assert.deepEqual(
     state.recognitionFailures.map((failure) => failure.id),
     [2],
   );
-  assert.equal(state.gateCommands[0].passageId, 1);
+  assert.equal(gateLabel(state.recentPassages[0]), "Gerbang tidak dibuka");
+  assert.equal(gateLabel(state.recentPassages[1]), "Gerbang dibuka");
   assert.equal(state.stats.averagePassageLatencyMs, 640);
 });
 
@@ -193,40 +191,38 @@ test("a plate read below the confidence threshold reaches the officer as a recog
   });
   const base = respond;
   respond = (url) => {
-    if (url.endsWith("/monitor/current"))
-      return json({ ...monitor(3, decided(1)), current_passage: lowConfidence });
+    if (url.endsWith("/monitor/current")) return json(monitor(lowConfidence, decided(1)));
     if (url.endsWith("/recognition-failures")) return json([lowConfidence]);
     return base(url);
   };
   await mount();
-  const current = state.currentPassage;
+  const current = state.recentPassages[0];
   assert.equal(current.accessDecision, null);
   assert.equal(current.gateCommandStatus, null);
-  assert.equal(passageLabel(current.status), "Perlu verifikasi manual");
   const message = "Keyakinan pembacaan pelat KT 1234 US (69%) di bawah ambang batas.";
   assert.equal(failureLabel(current), message);
   assert.equal(ownerOrFailureLabel(state.recognitionFailures[0]), message);
-  assert.equal(state.lastDecidedPassage.id, 1);
+  assert.equal(state.recentPassages[1].id, 1);
 });
 
 test("slow secondary data and a partial error do not hold up the current passage", async () => {
   const base = respond;
   let release;
   respond = (url) =>
-    url.includes("/passages?")
+    url.endsWith("/recognition-failures")
       ? new Promise((resolve) => {
           release = resolve;
         })
       : base(url);
   await mount();
   assert.equal(state.hydrated, true);
-  assert.equal(state.currentPassage.id, 1);
+  assert.equal(state.recentPassages[0].id, 1);
   await advance();
   assert.equal(calls.filter(({ url }) => url.includes("/monitor/current")).length, 2);
   await flush(() =>
     release(json({ error: { code: "INTERNAL_ERROR", message: "unavailable" } }, 503)),
   );
-  assert.ok(state.sectionErrors.accessLog);
+  assert.ok(state.sectionErrors.recognitionFailures);
   assert.equal(state.online, true);
 });
 
@@ -247,16 +243,16 @@ test("hiding the page aborts reads and ignores an obsolete response after resumi
   respond = base;
   hidden = false;
   await flush(() => document.dispatchEvent(new dom.window.Event("visibilitychange")));
-  assert.equal(state.currentPassage.id, 1);
-  await flush(() => release(json(monitor(999))));
-  assert.equal(state.currentPassage.id, 1);
+  assert.equal(state.recentPassages[0].id, 1);
+  await flush(() => release(json(monitor(passage(999)))));
+  assert.equal(state.recentPassages[0].id, 1);
 });
 
 test("an expired session clears cached passage and late section results", async () => {
   const base = respond;
   let release;
   respond = (url) =>
-    url.includes("/passages?")
+    url.endsWith("/recognition-failures")
       ? new Promise((resolve) => {
           release = resolve;
         })
@@ -268,7 +264,7 @@ test("an expired session clears cached passage and late section results", async 
       : base(url);
   await advance();
   assert.match(document.body.textContent, /Masuk/);
-  await flush(() => release(json({ items: [{ id: 999 }], total: 1 })));
+  await flush(() => release(json([passage(999)])));
   assert.match(document.body.textContent, /Masuk/);
   assert.equal(tick, null);
 });
@@ -281,18 +277,51 @@ test("an in-flight monitor is not overlapped and a section retry clears its erro
       return new Promise((resolve) => {
         release = resolve;
       });
-    if (url.includes("/passages?"))
+    if (url.endsWith("/recognition-failures"))
       return json({ error: { code: "INTERNAL_ERROR", message: "unavailable" } }, 503);
     return base(url);
   };
   await mount();
-  assert.ok(state.sectionErrors.accessLog);
+  assert.ok(state.sectionErrors.recognitionFailures);
   await advance();
   await advance();
   assert.equal(calls.filter(({ url }) => url.includes("/monitor/current")).length, 1);
   await flush(() => release(json(monitor())));
   respond = base;
   await flush(() => state.retrySections());
-  assert.equal(state.sectionErrors.accessLog, undefined);
-  assert.equal(state.currentPassage.id, 1);
+  assert.equal(state.sectionErrors.recognitionFailures, undefined);
+  assert.equal(state.recentPassages[0].id, 1);
+});
+
+test("every decision of a queue is reported displayed once, and nothing else is", async () => {
+  const frames = [];
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  globalThis.cancelAnimationFrame = (id) => {
+    frames[id - 1] = null;
+  };
+  const undisplayed = (id, access_decision = "Diterima") => ({
+    ...decided(id),
+    access_decision,
+    passage_latency_ms: null,
+  });
+  const show = async (...recent) => {
+    respond = (url) => (url.endsWith("/monitor/current") ? json(monitor(...recent)) : base(url));
+    await advance();
+    await flush(() => frames.splice(0).forEach((callback) => callback?.()));
+  };
+  const base = respond;
+  const reported = () =>
+    calls.filter(({ url }) => url.endsWith("/displayed")).map(({ url }) => url.split("/").at(-2));
+  const List = () => {
+    state = useAnpr();
+    return React.createElement(RecentPassages, { passages: state.recentPassages, onOpen() {} });
+  };
+  await flush(() =>
+    root.render(React.createElement(AnprProvider, null, React.createElement(List))),
+  );
+  // Two vehicles decided between two polls, behind a failure and a passage that was displayed before.
+  await show(undisplayed(5, "Ditolak"), undisplayed(4), passage(3), decided(2));
+  assert.deepEqual(reported(), ["5", "4"]);
+  await show(undisplayed(6), undisplayed(5, "Ditolak"), decided(4), passage(3), decided(2));
+  assert.deepEqual(reported(), ["5", "4", "6"]);
 });

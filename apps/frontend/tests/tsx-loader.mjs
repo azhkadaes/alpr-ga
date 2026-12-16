@@ -1,8 +1,11 @@
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
+const SRC = new URL("../src/", import.meta.url);
+
 export async function resolve(specifier, context, next) {
-  if (specifier.startsWith(".") && context.parentURL && !/\.[a-z]+$/i.test(specifier)) {
+  if (specifier.startsWith("@/")) specifier = new URL(specifier.slice(2), SRC).href;
+  if (/^(\.|file:)/.test(specifier) && context.parentURL && !/\.[a-z]+$/i.test(specifier)) {
     for (const extension of [".ts", ".tsx"]) {
       try {
         const url = new URL(specifier + extension, context.parentURL);

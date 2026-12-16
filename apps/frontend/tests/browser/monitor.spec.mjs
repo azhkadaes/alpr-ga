@@ -20,11 +20,9 @@ test("signed-in monitor distinguishes failed passage from history and fits deskt
   await login(page);
   const passage = page.getByRole("region", { name: "Perlintasan saat ini" });
   await expect(passage).toBeVisible();
-  await expect(passage).toContainText("Keputusan akses otomatis belum tersedia");
-  await expect(
-    page.getByText("Bukti hasil sebelumnya; lihat status perlintasan saat ini di atas"),
-  ).toBeVisible();
-  await expect(passage.getByRole("img")).toBeVisible();
+  await expect(passage).toContainText("Perlu verifikasi manual");
+  const recent = page.getByRole("region", { name: "Perlintasan terbaru" });
+  await expect(recent.getByRole("button").first()).toContainText("Saat ini");
   for (const [name, width, height] of [
     ["desktop", 1440, 1000],
     ["tablet", 768, 1024],
@@ -55,11 +53,6 @@ test("signed-in monitor distinguishes failed passage from history and fits deskt
       fullPage: true,
     });
   }
-  await page.getByRole("button", { name: "Buka navigasi" }).click();
-  const navigation = page.getByRole("dialog");
-  await expect(navigation).toBeVisible();
-  await navigation.getByRole("link", { name: "Monitor Perlintasan", exact: true }).click();
-  await expect(navigation).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const theme of ["light", "dark"]) {
     const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
@@ -104,21 +97,20 @@ test("signed-in monitor distinguishes failed passage from history and fits deskt
   await expect(failure).toBeVisible();
   await expect(accessLog.getByRole("button", { name: /(Diterima|Ditolak)$/ })).toHaveCount(0);
   await failure.click();
-  const detail = page.getByRole("dialog");
+  const detail = page.getByRole("complementary", { name: "Detail perlintasan" });
   await expect(detail).toContainText("tangani perlintasan ini secara manual");
   await expect(detail.getByRole("img", { name: /^Snapshot perlintasan #\d+$/ })).toBeVisible();
-  // The sheet slides in; capture it once it has stopped moving.
-  await detail.evaluate((sheet) => Promise.all(sheet.getAnimations().map((a) => a.finished)));
   await page.screenshot({
     path: path.resolve("../../data/integration-verification/access-log-recognition-failure.png"),
   });
-  await page.keyboard.press("Escape");
+  await detail.getByRole("button", { name: "Tutup detail" }).click();
   await expect(detail).toHaveCount(0);
-  await page.getByRole("link", { name: "Whitelist Kendaraan", exact: true }).click();
+  await page.getByRole("link", { name: "Whitelist", exact: true }).click();
   await expect(page).toHaveURL(/\/whitelist$/);
   await expect(
     page.getByRole("heading", { name: "Whitelist Kendaraan", exact: true }),
   ).toBeVisible();
+  await page.getByLabel("Cari kendaraan").fill("Synthetic acceptance vehicle");
   await expect(
     page.getByRole("table").getByText("Synthetic acceptance vehicle", { exact: true }),
   ).toBeVisible();
@@ -129,7 +121,7 @@ test("monitor, independent section and failed snapshot expose working retry cont
   page,
 }) => {
   let monitorFailed = true;
-  let accessLogFailed = true;
+  let failuresFailed = true;
   let snapshotFailed = true;
   const unavailable = {
     status: 503,
@@ -141,8 +133,8 @@ test("monitor, independent section and failed snapshot expose working retry cont
   await page.route("**/monitor/current", (route) =>
     monitorFailed ? route.fulfill(unavailable) : route.continue(),
   );
-  await page.route("**/passages?*", (route) =>
-    accessLogFailed ? route.fulfill(unavailable) : route.continue(),
+  await page.route("**/recognition-failures", (route) =>
+    failuresFailed ? route.fulfill(unavailable) : route.continue(),
   );
   await page.route("**/snapshots/*", (route) =>
     snapshotFailed
@@ -154,7 +146,12 @@ test("monitor, independent section and failed snapshot expose working retry cont
   await expect(alert).toBeVisible();
   monitorFailed = false;
   await alert.getByRole("button", { name: "Coba lagi" }).click();
-  const passage = page.getByRole("region", { name: "Perlintasan saat ini" });
+  await page
+    .getByRole("region", { name: "Perlintasan terbaru" })
+    .getByRole("button")
+    .first()
+    .click();
+  const passage = page.getByRole("dialog");
   await expect(
     passage.getByText("Snapshot belum dapat ditampilkan atau sudah kedaluwarsa."),
   ).toBeVisible();
@@ -162,11 +159,12 @@ test("monitor, independent section and failed snapshot expose working retry cont
   await passage.getByRole("button", { name: "Coba lagi" }).focus();
   await page.keyboard.press("Enter");
   await expect(passage.getByRole("img")).toBeVisible();
+  await page.keyboard.press("Escape");
   const sectionError = page
     .getByRole("status")
-    .filter({ hasText: "Aktivitas: Bagian ini belum dapat diperbarui." });
+    .filter({ hasText: "Daftar verifikasi: Bagian ini belum dapat diperbarui." });
   await expect(sectionError).toBeVisible();
-  accessLogFailed = false;
+  failuresFailed = false;
   await sectionError.getByRole("button", { name: "Coba lagi" }).click();
   await expect(sectionError).toHaveCount(0);
 });

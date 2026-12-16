@@ -7,34 +7,24 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  api,
-  ApiError,
-  type User,
-  type DailyStats,
-  type DeviceHealth,
-  type GateCommand,
-} from "./api";
+import { LoginForm } from "../../components/login-form";
+import { api, ApiError, type User, type DailyStats, type DeviceHealth } from "./api";
 import { plateKey } from "./plate";
-import type { DecidedPassage, Passage, WhitelistEntry } from "./types";
+import type { Passage, WhitelistEntry } from "./types";
 import { toast } from "sonner";
 
 interface StoreValue {
   user: User;
   hydrated: boolean;
   online: boolean;
-  currentPassage: Passage | null;
-  lastDecidedPassage: DecidedPassage | null;
-  /** The newest passages of the access log, for the monitor's recent activity. */
-  accessLog: Passage[];
+  /** Newest first; the first one is the current passage. */
+  recentPassages: Passage[];
   whitelist: WhitelistEntry[];
   stats: DailyStats | null;
   health: DeviceHealth[];
   recognitionFailures: Passage[];
-  gateCommands: GateCommand[];
-  /** Changes whenever a new access decision arrives, so pages can reload what depends on it. */
+  /** Changes whenever a passage closes, so pages can reload what depends on it. */
   revision: number;
-  monitorUpdatedAt: string | null;
   sectionErrors: Record<string, string>;
   retrySections: () => Promise<void>;
   logout: () => Promise<void>;
@@ -56,25 +46,19 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [online, setOnline] = useState(false);
-  const [lastDecidedPassage, setLastDecidedPassage] = useState<DecidedPassage | null>(null);
-  const [accessLog, setAccessLog] = useState<Passage[]>([]);
+  const [recentPassages, setRecentPassages] = useState<Passage[]>([]);
   const [whitelist, setWhitelist] = useState<WhitelistEntry[]>([]);
   const [stats, setStats] = useState<DailyStats | null>(null);
   const [health, setHealth] = useState<DeviceHealth[]>([]);
   const [recognitionFailures, setRecognitionFailures] = useState<Passage[]>([]);
-  const [gateCommands, setGateCommands] = useState<GateCommand[]>([]);
   const [revision, setRevision] = useState(0);
-  const [pending, setPending] = useState(false);
-  const [currentPassage, setCurrentPassage] = useState<Passage | null>(null);
-  const [monitorUpdatedAt, setMonitorUpdatedAt] = useState<string | null>(null);
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
   const [monitorError, setMonitorError] = useState("");
   const generation = useRef(0);
   const monitorRequest = useRef<AbortController | null>(null);
   const secondaryRequest = useRef<AbortController | null>(null);
   const whitelistRequest = useRef<AbortController | null>(null);
-  const lastDecidedId = useRef<number | null>(null);
-  const timestampUpdated = useRef(0);
+  const closedPassages = useRef("");
 
   function replaceChanged<T>(setter: (action: (previous: T) => T) => void, value: T) {
     setter((previous) => (JSON.stringify(previous) === JSON.stringify(value) ? previous : value));
@@ -92,19 +76,15 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => {
     generation.current++;
     abortReads();
-    lastDecidedId.current = null;
+    closedPassages.current = "";
     setUser(null);
-    setLastDecidedPassage(null);
-    setCurrentPassage(null);
-    setAccessLog([]);
+    setRecentPassages([]);
     setStats(null);
     setWhitelist([]);
     setHealth([]);
     setRecognitionFailures([]);
-    setGateCommands([]);
     setHydrated(false);
     setOnline(false);
-    setMonitorUpdatedAt(null);
     setSectionErrors({});
     setMonitorError("");
   }, [abortReads]);
@@ -133,16 +113,16 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     try {
       const data = await api.monitor(request.signal);
       if (request.signal.aborted || epoch !== generation.current) return;
-      replaceChanged(setLastDecidedPassage, data.lastDecidedPassage);
-      replaceChanged(setCurrentPassage, data.currentPassage);
+      replaceChanged(setRecentPassages, data.recentPassages);
       replaceChanged(setHealth, data.devices);
-      if (lastDecidedId.current !== (data.lastDecidedPassage?.id ?? null)) {
-        lastDecidedId.current = data.lastDecidedPassage?.id ?? null;
+      // Closed passages are the access log's rows, so a new one means the log has changed.
+      const closed = data.recentPassages
+        .filter((passage) => passage.status !== "processing")
+        .map((passage) => passage.id)
+        .join();
+      if (closedPassages.current !== closed) {
+        closedPassages.current = closed;
         setRevision((v) => v + 1);
-      }
-      if (Date.now() - timestampUpdated.current >= 5000) {
-        timestampUpdated.current = Date.now();
-        setMonitorUpdatedAt(data.checkedAt);
       }
       setHydrated(true);
       setOnline(true);
@@ -167,11 +147,6 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     try {
       const resources = [
         [
-          "accessLog",
-          () => api.accessLog({ pageSize: 6 }, request.signal),
-          (value: unknown) => replaceChanged(setAccessLog, (value as { items: Passage[] }).items),
-        ],
-        [
           "stats",
           () => api.dailyStats(undefined, request.signal),
           (value: unknown) => replaceChanged(setStats, value as DailyStats),
@@ -180,11 +155,6 @@ export function AnprProvider({ children }: { children: ReactNode }) {
           "recognitionFailures",
           () => api.recognitionFailures(request.signal),
           (value: unknown) => replaceChanged(setRecognitionFailures, value as Passage[]),
-        ],
-        [
-          "gateCommands",
-          () => api.gateCommands(request.signal),
-          (value: unknown) => replaceChanged(setGateCommands, value as GateCommand[]),
         ],
       ] as const;
       const results = await Promise.allSettled(resources.map(([, read]) => read()));
@@ -295,7 +265,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
       }
       return saved;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Request failed");
+      toast.error(e instanceof Error ? e.message : "Permintaan gagal.");
       throw e;
     }
   }
@@ -305,71 +275,17 @@ export function AnprProvider({ children }: { children: ReactNode }) {
         Memuat sesi...
       </main>
     );
-  if (!user)
-    return (
-      <main className="flex min-h-dvh items-center justify-center p-6">
-        <form
-          className="grid w-full max-w-sm gap-4 rounded-xl border bg-card p-6"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setPending(true);
-            setError("");
-            const form = new FormData(e.currentTarget);
-            try {
-              await api.login(String(form.get("username")), String(form.get("password")));
-              setUser(await api.me());
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "Login failed");
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          <h1 className="text-xl font-semibold">Masuk - Gerbang OIKN</h1>
-          <label>
-            Nama pengguna
-            <input
-              className="mt-1 w-full rounded border bg-background p-2"
-              name="username"
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label>
-            Kata sandi
-            <input
-              className="mt-1 w-full rounded border bg-background p-2"
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <button disabled={pending} className="rounded bg-primary p-2 text-primary-foreground">
-            {pending ? "Memproses..." : "Masuk"}
-          </button>
-        </form>
-      </main>
-    );
+  if (!user) return <LoginForm sessionError={error} onLogin={setUser} />;
   const value: StoreValue = {
     user,
     hydrated,
     online,
-    currentPassage,
-    lastDecidedPassage,
-    accessLog,
+    recentPassages,
     whitelist,
     stats,
     health,
     recognitionFailures,
-    gateCommands,
     revision,
-    monitorUpdatedAt,
     sectionErrors,
     retrySections: async () => {
       await Promise.allSettled([refreshSecondary(), refreshWhitelist()]);
@@ -393,25 +309,32 @@ export function AnprProvider({ children }: { children: ReactNode }) {
   return (
     <StoreContext.Provider value={value}>
       {monitorError && (
-        <div role="alert" className="bg-destructive/10 p-3">
-          {monitorError} - Data terakhir mungkin kedaluwarsa.{" "}
-          <button onClick={() => void refreshMonitor()}>Coba lagi</button>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-danger-border bg-danger-muted px-4 py-1 text-sm text-danger sm:px-6"
+        >
+          <span>{monitorError}. Data terakhir mungkin kedaluwarsa.</span>
+          <button
+            type="button"
+            className="min-h-10 cursor-pointer font-semibold underline underline-offset-4"
+            onClick={() => void refreshMonitor()}
+          >
+            Coba lagi
+          </button>
         </div>
       )}
       {Object.entries(sectionErrors).map(([name, message]) => (
         <div
           key={name}
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border-b bg-warning-muted px-4 py-2 text-sm"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-warning-border bg-warning-muted px-4 py-1 text-sm text-warning sm:px-6"
         >
           <span>
             {
               (
                 {
-                  accessLog: "Aktivitas",
                   stats: "Statistik",
                   recognitionFailures: "Daftar verifikasi",
-                  gateCommands: "Status gerbang",
                   whitelist: "Whitelist",
                 } as Record<string, string>
               )[name]
@@ -420,7 +343,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
           </span>
           <button
             type="button"
-            className="min-h-11 underline underline-offset-4"
+            className="min-h-10 cursor-pointer font-semibold underline underline-offset-4"
             onClick={() => void value.retrySections()}
           >
             Coba lagi

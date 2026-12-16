@@ -12,10 +12,9 @@ def test_monitor_shows_the_decided_passage(system):
     upload_snapshot(system, started["passage_id"], jpeg())
     passage_id = send_plate(system, started["passage_id"]).json()["passage_id"]
     monitor = system.get("/api/v1/monitor/current").json()
-    assert set(monitor) == {"checked_at", "current_passage", "last_decided_passage", "devices"}
-    current = monitor["current_passage"]
+    assert set(monitor) == {"checked_at", "recent_passages", "devices"}
+    [current] = monitor["recent_passages"]
     assert set(current) == PASSAGE_FIELDS
-    assert current == monitor["last_decided_passage"]
     assert (current["id"], current["status"], current["confirmed_plate"]) == (passage_id, "decided", "KT 1234 US")
     assert (current["access_decision"], current["reason"], current["owner_name"]) == (
         "Diterima", "WHITELIST_MATCH", "Owner")
@@ -23,7 +22,14 @@ def test_monitor_shows_the_decided_passage(system):
     assert (current["confirmation_count"], current["source"]) == (2, "real")
     assert current["gate_command_status"] == "issued"
     assert current["passage_latency_ms"] is None
-    assert system.get("/api/v1/gate-commands").json()[0]["passage_id"] == passage_id
+
+
+def test_monitor_lists_a_queue_newest_first_with_each_gate_command(system):
+    ids = [publish(system, confirmed_plate(plate)).json()["passage_id"]
+           for plate in ("KT 1234 US", "KT 9999 AA", "KT 1234 US", "KT 9999 AA", "KT 1234 US", "KT 1234 US")]
+    recent = system.get("/api/v1/monitor/current").json()["recent_passages"]
+    assert [p["id"] for p in recent] == ids[:0:-1]
+    assert [p["gate_command_status"] for p in recent] == ["issued", "issued", None, "issued", None]
 
 
 def test_marking_a_passage_displayed_records_its_passage_latency(system):
@@ -36,7 +42,7 @@ def test_marking_a_passage_displayed_records_its_passage_latency(system):
     assert system.post(f"/api/v1/passages/{passage_id}/displayed").status_code == 204
     with SessionLocal() as db:
         assert db.get(Passage, passage_id).displayed_at == first
-    latency = system.get("/api/v1/monitor/current").json()["current_passage"]["passage_latency_ms"]
+    latency = system.get("/api/v1/monitor/current").json()["recent_passages"][0]["passage_latency_ms"]
     assert 1500 <= latency < 5000
     assert system.post("/api/v1/passages/999999/displayed").status_code == 404
 
@@ -46,8 +52,8 @@ def test_new_failure_does_not_masquerade_as_previous_access_decision(system):
     failed_id = start(system).json()["passage_id"]
     assert send_failure(system, failed_id).status_code == 200
     monitor = system.get("/api/v1/monitor/current").json()
-    assert monitor["last_decided_passage"]["id"] == accepted["passage_id"]
-    current = monitor["current_passage"]
+    current, previous = monitor["recent_passages"]
+    assert (previous["id"], previous["access_decision"]) == (accepted["passage_id"], "Diterima")
     assert (current["id"], current["status"], current["access_decision"]) == (failed_id, "failed", None)
     assert (current["failure_type"], current["unconfirmed_reason"]) == ("PLATE_UNREADABLE", "insufficient_confirmation")
     assert system.post(f"/api/v1/passages/{failed_id}/displayed").status_code == 404
@@ -59,8 +65,8 @@ def test_low_confidence_passage_shows_its_plate_for_manual_handling(system):
     accepted = publish(system).json()["passage_id"]
     low = publish(system, confirmed_plate(confidence_ocr=.5)).json()["passage_id"]
     monitor = system.get("/api/v1/monitor/current").json()
-    assert monitor["last_decided_passage"]["id"] == accepted
-    current = monitor["current_passage"]
+    current, previous = monitor["recent_passages"]
+    assert previous["id"] == accepted
     assert (current["id"], current["status"], current["failure_type"], current["access_decision"]) == (
         low, "failed", "LOW_CONFIDENCE", None)
     assert (current["confirmed_plate"], current["confidence_ocr"], current["gate_command_status"]) == (
@@ -87,7 +93,7 @@ def test_timed_out_passage_shows_as_timed_out(system):
         db.get(Passage, passage_id).received_at = utcnow() - timedelta(seconds=10)
         db.commit()
     tick()
-    current = system.get("/api/v1/monitor/current").json()["current_passage"]
+    current = system.get("/api/v1/monitor/current").json()["recent_passages"][0]
     assert (current["status"], current["failure_type"]) == ("expired", "TIMED_OUT")
     assert system.get("/api/v1/recognition-failures").json()[0]["failure_type"] == "TIMED_OUT"
 

@@ -1,21 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  CheckCircle2,
-  MinusCircle,
-  Pencil,
-  Plus,
-  Search,
-  ShieldCheck,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { CheckCircle2, MinusCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { AppShell } from "@/components/app-shell";
-import { StatCard } from "@/components/anpr/indicators";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Pagination } from "@/components/ui/pagination";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,14 +113,7 @@ function WhitelistPage() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const stats = useMemo(
-    () => ({
-      total: whitelist.length,
-      aktif: whitelist.filter((w) => w.status).length,
-      nonaktif: whitelist.filter((w) => !w.status).length,
-    }),
-    [whitelist],
-  );
+  const aktif = whitelist.filter((w) => w.status).length;
 
   function updateField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -247,77 +230,38 @@ function WhitelistPage() {
   }
 
   return (
-    <AppShell
-      title="Whitelist Kendaraan"
-      subtitle="Kendaraan yang berhak melewati gerbang"
-      actions={
-        canManage ? (
-          <Button
-            onClick={openCreate}
-            variant="outline"
-            size="sm"
-            aria-label="Tambah kendaraan ke whitelist"
-            className="min-h-11 gap-2 rounded-lg font-medium shadow-none hover:shadow-none"
-          >
-            <Plus className="size-4" aria-hidden />
-            <span className="sm:hidden">Tambah</span>
-            <span className="hidden sm:inline">Tambah Kendaraan</span>
-          </Button>
-        ) : null
-      }
-    >
+    <AppShell>
+      <PageHeader
+        title="Whitelist Kendaraan"
+        summary={`${whitelist.length} kendaraan: ${aktif} aktif, ${whitelist.length - aktif} nonaktif`}
+        actions={
+          canManage && (
+            <Button onClick={openCreate}>
+              <Plus aria-hidden />
+              Tambah Kendaraan
+            </Button>
+          )
+        }
+      />
       <div className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Total kendaraan"
-            value={stats.total}
-            icon={<Users className="size-4" aria-hidden />}
+        <div className="relative w-full sm:w-80">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
           />
-          <StatCard
-            label="Status aktif"
-            value={stats.aktif}
-            tone="success"
-            icon={<ShieldCheck className="size-4" aria-hidden />}
-          />
-          <StatCard
-            label="Status nonaktif"
-            value={stats.nonaktif}
-            tone="warning"
-            icon={<MinusCircle className="size-4" aria-hidden />}
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari pelat atau pemilik"
+            aria-label="Cari kendaraan"
+            className="pl-9"
           />
         </div>
 
-        <div className="rounded-xl border bg-card">
-          <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-            <div>
-              <h2 className="text-sm font-semibold">Daftar Whitelist</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground" role="status" aria-live="polite">
-                {rowRange(
-                  currentPage,
-                  PAGE_SIZE,
-                  filtered.length,
-                  search.trim() ? "hasil" : "kendaraan",
-                )}
-              </p>
-            </div>
-            <div className="relative ml-auto w-full sm:w-64">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Cari pelat atau pemilik..."
-                aria-label="Cari kendaraan"
-                className="pl-9"
-              />
-            </div>
-          </div>
-
+        <div className="rounded-lg border bg-card">
           <p className="border-b px-4 py-2 text-xs text-muted-foreground sm:hidden">
             Geser tabel ke samping untuk melihat kolom lainnya.
           </p>
@@ -325,7 +269,6 @@ function WhitelistPage() {
             <Table className="min-w-[620px]">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-14">ID</TableHead>
                   <TableHead>Nomor Pelat</TableHead>
                   <TableHead>Nama Pemilik</TableHead>
                   <TableHead className="hidden lg:table-cell">Catatan</TableHead>
@@ -336,8 +279,7 @@ function WhitelistPage() {
               <TableBody>
                 {visibleEntries.map((entry) => (
                   <TableRow key={entry.id}>
-                    <TableCell className="font-mono text-muted-foreground">#{entry.id}</TableCell>
-                    <TableCell className="whitespace-nowrap font-mono font-semibold">
+                    <TableCell className="tabular whitespace-nowrap font-semibold">
                       {entry.nomorPelat}
                     </TableCell>
                     <TableCell>{entry.namaPemilik}</TableCell>
@@ -357,10 +299,10 @@ function WhitelistPage() {
                             : `${entry.nomorPelat}: ${entry.status ? "Aktif" : "Nonaktif"}`
                         }
                         className={cn(
-                          "inline-flex min-h-9 min-w-24 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 motion-reduce:transition-none",
+                          "inline-flex min-h-9 min-w-24 items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-semibold cursor-pointer transition-colors hover:border-foreground disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 aria-busy:opacity-60 motion-reduce:transition-none",
                           entry.status
-                            ? "border-success/30 bg-success-muted text-success hover:bg-success-muted/70"
-                            : "border-border bg-muted text-muted-foreground hover:bg-muted/70",
+                            ? "border-success-border bg-success-muted text-success"
+                            : "bg-muted text-muted-foreground",
                         )}
                       >
                         {entry.status ? (
@@ -377,7 +319,6 @@ function WhitelistPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="min-h-11 min-w-11"
                             onClick={() => openEdit(entry)}
                             aria-label={`Ubah data ${entry.nomorPelat}`}
                           >
@@ -386,7 +327,7 @@ function WhitelistPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="min-h-11 min-w-11 text-danger hover:text-danger"
+                            className="text-danger hover:text-danger"
                             onClick={() => setToDelete(entry)}
                             aria-label={`Hapus ${entry.nomorPelat}`}
                           >
@@ -399,7 +340,7 @@ function WhitelistPage() {
                 ))}
                 {filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canManage ? 6 : 5} className="px-4 py-12 text-center">
+                    <TableCell colSpan={canManage ? 5 : 4} className="px-4 py-12 text-center">
                       <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
                         <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
                           <Search className="size-5" aria-hidden />
@@ -440,15 +381,17 @@ function WhitelistPage() {
               </TableBody>
             </Table>
           </div>
-          {filtered.length > PAGE_SIZE && (
-            <div className="flex justify-center border-t px-4 py-3 sm:justify-end">
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setPage}
-              />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+            <p className="tabular text-sm text-muted-foreground" role="status" aria-live="polite">
+              {rowRange(
+                currentPage,
+                PAGE_SIZE,
+                filtered.length,
+                search.trim() ? "hasil" : "kendaraan",
+              )}
+            </p>
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setPage} />
+          </div>
         </div>
       </div>
 
@@ -482,7 +425,7 @@ function WhitelistPage() {
                   }}
                   autoComplete="off"
                   placeholder="KT 1234 US"
-                  className="font-mono uppercase"
+                  className="uppercase"
                   aria-invalid={Boolean(errors.nomorPelat)}
                   aria-describedby={errors.nomorPelat ? "err-pelat" : "hint-pelat"}
                 />
@@ -535,7 +478,7 @@ function WhitelistPage() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between rounded-lg border bg-surface px-3 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border bg-muted px-3 py-2.5">
                 <div>
                   <Label htmlFor="status" className="cursor-pointer">
                     Status aktif
@@ -586,7 +529,11 @@ function WhitelistPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} disabled={deleting}>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={confirmDelete}
+              disabled={deleting}
+            >
               {deleting ? "Menghapus…" : "Hapus kendaraan"}
             </AlertDialogAction>
           </AlertDialogFooter>

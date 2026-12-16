@@ -6,7 +6,7 @@
  * call `fetch`. The store uses these functions to read persisted backend data.
  */
 
-import type { DecidedPassage, Decision, Passage, WhitelistEntry } from "./types";
+import type { Decision, Passage, WhitelistEntry } from "./types";
 
 export const API_BASE_URL: string =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "/api/v1";
@@ -95,8 +95,7 @@ interface WirePassage {
 
 interface WireMonitor {
   checked_at: string;
-  current_passage: WirePassage | null;
-  last_decided_passage: WirePassage | null;
+  recent_passages: WirePassage[];
   devices: WireHealth[];
 }
 
@@ -109,13 +108,6 @@ interface WireHealth {
   runtime?: RuntimeState | null;
   runtime_reported_at?: string | null;
   camera_source?: CameraSource | null;
-}
-
-interface WireGateCommand {
-  id: string;
-  passage_id: number;
-  status: string;
-  issued_at: string;
 }
 
 interface WireDailyStats {
@@ -188,18 +180,9 @@ export interface DeviceHealth {
 
 export interface MonitorState {
   checkedAt: string;
-  /** The newest passage, whatever its status. */
-  currentPassage: Passage | null;
-  /** The newest passage with an access decision; older than the current one after a recognition failure. */
-  lastDecidedPassage: DecidedPassage | null;
+  /** Newest first; the first one is the current passage. */
+  recentPassages: Passage[];
   devices: DeviceHealth[];
-}
-
-export interface GateCommand {
-  id: string;
-  passageId: number;
-  status: string;
-  issuedAt: string;
 }
 
 /** Today's totals; passages counts every passage, including recognition failures. */
@@ -312,15 +295,12 @@ export const api = {
     request<User>("/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
 
-  /** GET /monitor/current — the current passage and device health, polled every 500 ms. */
+  /** GET /monitor/current — the recent passages and device health, polled every 500 ms. */
   async monitor(signal?: AbortSignal): Promise<MonitorState> {
     const w = await request<WireMonitor>("/monitor/current", { signal: signal ?? null });
     return {
       checkedAt: w.checked_at,
-      currentPassage: w.current_passage ? toPassage(w.current_passage) : null,
-      lastDecidedPassage: w.last_decided_passage
-        ? (toPassage(w.last_decided_passage) as DecidedPassage)
-        : null,
+      recentPassages: w.recent_passages.map(toPassage),
       devices: w.devices.map(toHealth),
     };
   },
@@ -348,15 +328,6 @@ export const api = {
     (await request<WirePassage[]>("/recognition-failures", { signal: signal ?? null })).map(
       toPassage,
     ),
-
-  /** GET /gate-commands — the newest gate commands, each for an accepted passage. */
-  gateCommands: async (signal?: AbortSignal): Promise<GateCommand[]> =>
-    (await request<WireGateCommand[]>("/gate-commands", { signal: signal ?? null })).map((w) => ({
-      id: w.id,
-      passageId: w.passage_id,
-      status: w.status,
-      issuedAt: w.issued_at,
-    })),
 
   /** POST /passages/{id}/displayed — ends the passage latency when its access decision is shown. */
   markPassageDisplayed: (passageId: number) =>

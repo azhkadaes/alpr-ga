@@ -47,16 +47,6 @@ export interface Passage {
   passageLatencyMs: number | null;
 }
 
-/** A passage with an access decision; the API guarantees it has a confirmed plate. */
-export interface DecidedPassage extends Passage {
-  status: "decided";
-  confirmedPlate: string;
-  confidenceOcr: number;
-  confidenceDetection: number;
-  accessDecision: Decision;
-  reason: DecisionReason;
-}
-
 export const REASON_LABEL: Record<DecisionReason, string> = {
   WHITELIST_MATCH: "Pelat terdaftar dan aktif",
   PLATE_NOT_REGISTERED: "Pelat tidak terdaftar di whitelist",

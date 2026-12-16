@@ -62,14 +62,14 @@ export function Pagination({ currentPage, totalPages, onPageChange, className }:
                 className={cn(
                   "tabular-nums",
                   item !== currentPage && "hidden sm:inline-flex",
-                  item === currentPage && "border-primary/40 bg-primary/10 text-primary",
+                  item === currentPage && "border-foreground",
                 )}
               >
                 {item}
               </Button>
             ) : (
               <span
-                className="hidden size-11 items-center justify-center text-muted-foreground sm:flex"
+                className="hidden size-10 items-center justify-center text-muted-foreground sm:flex"
                 aria-hidden="true"
               >
                 <MoreHorizontal className="size-4" />

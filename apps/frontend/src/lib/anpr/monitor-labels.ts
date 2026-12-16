@@ -1,6 +1,6 @@
 import type { DeviceHealth } from "./api";
 import { percent } from "../format";
-import type { Passage, PassageStatus, RecognitionFailureType } from "./types";
+import type { Passage, RecognitionFailureType } from "./types";
 
 const runtimeLabels: Record<string, string> = {
   STARTING: "Menyiapkan model",
@@ -54,13 +54,29 @@ export function ownerOrFailureLabel(passage: Passage): string {
   return passage.ownerName ?? "Tidak terdaftar";
 }
 
-export function passageLabel(status: PassageStatus): string {
+/** The confirmed plate, or what stands in for it. */
+export function plateLabel(passage: Passage): string {
+  if (passage.confirmedPlate) return passage.confirmedPlate;
+  return passage.status === "processing" ? "Membaca…" : "Tanpa pelat";
+}
+
+/** What the gate did, or is about to do, for a passage. */
+export function gateLabel(passage: Passage): string {
+  if (passage.accessDecision !== "Diterima") return "Gerbang tidak dibuka";
   return (
     {
-      processing: "Sedang diproses",
-      decided: "Keputusan akses tersedia",
-      failed: "Perlu verifikasi manual",
-      expired: "Waktu pemrosesan habis",
-    } satisfies Record<PassageStatus, string>
-  )[status];
+      issued: "Menunggu pengendali gerbang",
+      delivered: "Menunggu giliran gerbang",
+      acknowledged: "Gerbang sedang dibuka",
+      executed: "Gerbang dibuka",
+      failed: "Gerbang gagal dibuka",
+      expired: "Perintah gerbang kedaluwarsa",
+    }[passage.gateCommandStatus ?? ""] ?? "Tanpa perintah gerbang"
+  );
+}
+
+export function latencyLabel(passage: Passage): string {
+  if (passage.passageLatencyMs !== null) return `${passage.passageLatencyMs} ms`;
+  // Only an access decision is marked displayed, so a recognition failure never has a passage latency.
+  return passage.accessDecision === null ? "—" : "Belum ditampilkan";
 }

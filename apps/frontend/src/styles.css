@@ -13,30 +13,31 @@
 }
 
 /*
- * Gerbang OIKN design system.
- * Control-room navy in dark mode, high-clarity daylight in light mode.
- * All colors are semantic tokens — never hardcode hex in components.
+ * Gerbang OIKN, in the design system of satu.ikn.go.id.
+ * Light mode uses that site's own tokens. It has no dark mode, so ours takes the darker steps of the
+ * same palettes; only the page and video backgrounds go below the darkest one.
+ * The official Sutasoma fonts are not in this repository: they apply where they are installed, and
+ * Geist stands in elsewhere.
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --font-sans: var(--font-ui);
-  --font-mono: var(--font-data);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-sm: 0 1px 2px #2424211f;
+  --shadow-md: 0 4px 12px -2px #24242124;
+  --shadow-lg: 0 12px 32px -6px #2424212e;
+  --font-sans: "Sutasoma Text", "Geist Sans", system-ui, sans-serif;
+  --font-display: "Sutasoma Display", "Geist Sans", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -44,159 +45,115 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
   --color-success-muted: var(--success-muted);
+  --color-success-border: var(--success-border);
   --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-warning-muted: var(--warning-muted);
+  --color-warning-border: var(--warning-border);
   --color-danger: var(--danger);
-  --color-danger-foreground: var(--danger-foreground);
   --color-danger-muted: var(--danger-muted);
+  --color-danger-border: var(--danger-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-ring-offset-background: var(--background);
-  --color-surface: var(--surface);
-  --color-surface-foreground: var(--surface-foreground);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-link: var(--link);
+  --color-brand: var(--brand);
+  --color-video: var(--video);
+  --color-scrim: var(--scrim);
 }
 
 :root {
-  --radius: 0.625rem;
-  --font-ui: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-
-  /* Light — high-clarity daylight operations */
-  --background: #F5F7FA;
-  --foreground: #111827;
-  --surface: #EEF2F7;
-  --surface-foreground: #334155;
-  --card: #FFFFFF;
-  --card-foreground: #111827;
-  --popover: #FFFFFF;
-  --popover-foreground: #111827;
-  --primary: #2563EB;
-  --primary-foreground: #FFFFFF;
-  --secondary: #E7ECF3;
-  --secondary-foreground: #1F2937;
-  --muted: #E9EEF5;
-  --muted-foreground: #526076;
-  --accent: #E8EFFB;
-  --accent-foreground: #1E3A8A;
-  --destructive: #B42318;
-  --destructive-foreground: #FFFFFF;
-  --success: #15803D;
-  --success-foreground: #FFFFFF;
-  --success-muted: #DCFCE7;
-  --warning: #854D0E;
-  --warning-foreground: #FFFFFF;
-  --warning-muted: #FEF3C7;
-  --danger: #B42318;
-  --danger-foreground: #FFFFFF;
-  --danger-muted: #FEF3F2;
-  --border: #DCE3ED;
-  --input: #C8D2E0;
-  --ring: #2563EB;
-  --chart-1: #2563EB;
-  --chart-2: #15803D;
-  --chart-3: #B7791F;
-  --chart-4: #B42318;
-  --chart-5: #0E7490;
-  --sidebar: #F8FAFC;
-  --sidebar-foreground: #334155;
-  --sidebar-primary: #2563EB;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E8EFFB;
-  --sidebar-accent-foreground: #1E3A8A;
-  --sidebar-border: #DCE3ED;
-  --sidebar-ring: #2563EB;
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #242421;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #242421;
+  --card-foreground: #242421;
+  --popover-foreground: #242421;
+  --primary-foreground: #ffffff;
+  --muted: #f7f7f5;
+  --muted-foreground: #6f6f6c;
+  --accent: #ededeb;
+  --accent-foreground: #242421;
+  --destructive: #cf0e0a;
+  --destructive-foreground: #ffffff;
+  --success: #256825;
+  --success-muted: #effbee;
+  --success-border: #9fd09c;
+  --warning: #725117;
+  --warning-muted: #fff5e8;
+  --warning-border: #dbaf6c;
+  --danger: #a80102;
+  --danger-muted: #fff4f2;
+  --danger-border: #fea699;
+  --border: #dbdbd9;
+  --input: #898986;
+  --ring: #185088;
+  --link: #185088;
+  --brand: #dbaf6c;
+  --video: #242421;
+  --scrim: #24242199;
 }
 
 .dark {
-  /* Dark — low-glare control room */
-  --background: #0B1220;
-  --foreground: #F1F5F9;
-  --surface: #111C2F;
-  --surface-foreground: #DCE5F1;
-  --card: #111C2F;
-  --card-foreground: #F1F5F9;
-  --popover: #172338;
-  --popover-foreground: #F1F5F9;
-  --primary: #3B82F6;
-  --primary-foreground: #0B1220;
-  --secondary: #1A2940;
-  --secondary-foreground: #E4EDF8;
-  --muted: #172338;
-  --muted-foreground: #A6B4C7;
-  --accent: #1A2940;
-  --accent-foreground: #E7EFFC;
-  --destructive: #F87171;
-  --destructive-foreground: #0B1220;
-  --success: #4ADE80;
-  --success-foreground: #052E16;
-  --success-muted: #123B2B;
-  --warning: #FBBF24;
-  --warning-foreground: #111827;
-  --warning-muted: #3A2C10;
-  --danger: #F87171;
-  --danger-foreground: #1C0A0A;
-  --danger-muted: #3F1D24;
-  --border: #26344A;
-  --input: #33445E;
-  --ring: #60A5FA;
-  --chart-1: #60A5FA;
-  --chart-2: #4ADE80;
-  --chart-3: #FBBF24;
-  --chart-4: #F87171;
-  --chart-5: #22D3EE;
-  --sidebar: #0F172A;
-  --sidebar-foreground: #CBD5E1;
-  --sidebar-primary: #3B82F6;
-  --sidebar-primary-foreground: #0B1220;
-  --sidebar-accent: #1B2A40;
-  --sidebar-accent-foreground: #F1F5F9;
-  --sidebar-border: #26344A;
-  --sidebar-ring: #60A5FA;
+  color-scheme: dark;
+  --background: #1a1a18;
+  --foreground: #f7f7f5;
+  --card: #242421;
+  --popover: #2e2e2b;
+  --primary: #f7f7f5;
+  --card-foreground: #f7f7f5;
+  --popover-foreground: #f7f7f5;
+  --primary-foreground: #242421;
+  --muted: #2e2e2b;
+  --muted-foreground: #c1c1bf;
+  --accent: #43433f;
+  --accent-foreground: #f7f7f5;
+  --destructive: #ff7362;
+  --destructive-foreground: #3f0000;
+  --success: #9fd09c;
+  --success-muted: #002501;
+  --success-border: #256825;
+  --warning: #f5d5a7;
+  --warning-muted: #291901;
+  --warning-border: #8b672d;
+  --danger: #fea699;
+  --danger-muted: #3f0000;
+  --danger-border: #a80102;
+  --border: #43433f;
+  --ring: #80a8d5;
+  --link: #a3c4ea;
+  --video: #0f0f0e;
+  --scrim: #000000b3;
 }
+
 @layer base {
   * {
     border-color: var(--color-border);
   }
 
   html {
-    font-family: var(--font-ui);
+    font-family: var(--font-sans);
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-size: 0.9375rem;
-    line-height: 1.55;
+    font-size: 1rem;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-ring);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 }
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -13,17 +13,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       toastOptions={{
         classNames: {
-          toast:
-            "group toast relative overflow-hidden border border-border/80 bg-background/95 text-foreground shadow-[0_18px_50px_-24px_rgb(15_23_42_/_0.45)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/78",
+          toast: "group toast border bg-popover text-popover-foreground shadow-md",
           description: "group-[.toast]:text-muted-foreground",
           success: "border-l-2 border-l-success",
           error: "border-l-2 border-l-danger",
           warning: "border-l-2 border-l-warning",
-          info: "border-l-2 border-l-primary",
+          info: "border-l-2 border-l-link",
           actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
           cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
-          closeButton:
-            "border-border/70 bg-background/80 text-muted-foreground hover:text-foreground",
+          closeButton: "border-border bg-popover text-muted-foreground hover:text-foreground",
         },
       }}
       {...props}

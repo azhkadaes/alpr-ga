@@ -14,21 +14,6 @@ export function formatTime(iso: string): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-export function formatDateInput(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function relativeTime(iso: string, now: number): string {
-  const diff = Math.max(0, now - new Date(iso).getTime());
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return "baru saja";
-  if (mins < 60) return `${mins} menit lalu`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} jam lalu`;
-  return `${Math.floor(hours / 24)} hari lalu`;
-}
-
 /** Which rows of a paged list are on screen: "1–10 dari 75 kendaraan". */
 export function rowRange(page: number, pageSize: number, total: number, noun: string): string {
   if (!total) return `0 ${noun}`;

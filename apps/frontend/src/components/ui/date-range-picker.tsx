@@ -47,7 +47,7 @@ function DateRangePicker({ from, to, onChange, id, className }: DateRangePickerP
           variant="outline"
           aria-label={`Rentang tanggal: ${label}`}
           className={cn(
-            "h-11 min-h-11 w-full justify-between gap-3 rounded-lg px-3 text-left font-normal shadow-none hover:shadow-none",
+            "w-full justify-between gap-3 px-3 text-left font-normal",
             !start && "text-muted-foreground",
             className,
           )}

@@ -431,7 +431,8 @@ def test_stale_and_expired_gate_commands_never_open_the_gate(system):
         db.commit()
     tick()
     assert system.get("/api/v1/gate-commands/pending", headers=CONTROLLER).json() == []
-    assert system.get("/api/v1/gate-commands").json()[0]["status"] == "expired"
+    recent = system.get("/api/v1/monitor/current").json()["recent_passages"]
+    assert [p["gate_command_status"] for p in recent] == ["expired", None]
 
 
 def test_a_gate_command_waiting_for_the_gate_to_close_does_not_expire(system):

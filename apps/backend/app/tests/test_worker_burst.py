@@ -148,7 +148,7 @@ def test_worker_publishes_one_passage_per_vehicle_through_the_api(system):
     assert accepted_passages["items"][0]["crossed_at"] == now.isoformat().replace("+00:00", "Z")
     failures = system.get("/api/v1/recognition-failures").json()
     assert [(f["failure_type"], f["unconfirmed_reason"]) for f in failures] == [("PLATE_UNREADABLE", "ambiguous_plate")]
-    assert len(system.get("/api/v1/gate-commands").json()) == 1
+    assert accepted_passages["items"][0]["gate_command_status"] == "issued"
 
 
 def test_the_simulated_worker_crosses_its_own_line_whatever_the_camera_calibration(system, monkeypatch):
