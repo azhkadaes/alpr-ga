@@ -119,7 +119,7 @@ gate's LCD.
 
 ## Start on Windows
 
-Follow [the Windows runbook](docs/WINDOWS_RUNBOOK.md). The required order is:
+Follow [the Windows runbook](docs/WINDOWS_RUNBOOK.md). Once it is running, officers and admins use the short user guide in Indonesian, [docs/USER_GUIDE.md](docs/USER_GUIDE.md). The required order is:
 
 1. Configure `docker/.env` from its example, then start the MySQL/API/frontend
    containers using the runbook. Migrations run before API startup.

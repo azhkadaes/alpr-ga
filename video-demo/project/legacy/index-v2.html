@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #0a0d12;
+        --surface: #121821;
+        --line: #263040;
+        --ink: #e6e9ee;
+        --mute: #8a93a3;
+        --accent: #4c8dff;
+        --ok: #22c55e;
+        --bad: #ef4444;
+        --warn: #f59e0b;
+        --sans: "Inter", sans-serif;
+        --mono: "JetBrains Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #main-bg {
+        position: absolute;
+        inset: 0;
+        background: var(--ground);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="48"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="main-bg"></div>
+
+      <div id="purpose" data-composition-id="purpose" data-composition-src="compositions/purpose.html"
+        data-start="0" data-duration="5" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="pipeline" data-composition-id="pipeline" data-composition-src="compositions/pipeline.html"
+        data-start="5" data-duration="6" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="detect" data-composition-id="detect" data-composition-src="compositions/detect.html"
+        data-start="11" data-duration="9" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="decide" data-composition-id="decide" data-composition-src="compositions/decide.html"
+        data-start="20" data-duration="9" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="reject" data-composition-id="reject" data-composition-src="compositions/reject.html"
+        data-start="29" data-duration="9" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="record" data-composition-id="record" data-composition-src="compositions/record.html"
+        data-start="38" data-duration="4" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+      <div id="results" data-composition-id="results" data-composition-src="compositions/results.html"
+        data-start="42" data-duration="6" data-track-index="1" data-track-kind="graphics"
+        data-width="1920" data-height="1080"></div>
+
+      <!-- Narration: the user's voice (OpenVoice V2 tone conversion of Kokoro af_heart), see ../voice/ -->
+      <audio id="vo-1" class="clip" src="assets/voice/vo-1.wav" data-start="0.4" data-duration="4.6" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-2" class="clip" src="assets/voice/vo-2.wav" data-start="5.1" data-duration="6.25" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-3" class="clip" src="assets/voice/vo-3.wav" data-start="11.45" data-duration="7.63" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-4" class="clip" src="assets/voice/vo-4.wav" data-start="20.4" data-duration="8.61" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-5" class="clip" src="assets/voice/vo-5.wav" data-start="30.2" data-duration="4.59" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-6" class="clip" src="assets/voice/vo-6.wav" data-start="38.3" data-duration="3.27" data-volume="1" data-track-index="3"></audio>
+      <audio id="vo-7" class="clip" src="assets/voice/vo-7.wav" data-start="42.3" data-duration="5.25" data-volume="1" data-track-index="3"></audio>
+
+      <!-- Sound effects (Openverse, see assets/sfx/CREDITS.md). Each starts so its peak lands on the cue. -->
+      <audio id="sfx-whoosh-1" class="clip" src="assets/sfx/whoosh-mix.wav" data-start="4.51" data-duration="1.35" data-volume="0.5" data-track-index="4"></audio>
+      <audio id="sfx-whoosh-2" class="clip" src="assets/sfx/whoosh-mix.wav" data-start="10.51" data-duration="1.35" data-volume="0.5" data-track-index="4"></audio>
+      <audio id="sfx-whoosh-3" class="clip" src="assets/sfx/whoosh-mix.wav" data-start="19.51" data-duration="1.35" data-volume="0.5" data-track-index="4"></audio>
+      <audio id="sfx-whoosh-4" class="clip" src="assets/sfx/whoosh-mix.wav" data-start="28.51" data-duration="1.35" data-volume="0.5" data-track-index="4"></audio>
+      <audio id="sfx-whoosh-5" class="clip" src="assets/sfx/whoosh-mix.wav" data-start="37.51" data-duration="1.35" data-volume="0.5" data-track-index="4"></audio>
+      <audio id="sfx-impact-1" class="clip" src="assets/sfx/bass-impact-mix.wav" data-start="13.18" data-duration="1.3" data-volume="0.45" data-track-index="5"></audio>
+      <audio id="sfx-click-1" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="5.31" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-2" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="6.46" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-3" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="7.61" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-4" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="8.76" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-5" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="15.46" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-6" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="24.06" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-7" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="25.11" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-8" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="30.06" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-9" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="31.11" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-10" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="35.51" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-11" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="36.41" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-12" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="42.21" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-click-13" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="42.56" data-duration="0.4" data-volume="0.3" data-track-index="8"></audio>
+      <audio id="sfx-click-14" class="clip" src="assets/sfx/ui-click-mix.wav" data-start="42.91" data-duration="0.4" data-volume="0.3" data-track-index="6"></audio>
+      <audio id="sfx-chime-1" class="clip" src="assets/sfx/success-chime-mix.wav" data-start="23.98" data-duration="2.6" data-volume="0.4" data-track-index="7"></audio>
+      <audio id="sfx-beep-1" class="clip" src="assets/sfx/error-beep-mix.wav" data-start="30.49" data-duration="0.45" data-volume="0.35" data-track-index="7"></audio>
+      <audio id="sfx-beep-2" class="clip" src="assets/sfx/error-beep-mix.wav" data-start="35.89" data-duration="0.45" data-volume="0.35" data-track-index="7"></audio>
+      <audio id="sfx-shutter-1" class="clip" src="assets/sfx/camera-shutter-mix.wav" data-start="39.7" data-duration="0.3" data-volume="0.4" data-track-index="5"></audio>
+
+      <!-- Music bed: generated locally with MusicGen (../voice/music.py), looped and faded to 48 s. -->
+      <audio id="bgm" class="clip" src="assets/bgm/bed.wav" data-start="0" data-duration="48" data-volume="0.14" data-track-index="2"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

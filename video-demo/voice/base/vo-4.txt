@@ -1,0 +1,1 @@
+The plate is checked against the whitelist. Registered and active: access is granted, and a gate command goes to the simulated controller.

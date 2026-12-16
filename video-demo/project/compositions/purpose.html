@@ -1,0 +1,43 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    #s1-frame { position: absolute; inset: 0; }
+    #s1-video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; object-fit: cover; }
+    #s1-scrim { position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(10,13,18,.92) 0%, rgba(10,13,18,.75) 34%, rgba(10,13,18,.15) 62%, rgba(10,13,18,0) 100%); }
+    #s1-copy { position: absolute; left: 192px; top: 380px; width: 760px; }
+    #s1-kicker { font: 500 24px/1 var(--mono); color: var(--accent); letter-spacing: .14em; text-transform: uppercase; }
+    #s1-title { margin-top: 28px; font: 700 68px/1.08 var(--sans); color: var(--ink); letter-spacing: -.02em; }
+    #s1-sub { margin-top: 26px; font: 400 30px/1.35 var(--sans); color: var(--mute); }
+    .s1-w { display: inline-block; }
+    #s1-tag { position: absolute; left: 96px; bottom: 64px; font: 500 22px/1 var(--mono); color: var(--mute);
+      letter-spacing: .08em; text-transform: uppercase; }
+  </style>
+  <div id="root" data-composition-id="purpose" data-width="1920" data-height="1080">
+    <div id="s1-frame">
+      <video id="s1-video" class="clip" src="assets/footage/gate-approach-2.mp4" muted playsinline
+        data-start="0" data-duration="5" data-media-start="0" data-track-index="0"></video>
+    </div>
+    <div id="s1-scrim"></div>
+    <div id="s1-copy">
+      <div id="s1-kicker">Gate access prototype</div>
+      <h1 id="s1-title"><span class="s1-w">Automatic</span> <span class="s1-w">License</span> <span class="s1-w">Plate</span> <span class="s1-w">Recognition</span></h1>
+      <p id="s1-sub">Identifying vehicles at the gate from the camera feed</p>
+    </div>
+    <div id="s1-tag">Test clip · phone recording at a parking gate · not live NVR</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.set("#s1-frame", { transformOrigin: "50% 55%" }, 0);
+    tl.fromTo("#s1-frame", { scale: 1 }, { scale: 1.05, duration: 4.6, ease: "none" }, 0);
+    // Zoom through: accelerates into the cut; the next scene lands large and settles.
+    tl.to("#s1-frame", { scale: 1.22, duration: 0.4, ease: "power3.in" }, 4.6);
+    tl.fromTo("#s1-kicker", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.15);
+    tl.fromTo(".s1-w", { opacity: 0, filter: "blur(6px)" },
+      { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out", stagger: 0.08 }, 0.35);
+    tl.fromTo("#s1-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 0.7);
+    tl.fromTo("#s1-tag", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "none" }, 1.2);
+    tl.to(["#s1-copy", "#s1-scrim", "#s1-tag"], { opacity: 0, duration: 0.3, ease: "power2.in" }, 4.4);
+    window.__timelines["purpose"] = tl;
+  </script>
+</template>

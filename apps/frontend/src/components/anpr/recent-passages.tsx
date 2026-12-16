@@ -16,24 +16,22 @@ export function RecentPassages({
   onOpen: (passage: Passage) => void;
 }) {
   const reported = useRef(new Set<number>());
-  // As a string, so the effect runs when a decision appears and not on every poll.
-  const undisplayed = passages
-    .filter((p) => p.accessDecision !== null && p.passageLatencyMs === null)
-    .map((p) => p.id)
-    .join(",");
-
   useEffect(() => {
-    if (!undisplayed) return;
+    const undisplayed = passages.filter(
+      (p) => p.accessDecision !== null && p.passageLatencyMs === null,
+    );
+    if (!undisplayed.length) return;
     // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
     const frame = requestAnimationFrame(() => {
-      for (const id of undisplayed.split(",").map(Number)) {
+      for (const { id } of undisplayed) {
         if (reported.current.has(id)) continue;
         reported.current.add(id);
-        void api.markPassageDisplayed(id).catch(() => {});
+        // Keep in-flight and successful reports deduplicated; a failed report retries on the next poll.
+        void api.markPassageDisplayed(id).catch(() => reported.current.delete(id));
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [undisplayed]);
+  }, [passages]);
 
   return (
     <ol className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">

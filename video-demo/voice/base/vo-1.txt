@@ -1,0 +1,1 @@
+Every vehicle at a controlled gate has to be identified, straight from the camera.

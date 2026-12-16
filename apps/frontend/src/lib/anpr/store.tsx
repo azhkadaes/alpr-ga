@@ -113,7 +113,8 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     try {
       const data = await api.monitor(request.signal);
       if (request.signal.aborted || epoch !== generation.current) return;
-      replaceChanged(setRecentPassages, data.recentPassages);
+      // A fresh poll also lets the visible passages retry a failed display report, even if no data changed.
+      setRecentPassages(data.recentPassages);
       replaceChanged(setHealth, data.devices);
       // Closed passages are the access log's rows, so a new one means the log has changed.
       const closed = data.recentPassages

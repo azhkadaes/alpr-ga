@@ -1,0 +1,1 @@
+Each frame goes through three models. YOLO v eleven M finds the vehicle, a second detector finds the plate, and Paddle O C R reads it.

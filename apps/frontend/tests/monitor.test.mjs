@@ -325,3 +325,46 @@ test("every decision of a queue is reported displayed once, and nothing else is"
   await show(undisplayed(6), undisplayed(5, "Ditolak"), decided(4), passage(3), decided(2));
   assert.deepEqual(reported(), ["5", "4", "6"]);
 });
+
+test("a failed display report retries on the next poll without duplicating an in-flight or successful report", async () => {
+  const frames = [];
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  globalThis.cancelAnimationFrame = (id) => {
+    frames[id - 1] = null;
+  };
+  const base = respond;
+  let attempts = 0;
+  let release;
+  const unchangedPassage = { ...decided(7), passage_latency_ms: null };
+  respond = (url) => {
+    if (url.endsWith("/monitor/current")) return json(monitor(unchangedPassage));
+    if (url.endsWith("/displayed")) {
+      attempts++;
+      if (attempts === 1) return json({ error: { message: "Unavailable" } }, 503);
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    }
+    return base(url);
+  };
+  const List = () => {
+    state = useAnpr();
+    return React.createElement(RecentPassages, { passages: state.recentPassages, onOpen() {} });
+  };
+  const paint = () => flush(() => frames.splice(0).forEach((callback) => callback?.()));
+  await flush(() =>
+    root.render(React.createElement(AnprProvider, null, React.createElement(List))),
+  );
+  await paint();
+  assert.equal(attempts, 1);
+  await advance();
+  await paint();
+  assert.equal(attempts, 2);
+  await advance();
+  await paint();
+  assert.equal(attempts, 2);
+  await flush(() => release(new Response(null, { status: 204 })));
+  await advance();
+  await paint();
+  assert.equal(attempts, 2);
+});

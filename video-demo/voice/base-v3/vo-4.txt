@@ -1,0 +1,1 @@
+The monitor shows each passage live. The plate, how confident the reading and detection are, how many readings matched, the registered owner, the gate command, and the latency.

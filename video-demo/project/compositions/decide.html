@@ -1,0 +1,96 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
+    .s4-crop { position: absolute; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+    .s4-crop video { position: absolute; width: 1920px; height: 1080px; }
+.neon { position: absolute; overflow: visible; pointer-events: none; }
+    .neon rect { fill: none; stroke-linecap: round; }
+    .neon .nb { stroke-width: 2; opacity: .95; }
+    .neon .nh { stroke-width: 3.5; stroke: #fff; }
+    #s4-cam, #s4-part-a, #s4-part-b, #s4-mon-cam { position: absolute; inset: 0; }
+    #s4-wl { left: 137px; top: 400px; width: 1646px; height: 235px; }
+    #s4-wl-video { left: -342px; top: -273px; width: 2688px; height: 1512px; }
+    #s4-mon { left: 140px; top: 48px; width: 1641px; height: 778px; }
+    #s4-mon-video { left: -244px; top: -88px; }
+    #s4-kicker { position: absolute; left: 137px; top: 340px; font: 500 20px/1 var(--mono); color: var(--accent);
+      letter-spacing: .12em; text-transform: uppercase; }
+    #s4-wl-cap { position: absolute; left: 137px; top: 680px; font: 700 40px/1.2 var(--sans); color: var(--ink); }
+    #s4-wl-cap span { color: var(--ok); }
+    #s4-log { position: absolute; left: 140px; top: 846px; width: 1130px; font: 400 24px/1.55 var(--mono); color: var(--mute); }
+    #s4-log .s4-l { white-space: nowrap; }
+    #s4-log b { color: var(--ink); font-weight: 500; }
+    #s4-log .s4-gate b { color: var(--ok); }
+    #s4-log-head { font: 500 20px/1 var(--mono); color: var(--mute); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; }
+    #s4-decision { position: absolute; left: 1290px; top: 862px; width: 491px; }
+    #s4-dec-1 { font: 700 34px/1.2 var(--sans); color: var(--ink); }
+    #s4-dec-1 span { color: var(--ok); }
+    #s4-dec-2 { margin-top: 12px; font: 400 26px/1.35 var(--sans); color: var(--mute); }
+  </style>
+  <div id="root" data-composition-id="decide" data-width="1920" data-height="1080">
+   <div id="s4-cam">
+    <div id="s4-part-a">
+      <div id="s4-kicker">Whitelist check</div>
+      <div class="s4-crop" id="s4-wl">
+        <video id="s4-wl-video" class="clip" src="assets/capture/gate-dashboard.mp4" muted playsinline
+          data-start="0" data-duration="2.6" data-media-start="128.9" data-track-index="0"></video>
+      </div>
+      <div id="s4-wl-cap">B 1639 TAD is registered · <span>active</span></div>
+    </div>
+    <div id="s4-part-b">
+      <div class="s4-crop" id="s4-mon">
+        <div id="s4-mon-cam">
+        <video id="s4-mon-video" class="clip" src="assets/capture/gate-dashboard.mp4" muted playsinline
+          data-start="2.6" data-duration="6.4" data-media-start="103.4" data-track-index="0"></video>
+          <svg class="neon" id="s4-nd" style="left:1283px;top:284px;width:360px;height:94px;filter: drop-shadow(0 0 4px #22c55e) drop-shadow(0 0 12px #22c55e);"><rect class="nb" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100" stroke="#22c55e"/><rect class="nh" x="0" y="0" width="100%" height="100%" rx="8" pathLength="100"/></svg>
+        </div>
+      </div>
+      <div id="s4-log">
+        <div id="s4-log-head">Worker and gate controller log · same passage</div>
+        <div class="s4-l" id="s4-l1">22:47:55.370 POST /api/v1/passages <b>201 Created</b></div>
+        <div class="s4-l" id="s4-l2">22:47:55.447 POST /api/v1/passages/1739/snapshot <b>201 Created</b></div>
+        <div class="s4-l" id="s4-l3">22:47:55.497 POST /api/v1/passages/1739/confirmed-plate <b>200 OK</b></div>
+        <div class="s4-l s4-gate" id="s4-l4">22:47:56.418 <b>SIMULATED opening for passage 1739</b></div>
+      </div>
+      <div id="s4-decision">
+        <div id="s4-dec-1">Registered and active → <span>Accepted</span></div>
+        <div id="s4-dec-2">Gate command goes to the simulated gate controller</div>
+      </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    function neon(id, at, lap) {
+      tl.fromTo(`#${id}`, { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, at);
+      tl.fromTo(`#${id} .nb`, { strokeDasharray: "100 100", strokeDashoffset: 100 },
+        { strokeDashoffset: 0, duration: 0.5, ease: "power2.out" }, at);
+      tl.fromTo(`#${id} .nh`, { strokeDasharray: "14 86", strokeDashoffset: 0, opacity: 1 },
+        { strokeDashoffset: -100, duration: lap, ease: "none" }, at);
+      tl.to(`#${id} .nh`, { opacity: 0, duration: 0.3, ease: "none" }, at + lap - 0.3);
+    }
+    // Whip in from the right (scene 3 leaves to the left).
+    tl.fromTo("#s4-cam", { x: 1000 }, { x: 0, duration: 0.5, ease: "power3.out" }, 0);
+    tl.fromTo("#s4-wl-cap", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power2.out" }, 0.45);
+    // Swap on one stage: the whitelist row lifts away, the monitor lands and settles.
+    tl.to("#s4-part-a", { opacity: 0, scale: 1.04, duration: 0.2, ease: "power2.in" }, 2.4);
+    tl.fromTo("#s4-part-b", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: "expo.out" }, 2.6);
+    // Camera push onto the dashboard's current-passage card as it turns to "Akses Diterima" (4.6 s).
+    // Inside the crop: screen = scale * local + (x, y), origin top left; card is local x 1281-1642, y 0-374.
+    tl.set("#s4-mon-cam", { transformOrigin: "0 0" }, 0);
+    tl.fromTo("#s4-mon-cam", { scale: 1, x: 0, y: 0 }, { scale: 1.8, x: -1330, y: 50, duration: 0.7, ease: "power2.inOut" }, 3.9);
+    neon("s4-nd", 4.65, 1.4);
+    tl.to("#s4-nd", { opacity: 0, duration: 0.3, ease: "none" }, 7.1);
+    tl.to("#s4-mon-cam", { scale: 1, x: 0, y: 0, duration: 0.8, ease: "power2.inOut" }, 7.2);
+    tl.fromTo("#s4-log-head", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 3.0);
+    // Log lines appear at the moments the dashboard shows the passage (recorded spacing).
+    tl.fromTo("#s4-l1", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 4.15);
+    tl.fromTo("#s4-l2", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 4.23);
+    tl.fromTo("#s4-l3", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 4.28);
+    tl.fromTo("#s4-dec-1", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 4.6);
+    tl.fromTo("#s4-l4", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "none" }, 5.2);
+    tl.fromTo("#s4-dec-2", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "none" }, 5.3);
+    // Whip up into the rejections.
+    tl.to("#s4-cam", { y: -500, opacity: 0.4, duration: 0.3, ease: "power3.in" }, 8.7);
+    window.__timelines["decide"] = tl;
+  </script>
+</template>

@@ -1,0 +1,1 @@
+Every passage is logged with its snapshot and latency.

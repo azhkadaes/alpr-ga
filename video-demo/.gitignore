@@ -1,0 +1,17 @@
+capture/*/
+capture/.chrome-profile/
+project/node_modules/
+project/renders/
+project/.thumbnails/
+voice/env/
+voice/openvoice-src/
+voice/ckpt/
+voice/test-out/
+project/.hyperframes/
+voice/hf-cache/
+voice/tmp/
+project/.transcode-cache/
+project/.waveform-cache/
+project/.media/
+# Large recorded and stock media; kept outside git
+project/assets/

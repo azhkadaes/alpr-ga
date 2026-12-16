@@ -1,0 +1,1 @@
+Each frame runs through YOLO v eleven M vehicle detection, a plate detector, and Paddle O C R.

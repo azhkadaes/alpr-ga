@@ -539,12 +539,19 @@ stays in the old project, `D:\Apps\PlatformIO\Projects\gate-access`.
 
 When the worker reads a whitelisted plate, the API issues a gate command; the
 controller acknowledges it, sends `OPEN` to the Arduino and reports the command
-executed once the Arduino answers `GATE OPEN` (yellow light, servo to 90°,
-green light). If the gate does not open within 4 s, the command is reported
+executed once the Arduino answers `GATE OPEN`. The firmware turns the yellow
+light on for 700 ms before moving the servo to 0° and changes to green after
+500 ms of travel. If the gate does not open within 4 s, the command is reported
 failed. If the Arduino is unplugged or does not answer `STATUS`, nothing is sent
-and the controller tries again every second until the command expires (10 s). The Arduino closes the gate itself once a vehicle has come
-within 10 cm of the distance sensor and moved beyond 15 cm again, or after 15 s
-if no vehicle came; it never closes while something is within 15 cm.
+and the controller tries again every second until the command expires (10 s).
+
+The Arduino starts the closing sequence when a vehicle has come within 10 cm
+and the sensor subsequently reads at least 15 cm or no echo. It also starts
+closing after 1.5 s if no vehicle came and that same clearance condition holds.
+Before closing, the firmware turns the yellow light on for 700 ms and reads
+the sensor again. A valid reading below 15 cm cancels the closure and restores
+green; a missing echo is treated as clear. The firmware moves the servo to 90°
+and changes to red after 500 ms of travel.
 
 Vehicles in a queue each get their own opening. Before every `OPEN` the
 controller asks the Arduino for `STATUS`; while the gate is open for one vehicle,
@@ -863,3 +870,5 @@ NVR: this laptop must be on the same network as 10.20.136.249. If the live view 
 Clip: it loops forever like a camera. To score it once (one play, then stop), start the worker with --play-once; that always plays the clip, whatever input you've chosen.
 
 You only need to restart the worker after editing .env, for example a new NVR address or a different webcam number. Press Ctrl+C in the ALPR worker tab, then press ↑ and Enter.
+
+For officers and admins using the running system, see the short user guide in Indonesian: docs/USER_GUIDE.md.

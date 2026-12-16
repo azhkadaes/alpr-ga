@@ -1,0 +1,1 @@
+Unregistered or inactive plates are refused. No gate command is sent.

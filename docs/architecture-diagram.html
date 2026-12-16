@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALPR gate architecture</title>
+<meta name="claude:search" content="An interactive architecture map of a licence plate recognition gate: camera, inference worker, API, database, dashboard, gate controller and Arduino. Step through one vehicle's passage and see which file and function handles each hop, with the HTTP payloads sent between them. Looks like an annotated system schematic with a token travelling along the wires.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical schematic for the person who has to maintain it
+   IDEA an engineering wiring diagram with a signal tracer: one vehicle's passage travels the wires
+   PICTURE the full system map, zones per process, every hop labelled; the active hop glows vermilion
+   COLOUR white / near-black ground, black ink, vermilion #ff4a1c for the travelling passage only
+   TYPE Sofia Sans Condensed 800 for titles, Instrument Sans for text, JetBrains Mono for code
+   LAYOUT laptop: map left, step card right; 720px and phone: map (scrolls sideways) then card */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#121212,#f3ede9);--mute:light-dark(#6b6460,#a89f99);--line:light-dark(#8d8580,#6f6660);--zone:light-dark(#f5f2f0,#1c1613);--node:light-dark(#ffffff,#241c18);--acc:#ff4a1c;--accs:light-dark(#fff0eb,#3a1a10);--rule:light-dark(#e3ddd9,#342a25)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+h1,h2{font-family:"Sofia Sans Condensed",Impact,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+.lede{max-width:72ch;margin:10px 0 0;color:var(--mute)}
+code,pre{font-family:"JetBrains Mono",Consolas,monospace;font-size:13px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--zone);border-radius:8px;padding:12px;margin:10px 0 0;line-height:1.45}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;border-top:6px solid var(--ink);padding-top:18px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--zone)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:41px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;margin-top:22px;align-items:start}
+.map{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--bg)}
+.map svg{display:block;width:100%;min-width:860px;height:auto}
+.card{position:sticky;top:16px;border:1.5px solid var(--ink);border-radius:10px;padding:18px;background:var(--bg)}
+.card .n{font:800 15px "Sofia Sans Condensed",sans-serif;color:var(--acc)}
+.card h3{font:800 26px/1.1 "Sofia Sans Condensed",sans-serif;margin:2px 0 8px}
+.card p{margin:0 0 10px}
+.files{list-style:none;padding:0;margin:0 0 6px}
+.files li{padding:6px 0;border-top:1px solid var(--rule);font-size:14px}
+.files b{font-weight:600}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:14px}
+.dots button{min-height:30px;min-width:30px;padding:0;font-size:13px;border-width:1px}
+.dots button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+svg text{fill:var(--ink);font-family:"Instrument Sans",sans-serif}
+.zone rect{fill:var(--zone)}
+.zone text{font:800 15px "Sofia Sans Condensed",sans-serif;fill:var(--mute)}
+.node{cursor:pointer}
+.node rect,.node path,.node ellipse{fill:var(--node);stroke:var(--line);stroke-width:1.2}
+.node .t{font-weight:600;font-size:13px}
+.node .s{font-size:12px;fill:var(--mute)}
+.node:hover rect,.node:hover path{stroke:var(--ink)}
+.node.on rect,.node.on path,.node.on ellipse{stroke:var(--acc);stroke-width:2.5;fill:var(--accs)}
+.edge path{fill:none;stroke:var(--line);stroke-width:1.4;marker-end:url(#ar)}
+.edge.http path{stroke-width:2.2}
+.edge.serial path{stroke-dasharray:2 4}
+.edge.call path{stroke-dasharray:6 4}
+.edge.on path{stroke:var(--acc);marker-end:url(#aron)}
+.edge .lb{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--zone);stroke-width:5px}
+.edge.on .lb{fill:var(--acc);font-weight:600}
+#tok{fill:var(--acc);stroke:var(--bg);stroke-width:2}
+.legend text{font-size:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:24px 40px}
+.states{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+.st{border:1.5px solid var(--ink);border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
+.st.bad{border-style:dashed;color:var(--mute);border-color:var(--mute)}
+.st.good{background:var(--ink);color:var(--bg)}
+.arr{color:var(--mute)}
+.small{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.alt{background:var(--zone)}
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}.card{position:static}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+@media(prefers-reduced-motion:reduce){#tok{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>One vehicle, from camera frame to open gate</h1>
+      <p class="lede">The worker reads the plate, the API alone decides and issues the gate command, and the controller only carries it out. Step through a passage to see which file handles each hop and what it sends. Click any box to jump to its step.</p>
+    </div>
+    <div class="ctrl">
+      <button class="pri" id="play">Play passage</button>
+      <button id="prev" aria-label="Previous step">Back</button>
+      <button id="next" aria-label="Next step">Next</button>
+      <span class="seg" role="group" aria-label="Gate mode"><button id="mSim" aria-pressed="true">Simulated gate</button><button id="mArd" aria-pressed="false">Arduino</button></span>
+    </div>
+  </div>
+
+  <div class="main">
+    <figure class="map" style="margin:0">
+      <svg id="sys" viewBox="0 0 1000 640" role="img" aria-label="System map: camera and inference worker on the gate laptop publish passages to the FastAPI backend, which decides access against MySQL and issues gate commands that the gate controller polls and sends to the Arduino; the browser dashboard polls the API.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--line)"/></marker>
+          <marker id="aron" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff4a1c"/></marker>
+        </defs>
+        <g class="zone"><rect x="10" y="10" width="370" height="620" rx="10"/><text x="24" y="34">GATE LAPTOP · native Windows, GPU</text></g>
+        <g class="zone"><rect x="410" y="10" width="370" height="620" rx="10"/><text x="424" y="34">API + DATABASE · Docker Compose</text></g>
+        <g class="zone"><rect x="814" y="10" width="176" height="620" rx="10"/><text x="828" y="34">BROWSER</text></g>
+        <g id="edges"></g>
+        <g id="nodes"></g>
+        <g class="legend" transform="translate(830,470)">
+          <line x1="0" y1="10" x2="34" y2="10" stroke="var(--line)" stroke-width="2.2"/><text x="42" y="14">HTTP /api/v1</text>
+          <line x1="0" y1="36" x2="34" y2="36" stroke="var(--line)" stroke-width="1.4" stroke-dasharray="6 4"/><text x="42" y="40">in-process call</text>
+          <line x1="0" y1="62" x2="34" y2="62" stroke="var(--line)" stroke-width="1.4" stroke-dasharray="2 4"/><text x="42" y="66">USB serial</text>
+          <circle cx="17" cy="92" r="7" fill="#ff4a1c"/><text x="42" y="96">the passage</text>
+          <text x="0" y="128" class="s" style="fill:var(--mute)">Workers and controller</text>
+          <text x="0" y="144" class="s" style="fill:var(--mute)">send X-Device-Key; the</text>
+          <text x="0" y="160" class="s" style="fill:var(--mute)">browser sends a cookie.</text>
+        </g>
+        <circle id="tok" r="7" cx="-20" cy="-20"/>
+      </svg>
+    </figure>
+
+    <aside class="card" aria-live="polite">
+      <div class="n" id="sn"></div>
+      <h3 id="st"></h3>
+      <p id="sd"></p>
+      <ul class="files" id="sf"></ul>
+      <pre id="sc"></pre>
+      <div class="dots" id="dots"></div>
+    </aside>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap grid2">
+  <div>
+    <h2>Passage states</h2>
+    <p class="small">Column <code>passages.status</code>, changed only in <code>services/passages.py</code>.</p>
+    <div class="states"><span class="st">processing</span><span class="arr">→</span><span class="st good">decided</span><span class="small">confidence ≥ 0.70, whitelist gives Diterima or Ditolak</span></div>
+    <div class="states"><span class="st">processing</span><span class="arr">→</span><span class="st bad">failed</span><span class="small">LOW_CONFIDENCE, NO_PLATE_FOUND, PLATE_UNREADABLE</span></div>
+    <div class="states"><span class="st">processing</span><span class="arr">→</span><span class="st bad">expired</span><span class="small">TIMED_OUT after 5 s, set by the 1 s maintenance tick</span></div>
+    <p>Failed and expired passages are recognition failures: they never open the gate and show on the dashboard for manual checking.</p>
+  </div>
+  <div>
+    <h2>Gate command states</h2>
+    <p class="small">Table <code>gate_commands</code>, one row per accepted passage; transitions enforced in <code>acknowledge()</code>.</p>
+    <div class="states"><span class="st">issued</span><span class="arr">→</span><span class="st">delivered</span><span class="arr">→</span><span class="st">acknowledged</span><span class="arr">→</span><span class="st good">executed</span></div>
+    <div class="states"><span class="small">any open state</span><span class="arr">→</span><span class="st bad">expired</span><span class="small">10 s after issue</span></div>
+    <div class="states"><span class="st">delivered / acknowledged</span><span class="arr">→</span><span class="st bad">failed</span><span class="small">Arduino did not answer</span></div>
+    <p>The controller acknowledges before moving the servo, so a command the API already expired is refused with 409 and the gate stays shut.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Which layer lives where</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Layer</th><th>Path</th><th>Key functions</th><th>Job</th></tr></thead>
+    <tbody id="layers"></tbody>
+  </table></div>
+  <p class="small">Paths under <code>apps/backend/app/</code> unless shown otherwise. The full write-up with sequence diagrams is <code>docs/ARCHITECTURE.md</code>.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Every endpoint and who may call it</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Request</th><th>Caller</th><th>Handler</th><th>Effect</th></tr></thead>
+    <tbody id="eps"></tbody>
+  </table></div>
+</div></section>
+
+<script>
+{
+const N=[
+ ["cam",24,50,155,52,"Camera","clip · NVR · webcam"],
+ ["cap",211,50,155,52,"LatestFrame","worker/capture.py"],
+ ["veh",24,140,155,52,"YOLO11m vehicles","detect_vehicles"],
+ ["trk",211,140,155,52,"VehicleFlow","track + line crossing"],
+ ["plt",24,230,155,52,"Plate YOLO + OCR","read_plates · PaddleOCR"],
+ ["cnf",211,230,155,52,"2-frame confirm","choose_candidate"],
+ ["pub",117,320,155,52,"publish_passage","Publisher, 4 retries"],
+ ["ctl",117,450,155,52,"Gate controller","cycle() every 1 s"],
+ ["ard",117,560,155,56,"Arduino gate","servo · LCD · HC-SR04"],
+ ["auth",424,50,342,44,"core/auth.py","device key or session → role, rate limit"],
+ ["rpass",424,118,163,56,"routes/passages.py","worker publishing"],
+ ["rrun",603,118,163,56,"routes/runtime.py","monitor · config · live"],
+ ["svc",424,198,163,56,"services/passages.py","record_confirmed_plate"],
+ ["dash",603,198,163,56,"services/dashboard.py","monitor_view"],
+ ["dec",424,278,163,56,"decide_access","threshold → whitelist"],
+ ["tick",603,278,163,56,"maintenance tick","expire_pending · 1 s"],
+ ["db",470,362,250,118,"MySQL 8.4",""],
+ ["rgate",424,516,342,56,"routes/runtime.py · gate","pending · ack · latest decision"],
+ ["fe",826,50,152,110,"Dashboard","store.tsx"],
+ ["live",826,186,152,60,"Live view","live-frame ≤5 fps"],
+ ["log",826,270,152,60,"Access log","filters · snapshots"],
+ ["wl",826,354,152,60,"Whitelist","Admin edits"]];
+// id, kind, paths, label [x,y,text]
+const E=[
+ ["e-cam","call",["M179,76 H209"],null],
+ ["e-cap","call",["M288,102 V121 H101 V138"],[110,116,"newest frame"]],
+ ["e-veh","call",["M179,166 H209"],null],
+ ["e-trk","call",["M288,192 V211 H101 V228"],[110,206,"crops due"]],
+ ["e-plt","call",["M179,256 H209"],null],
+ ["e-cnf","call",["M288,282 V301 H195 V318"],[204,298,"crossing"]],
+ ["e-pub","http",["M272,346 H395 V146 H422"],[290,338,"POST × 3"]],
+ ["e-rpass","call",["M505,174 V196"],null],
+ ["e-svc","call",["M505,254 V276"],null],
+ ["e-dec","call",["M505,334 V360"],[513,352,"INSERT"]],
+ ["e-rrun","call",["M684,174 V196"],null],
+ ["e-dash","call",["M766,226 H774 V420 H722"],null],
+ ["e-tick","call",["M684,334 V360"],[692,352,"expire"]],
+ ["e-fe","http",["M826,105 H800 V146 H768","M826,216 H800","M826,300 H800","M826,384 H800","M800,105 V384"],[783,262,"GET poll"]],
+ ["e-ctl","http",["M272,476 H395 V544 H422"],[290,468,"poll · ack"]],
+ ["e-rgate","call",["M595,516 V482"],[603,503,"FOR UPDATE"]],
+ ["e-ard","serial",["M194,502 V558"],[202,534,"OPEN / SHOW"]]];
+
+const F=(p,f)=>`<li><b>${f}</b><br><code>${p}</code></li>`;
+const S=[
+ {t:"A frame is captured",n:["cam","cap"],e:["e-cam"],
+  d:"A background thread opens the source with OpenCV (FFmpeg for the clip and RTSP, DirectShow for a webcam) and keeps only the newest frame in a one-slot buffer, so inference never falls behind. The main loop drops frames older than 1 s and samples one every 0.1 s.",
+  f:[["worker/capture.py","LatestFrame.run · take · open_source"],["worker/run.py","main() loop · CameraTracking.process"]],
+  c:"Frame(captured_at=UTC now, image=ndarray, play=1)"},
+ {t:"Model 1 finds vehicles",n:["veh"],e:["e-cap"],
+  d:"YOLO11m, trained by training/train.py, runs on cuda:0 at 640 px and returns boxes for mobil, motor, truk and bis. Class-agnostic NMS keeps one box per vehicle even when labels flicker.",
+  f:[["worker/adapters.py","YoloPaddleAdapter.detect_vehicles"],["training/train.py","RECIPE · 104 epochs"]],
+  c:"[VehicleDetection(bbox=(x1,y1,x2,y2),\n                  class_name=\"mobil\", confidence=0.91)]"},
+ {t:"Tracking and the approach line",n:["trk"],e:["e-veh"],
+  d:"Boxes join existing tracks when IoU ≥ 0.3. Each new track gets a client_passage_id UUID, which later makes every API call idempotent. The signed distance of the box centre from the approach line is computed each frame; a sign flip in the configured direction is the crossing, and that frame's time becomes crossed_at.",
+  f:[["worker/vehicle_flow.py","VehicleFlow._assign · _side · process_frame"],["GET /worker/config","line + direction from app.cli camera-config"]],
+  c:"side = ((x2-x1)(cy-y1) - (y2-y1)(cx-x1)) / |line|\nprevious > 0 > side  →  crossing (positive_to_negative)"},
+ {t:"Models 2 and 3 read the plate",n:["plt"],e:["e-trk"],
+  d:"About every 0.2 s per track, all due vehicle crops go to the plate YOLO in one batch (832 px). The best plate crop goes to PaddleOCR PP-OCRv5. Its text pieces are joined into a plate that fits the Indonesian format, fixing region look-alikes such as 8 → B. Sharpness and crop size are kept for the vote.",
+  f:[["worker/adapters.py","read_plates · read_plate"],["worker/ocr_text.py","select_plate_text · with_region_letters"]],
+  c:"{\"plate\":\"KT 1234 US\",\"confidence_ocr\":0.93,\n \"confidence_detection\":0.88,\"sharpness\":142.6,\n \"plate_width\":118,\"plate_height\":34}"},
+ {t:"Two frames must agree",n:["cnf"],e:["e-plt"],
+  d:"At the crossing, readings from the last 1.5 s vote. Only valid-format, sharp, unclipped crops of at least 24 × 8 px from distinct frames count. The plate needs two agreeing readings and no tie; the winner is the most confident sharp one. Otherwise the passage carries an unconfirmed_reason and becomes a recognition failure.",
+  f:[["worker/burst.py","usable_candidates · choose_candidate"]],
+  c:"CONFIRMATIONS_REQUIRED = 2\n→ winner, or no_acceptable_candidate /\n  ambiguous_plate / insufficient_confirmation"},
+ {t:"POST /passages starts it",n:["pub","auth","rpass","svc","db"],e:["e-cnf","e-pub","e-rpass"],
+  d:"The worker's Publisher sends the device key and retries 5xx, 429 and network errors. The worker dependency checks the key's SHA-256 against devices.key_hash and the 300-per-minute limit. start_passage locks the device row and inserts a processing passage, or returns the same one on a retry.",
+  f:[["worker/run.py","publish_passage"],["worker/publisher.py","Publisher.request"],["core/auth.py","device_auth → inference_worker → worker"],["services/passages.py","start_passage"]],
+  c:"POST /api/v1/passages      X-Device-Key: ••••\n{\"client_passage_id\":\"6f1c…\",\"camera_id\":\"CAM-01\",\n \"crossed_at\":\"2026-12-10T03:14:15.123+00:00\"}\n← 201 {\"passage_id\":42,\"status\":\"processing\"}"},
+ {t:"The snapshot is uploaded",n:["pub","rpass","db"],e:["e-pub"],
+  d:"The frame with the plate enlarged in its corner is sent as a raw JPEG body. The API caps it at 5 MiB, re-encodes it with Pillow, writes data/snapshots/<uuid>.jpg and links it to the passage. The first upload wins.",
+  f:[["worker/adapters.py","snapshot_jpeg"],["routes/passages.py","upload_snapshot"]],
+  c:"POST /api/v1/passages/42/snapshot\nContent-Type: image/jpeg   <bytes>\n← 201 {\"snapshot_id\":\"9b…\",\"snapshot_url\":\"/api/v1/snapshots/9b…\"}"},
+ {t:"The API decides access",n:["rpass","svc","dec","db"],e:["e-pub","e-rpass","e-svc"],
+  d:"Only the API decides. Below the 0.70 OCR threshold the passage fails as LOW_CONFIDENCE. Otherwise the whitelist row with the same plate_key (KT1234US) is locked and decide_access returns Diterima for an active entry, Ditolak for a missing or disabled one.",
+  f:[["routes/passages.py","send_confirmed_plate"],["services/passages.py","record_confirmed_plate"],["services/access_decision.py","normalize_plate · plate_key · decide_access"]],
+  c:"POST /api/v1/passages/42/confirmed-plate\n{\"plate\":\"KT 1234 US\",\"confidence_ocr\":0.93,\n \"confidence_detection\":0.88,\"model_version\":\"…\",\n \"recognition_context\":{\"track_id\":\"7\",\"vehicle_class\":\"mobil\",\n   \"readings\":[…2+…]}}\n← {\"status\":\"decided\",\"decision\":\"Diterima\",\n   \"reason\":\"WHITELIST_MATCH\",\"gate_command_issued\":true}"},
+ {t:"A gate command is issued",n:["dec","db"],e:["e-dec"],
+  d:"In the same transaction, an accepted passage decided within 10 s of its crossing gets a gate_commands row for its gate. The row expires 10 s later, so a late command can never open the gate for the next car.",
+  f:[["services/passages.py","record_confirmed_plate, lines 87–91"],["db/models.py","GateCommand"]],
+  c:"GateCommand(id=uuid4(), passage_id=42, gate_id=\"GATE-01\",\n            status=\"issued\", expires_at=now + 10 s)"},
+ {t:"The dashboard shows it",n:["fe","rrun","dash","db"],e:["e-fe","e-rrun","e-dash"],
+  d:"The browser never calls a model or decides. Its store polls /monitor/current every 500 ms while the tab is visible, failures and commands every 5 s, the whitelist every 30 s. On first showing a decision it posts /displayed; displayed_at − crossed_at is the passage latency, measured against the 2,000 ms budget (ADR 0001).",
+  f:[["frontend/src/lib/anpr/store.tsx","AnprProvider refresh, setInterval 500"],["frontend/src/lib/anpr/api.ts","api.monitor"],["services/dashboard.py","monitor_view · passage_view"],["routes/runtime.py","monitor · displayed"]],
+  c:"GET /api/v1/monitor/current      Cookie: alpr_session\n← {\"current_passage\":{\"id\":42,\"access_decision\":\"Diterima\",\n    \"gate_command_status\":\"issued\",…},\"devices\":[…]}\nPOST /api/v1/passages/42/displayed  ← 204"},
+ {t:"The controller polls",n:["ctl","rgate","db"],e:["e-ctl","e-rgate"],
+  d:"Every second the controller sends a heartbeat, reads the gate's latest outcome for the LCD, then fetches pending commands. Fetching locks the rows and moves them from issued to delivered, owned by this controller.",
+  f:[["worker/controller.py","cycle"],["routes/runtime.py","latest_decision · pending"]],
+  c:"GET /api/v1/gate-decisions/latest\n← {\"passage_id\":42,\"plate\":\"KT 1234 US\",\"decision\":\"Diterima\"}\nGET /api/v1/gate-commands/pending\n← [{\"id\":\"c7…\",\"passage_id\":42,\"status\":\"delivered\"}]"},
+ {t:"",n:[],e:[],d:"",f:[],c:""},
+ {t:"",n:[],e:[],d:"",f:[],c:""},
+ {t:"The safety net",n:["tick","db"],e:["e-tick"],
+  d:"Independently, the API runs a maintenance tick every second. A passage still processing after 5 s becomes expired / TIMED_OUT so the officer still sees it; open gate commands past expires_at become expired; a worker without a heartbeat for 30 s shows as disconnected.",
+  f:[["main.py","lifespan → monitor()"],["services/maintenance.py","tick"],["services/passages.py","expire_pending"]],
+  c:"processing  & received_at < now-5s  → expired, TIMED_OUT\nissued|delivered|acknowledged & expires_at <= now → expired"}];
+
+const G={
+ sim:[
+  {t:"Acknowledged, simulated opening",n:["ctl","rgate","db"],e:["e-ctl","e-rgate"],
+   d:"Without --gate the controller passes gate=None. It walks the same state machine as the real gate but replaces the serial I/O with a print, so the API, database and dashboard see an ordinary executed command.",
+   f:[["worker/controller.py","cycle, gate is None branch"],["routes/runtime.py","acknowledge"]],
+   c:"POST /api/v1/gate-commands/c7…/ack\n{\"status\":\"acknowledged\",\"message\":\"Simulator accepted\"}\nstdout: SIMULATED opening for passage 42"},
+  {t:"Executed",n:["ctl","rgate","db"],e:["e-ctl","e-rgate"],
+   d:"The controller reports the command executed. The dashboard's gate command status turns to executed on its next 5 s refresh. Run it with python -m app.worker.controller.",
+   f:[["worker/controller.py","cycle"],["routes/runtime.py","acknowledge: acknowledged → executed"]],
+   c:"POST /api/v1/gate-commands/c7…/ack\n{\"status\":\"executed\",\n \"message\":\"SIMULATED gate opening; no hardware\"}"}],
+ ard:[
+  {t:"Acknowledged, then OPEN over serial",n:["ctl","rgate","ard"],e:["e-ctl","e-ard"],
+   d:"With --gate arduino the controller first shows the outcome on the LCD (SHOW), acknowledges the command, and only then writes OPEN on GATE_SERIAL_PORT at 9600 baud. The firmware answers ACK OPEN, flashes yellow, swings the servo to 0° and reports GATE OPEN.",
+   f:[["worker/controller.py","ArduinoGate.show · open · _exchange"],["arduino-gate/src/main.cpp","handleCommand · openGate · showDecision"]],
+   c:"PC → SHOW KT 1234 US|DITERIMA     ← ACK SHOW\nPOST …/ack {\"status\":\"acknowledged\"}\nPC → OPEN                          ← ACK OPEN\n                                   ← GATE OPEN"},
+  {t:"Executed, gate closes itself",n:["ctl","rgate","db","ard"],e:["e-ctl","e-rgate"],
+   d:"After GATE OPEN the controller reports executed; if the board does not answer within 4 s it reports failed instead. The HC-SR04 sensor closes the gate once the car has passed, or after 1.5 s if none came, and refuses to close on a vehicle.",
+   f:[["worker/controller.py","cycle → GateError → failed"],["arduino-gate/src/main.cpp","loop · closeGate"]],
+   c:"POST /api/v1/gate-commands/c7…/ack\n{\"status\":\"executed\",\"message\":\"Arduino opened the gate on COM3\"}\n…later  ← GATE CLOSED"}]};
+
+const L=[
+ ["Capture","worker/capture.py","LatestFrame, open_source","Newest frame only, paced for files"],
+ ["Inference","worker/adapters.py","YoloPaddleAdapter, SimulatedAdapter","YOLO11m vehicles, YOLO plates, PaddleOCR"],
+ ["Tracking","worker/vehicle_flow.py, burst.py","VehicleFlow, choose_candidate","Line crossing and two-frame confirmation"],
+ ["Worker client","worker/run.py, publisher.py","publish_passage, Publisher","Three calls per passage, heartbeats, config watch"],
+ ["HTTP","main.py, api/v1/routes/","start, send_confirmed_plate, pending, acknowledge","Parse, authenticate, call a service, commit"],
+ ["Auth","core/auth.py","current_user, admin_user, worker, controller","Who is calling and what they may do"],
+ ["Schemas","schemas/requests.py","PassageStart, ConfirmedPlate, Ack","Strict request bodies, extra fields rejected"],
+ ["Business rules","services/","record_confirmed_plate, decide_access, monitor_view","Decision, idempotency, timeouts, views"],
+ ["Data","db/models.py, migrations/","Passage, GateCommand, Whitelist, Device","MySQL tables; API refuses to start off Alembic head"],
+ ["Gate","worker/controller.py, arduino-gate/","cycle, ArduinoGate, openGate","Polls commands, drives the servo and LCD"],
+ ["Dashboard","apps/frontend/src/lib/anpr/","api, AnprProvider","Only reads; polls 500 ms / 5 s / 30 s"]];
+const P=[
+ ["GET /worker/config","worker","runtime.worker_config","Camera, source and approach line, read every 2 s"],
+ ["POST /passages","worker","start_passage","New passage, status processing"],
+ ["POST /passages/{id}/snapshot","worker","upload_snapshot","JPEG saved to data/snapshots"],
+ ["POST /passages/{id}/confirmed-plate","worker","record_confirmed_plate","Decision, maybe a gate command"],
+ ["POST /passages/{id}/recognition-failure","worker","record_recognition_failure","Status failed"],
+ ["PUT /worker/live-frame","worker","put_live_frame","Latest annotated JPEG, in memory only"],
+ ["POST /devices/{id}/heartbeat","worker, controller","heartbeat","last_heartbeat and runtime state"],
+ ["GET /gate-decisions/latest","controller","latest_decision","Outcome for the LCD"],
+ ["GET /gate-commands/pending","controller","pending","issued → delivered"],
+ ["POST /gate-commands/{id}/ack","controller","acknowledge","acknowledged, executed or failed"],
+ ["GET /monitor/current","browser","monitor_view","Current passage and device health"],
+ ["GET /cameras/{id}/live-frame","browser","get_live_frame","Live view; 404 when older than 3 s"],
+ ["POST /passages/{id}/displayed","browser","displayed","Ends passage latency, once"],
+ ["GET /passages · /stats/daily","browser","access_log","Access log and daily figures"],
+ ["/whitelist (CRUD)","browser, Admin writes","whitelist.*","Plates that may enter"],
+ ["/auth/login · me · logout","browser","accounts.*","Session cookie"]];
+
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const ns="http://www.w3.org/2000/svg";
+const nodesG=document.getElementById("nodes"),edgesG=document.getElementById("edges");
+nodesG.innerHTML=N.map(([id,x,y,w,h,t,s])=>{
+  if(id==="db")return `<g class="node" id="n-db" tabindex="0" role="button" aria-label="MySQL"><path d="M${x},${y+14} a${w/2},14 0 0 1 ${w},0 V${y+h-14} a${w/2},14 0 0 1 ${-w},0 Z"/><ellipse cx="${x+w/2}" cy="${y+14}" rx="${w/2}" ry="14"/><text class="t" x="${x+w/2}" y="${y+50}" text-anchor="middle">${t}</text><text class="s" x="${x+w/2}" y="${y+72}" text-anchor="middle">passages · snapshots</text><text class="s" x="${x+w/2}" y="${y+89}" text-anchor="middle">gate_commands · whitelist_entries</text><text class="s" x="${x+w/2}" y="${y+106}" text-anchor="middle">devices · users · sessions</text></g>`;
+  const extra=id==="fe"?`<text class="s" x="${x+12}" y="${y+64}">monitor · every 500 ms</text><text class="s" x="${x+12}" y="${y+82}">failures · every 5 s</text><text class="s" x="${x+12}" y="${y+100}">whitelist · every 30 s</text>`:"";
+  return `<g class="node" id="n-${id}" tabindex="0" role="button" aria-label="${esc(t)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7"/><text class="t" x="${x+12}" y="${y+22}">${esc(t)}</text><text class="s" x="${x+12}" y="${y+40}">${esc(s)}</text>${extra}</g>`;
+}).join("");
+edgesG.innerHTML=E.map(([id,k,ps,lb])=>`<g class="edge ${k}" id="${id}">${ps.map((d,i)=>`<path d="${d}"${id==="e-fe"&&i>0?' style="marker-end:none"':""}/>`).join("")}${lb?`<text class="lb" x="${lb[0]}" y="${lb[1]}">${lb[2]}</text>`:""}</g>`).join("");
+
+let mode="sim",cur=0,timer=null,anim=null;
+const steps=()=>S.map((s,i)=>i===11?G[mode][0]:i===12?G[mode][1]:s);
+const tok=document.getElementById("tok");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dots=document.getElementById("dots");
+dots.innerHTML=S.map((_,i)=>`<button data-i="${i}" aria-label="Step ${i+1}">${i+1}</button>`).join("");
+
+function travel(ids){
+  cancelAnimationFrame(anim);
+  const paths=ids.map(id=>document.querySelector(`#${id} path`)).filter(Boolean);
+  if(!paths.length||reduce){tok.setAttribute("cx",-20);return}
+  let k=0,t0=null;const dur=650;
+  const f=ts=>{if(t0===null)t0=ts;const p=paths[k],L=p.getTotalLength(),r=Math.min(1,(ts-t0)/dur),pt=p.getPointAtLength(L*r);
+    tok.setAttribute("cx",pt.x);tok.setAttribute("cy",pt.y);
+    if(r<1)anim=requestAnimationFrame(f);else if(++k<paths.length){t0=ts;anim=requestAnimationFrame(f)}};
+  anim=requestAnimationFrame(f);
+}
+function show(i){
+  const all=steps();cur=(i+all.length)%all.length;const s=all[cur];
+  document.querySelectorAll(".node,.edge").forEach(el=>el.classList.remove("on"));
+  s.n.forEach(id=>document.getElementById("n-"+id)?.classList.add("on"));
+  s.e.forEach(id=>document.getElementById(id)?.classList.add("on"));
+  document.getElementById("sn").textContent=`Step ${cur+1} of ${all.length}`;
+  document.getElementById("st").textContent=s.t;
+  document.getElementById("sd").textContent=s.d;
+  document.getElementById("sf").innerHTML=s.f.map(([p,f])=>F(esc(p),esc(f))).join("");
+  document.getElementById("sc").textContent=s.c;
+  dots.querySelectorAll("button").forEach((b,j)=>b.classList.toggle("on",j===cur));
+  travel(s.e);
+}
+function stop(){clearInterval(timer);timer=null;document.getElementById("play").textContent="Play passage"}
+document.getElementById("play").addEventListener("click",()=>{
+  if(timer){stop();return}
+  document.getElementById("play").textContent="Pause";
+  if(cur===S.length-1)show(0);
+  timer=setInterval(()=>{if(cur>=S.length-1){stop();return}show(cur+1)},3200);
+});
+document.getElementById("next").addEventListener("click",()=>{stop();show(cur+1)});
+document.getElementById("prev").addEventListener("click",()=>{stop();show(cur-1)});
+dots.addEventListener("click",e=>{const b=e.target.closest("button");if(b){stop();show(+b.dataset.i)}});
+const setMode=m=>{mode=m;document.getElementById("mSim").setAttribute("aria-pressed",m==="sim");document.getElementById("mArd").setAttribute("aria-pressed",m==="ard");document.getElementById("n-ard").style.opacity=m==="sim"?.45:1;show(cur)};
+document.getElementById("mSim").addEventListener("click",()=>setMode("sim"));
+document.getElementById("mArd").addEventListener("click",()=>setMode("ard"));
+const jump=id=>{const k=steps().findIndex(s=>s.n.includes(id));if(id==="ard"&&mode==="sim")setMode("ard");stop();show(k<0?cur:steps().findIndex(s=>s.n.includes(id)))};
+nodesG.addEventListener("click",e=>{const g=e.target.closest(".node");if(g)jump(g.id.slice(2))});
+nodesG.addEventListener("keydown",e=>{const g=e.target.closest(".node");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();jump(g.id.slice(2))}});
+document.addEventListener("keydown",e=>{if(e.target.closest("button,.node"))return;if(e.key==="ArrowRight"){stop();show(cur+1)}if(e.key==="ArrowLeft"){stop();show(cur-1)}});
+// Browser-only boxes map to the dashboard step.
+["live","log","wl"].forEach(id=>S[9].n.push(id));
+document.getElementById("layers").innerHTML=L.map(r=>`<tr>${r.map((c,i)=>`<td>${i===1||i===2?`<code>${esc(c)}</code>`:esc(c)}</td>`).join("")}</tr>`).join("");
+document.getElementById("eps").innerHTML=P.map(r=>`<tr>${r.map((c,i)=>`<td>${i===0||i===2?`<code>${esc(c)}</code>`:esc(c)}</td>`).join("")}</tr>`).join("");
+setMode("sim");
+}
+</script>
+</body>
+</html>

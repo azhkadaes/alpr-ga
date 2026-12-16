@@ -1,0 +1,1 @@
+This plate is registered and active, so access is granted, and the simulated gate controller opens.

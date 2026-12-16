@@ -1,0 +1,12 @@
+{
+  "name": "sidang-deck",
+  "private": true,
+  "type": "module",
+  "scripts": { "export": "node build/export.mjs" },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.1.0",
+    "@fontsource/space-grotesk": "^5.1.0",
+    "playwright-core": "^1.49.0",
+    "pptxgenjs": "^3.12.0"
+  }
+}

@@ -1,0 +1,1 @@
+Every passage is stored with its snapshot, decision and latency. When the plate readings disagree, nothing is decided automatically. It's flagged for an officer to check.
