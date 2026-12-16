@@ -4,14 +4,16 @@ The worker uses the same plate rules, so the plate it confirms has the key the w
 """
 import re
 from typing import Protocol
-from app.core.config import settings
 
 class WhitelistEntry(Protocol):
     status: bool
     nama_pemilik: str
 
 
-PLATE_GROUPS = re.compile(r"([A-Z]{1,2}) ?(\d{1,4}) ?([A-Z]{0,3})")
+# Region letters, a number that does not start with 0, and a suffix that some plates lack (Perpol 7/2021, Pasal 6).
+PLATE_GROUPS = re.compile(r"([A-Z]{1,2}) ?([1-9]\d{0,3}) ?([A-Z]{0,3})")
+# The project's own minimum, stricter than the regulation: it leaves out plates such as B 1.
+MIN_PLATE_CHARACTERS = 3
 
 
 def normalize_plate(value: str) -> str:
@@ -28,7 +30,7 @@ def plate_key(value: str) -> str:
 
 
 def is_valid_plate(value: str) -> bool:
-    return bool(re.fullmatch(settings.plate_pattern, normalize_plate(value)))
+    return bool(PLATE_GROUPS.fullmatch(normalize_plate(value))) and len(plate_key(value)) >= MIN_PLATE_CHARACTERS
 
 
 def decide_access(entry: WhitelistEntry | None):

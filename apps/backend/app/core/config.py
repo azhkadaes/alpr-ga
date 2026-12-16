@@ -13,7 +13,6 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     snapshot_storage_path: Path = Path("data/snapshots")
     ocr_confidence_threshold: float = Field(0.70, ge=0, le=1)
-    plate_pattern: str = r"^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{0,3}$"
     worker_stale_after_seconds: int = Field(30, ge=2)
     passage_timeout_seconds: int = Field(5, ge=1)
     gate_command_ttl_seconds: int = Field(10, ge=1)
@@ -23,13 +22,6 @@ class Settings(BaseSettings):
     def mysql_only(cls, value):
         if not value.startswith("mysql+pymysql://"):
             raise ValueError("DATABASE_URL must use mysql+pymysql; no SQLite fallback")
-        return value
-
-    @field_validator("plate_pattern")
-    @classmethod
-    def valid_plate_pattern(cls, value):
-        import re
-        re.compile(value)
         return value
 
 

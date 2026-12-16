@@ -103,13 +103,13 @@ class CrossingConfig(Strict):
 
 class WhitelistCreate(Strict):
     id: int | None = Field(None, ge=1)
-    nomor_pelat: str = Field(min_length=2, max_length=15)
+    nomor_pelat: str = Field(max_length=15)
     nama_pemilik: str = Field(min_length=1, max_length=80)
     status: bool = True
     catatan: str | None = Field(None, max_length=140)
 
 class WhitelistPatch(Strict):
-    nomor_pelat: str | None = Field(None, min_length=2, max_length=15)
+    nomor_pelat: str | None = Field(None, max_length=15)
     nama_pemilik: str | None = Field(None, min_length=1, max_length=80)
     status: bool | None = None
     catatan: str | None = Field(None, max_length=140)

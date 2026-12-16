@@ -1,0 +1,4 @@
+{
+  "valid": ["KT 1234 US", "kt1234us", " b  1 a ", "B 12", "KT 1", "KT 1234", "B 1134RFW"],
+  "invalid": ["", "B 1", "KT", "1234 US", "KTA 1234 US", "KT 12345 US", "KT 1234 USAA", "KT 0123 US", "K T 1234", "KT-1234-US", "unreadable"]
+}

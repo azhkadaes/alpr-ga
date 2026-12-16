@@ -15,7 +15,7 @@ import {
   type DeviceHealth,
   type GateCommand,
 } from "./api";
-import { normalizePlate } from "./plate";
+import { plateKey } from "./plate";
 import type { DecidedPassage, Passage, WhitelistEntry } from "./types";
 import { toast } from "sonner";
 
@@ -38,11 +38,14 @@ interface StoreValue {
   sectionErrors: Record<string, string>;
   retrySections: () => Promise<void>;
   logout: () => Promise<void>;
-  addWhitelist: (data: Omit<WhitelistEntry, "id">) => Promise<void>;
-  updateWhitelist: (id: number, data: Partial<Omit<WhitelistEntry, "id">>) => Promise<void>;
+  addWhitelist: (data: Omit<WhitelistEntry, "id">) => Promise<WhitelistEntry>;
+  updateWhitelist: (
+    id: number,
+    data: Partial<Omit<WhitelistEntry, "id">>,
+  ) => Promise<WhitelistEntry>;
   removeWhitelist: (id: number) => Promise<void>;
-  restoreWhitelist: (entry: WhitelistEntry) => Promise<void>;
-  toggleWhitelist: (id: number) => Promise<void>;
+  restoreWhitelist: (entry: WhitelistEntry) => Promise<WhitelistEntry>;
+  toggleWhitelist: (id: number) => Promise<WhitelistEntry>;
   plateExists: (plate: string, exceptId?: number) => boolean;
 }
 const StoreContext = createContext<StoreValue | null>(null);
@@ -279,14 +282,18 @@ export function AnprProvider({ children }: { children: ReactNode }) {
     };
   }, [user, refreshMonitor, refreshSecondary, refreshWhitelist, abortReads, invalidateReads]);
 
-  async function mutate(action: () => Promise<unknown>, refreshAfter: () => Promise<void>) {
+  async function mutate<T>(
+    action: () => Promise<T>,
+    refreshAfter: () => Promise<void>,
+  ): Promise<T> {
     const epoch = generation.current;
     try {
-      await action();
+      const saved = await action();
       if (epoch === generation.current) {
         abortReads();
         await refreshAfter();
       }
+      return saved;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Request failed");
       throw e;
@@ -381,9 +388,7 @@ export function AnprProvider({ children }: { children: ReactNode }) {
         refreshWhitelist,
       ),
     plateExists: (plate, exceptId) =>
-      whitelist.some(
-        (w) => w.id !== exceptId && normalizePlate(w.nomorPelat) === normalizePlate(plate),
-      ),
+      whitelist.some((w) => w.id !== exceptId && plateKey(w.nomorPelat) === plateKey(plate)),
   };
   return (
     <StoreContext.Provider value={value}>

@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from types import SimpleNamespace
 import pytest
 from app.services.access_decision import decide_access, normalize_plate, plate_key, is_valid_plate
@@ -22,5 +24,12 @@ def test_a_valid_plate_is_written_as_region_number_and_suffix(value, plate):
 
 def test_plate():
     assert plate_key(" kt  1234 us ") == plate_key("KT1234US") == "KT1234US"
-    assert is_valid_plate("KT 1234 US")
-    assert not is_valid_plate("unreadable")
+
+
+# The whitelist form's own check reads the same cases (apps/frontend/tests/plate.test.mjs).
+PLATE_CASES = json.loads(Path(__file__).with_name("plate_cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("value,valid", [(value, kind == "valid") for kind, values in PLATE_CASES.items() for value in values])
+def test_plate_format(value, valid):
+    assert is_valid_plate(value) is valid

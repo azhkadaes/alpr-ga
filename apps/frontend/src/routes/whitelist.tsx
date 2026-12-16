@@ -45,8 +45,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ApiError } from "@/lib/anpr/api";
 import { useAnpr } from "@/lib/anpr/store";
-import { normalizePlate } from "@/lib/anpr/plate";
+import { PLATE_HINT, plateError, plateKey } from "@/lib/anpr/plate";
 import type { WhitelistEntry } from "@/lib/anpr/types";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +108,9 @@ function WhitelistPage() {
     const q = search.trim().toLowerCase();
     return whitelist.filter(
       (w) =>
-        !q || w.nomorPelat.toLowerCase().includes(q) || w.namaPemilik.toLowerCase().includes(q),
+        !q ||
+        plateKey(w.nomorPelat).includes(plateKey(q)) ||
+        w.namaPemilik.toLowerCase().includes(q),
     );
   }, [whitelist, search]);
 
@@ -159,12 +162,17 @@ function WhitelistPage() {
     setDialogOpen(true);
   }
 
+  function checkPlate(): string | null {
+    return (
+      plateError(form.nomorPelat) ??
+      (plateExists(form.nomorPelat, editing?.id) ? "Nomor pelat sudah terdaftar." : null)
+    );
+  }
+
   function validate(): boolean {
     const next: Partial<Record<keyof FormState, string>> = {};
-    const plate = normalizePlate(form.nomorPelat);
-    if (!plate) next.nomorPelat = "Nomor pelat wajib diisi.";
-    else if (plate.length > 15) next.nomorPelat = "Maksimal 15 karakter.";
-    else if (plateExists(plate, editing?.id)) next.nomorPelat = "Nomor pelat sudah terdaftar.";
+    const plateProblem = checkPlate();
+    if (plateProblem) next.nomorPelat = plateProblem;
 
     if (!form.namaPemilik.trim()) next.namaPemilik = "Nama pemilik wajib diisi.";
     else if (form.namaPemilik.trim().length > 80) next.namaPemilik = "Maksimal 80 karakter.";
@@ -178,9 +186,7 @@ function WhitelistPage() {
     e.preventDefault();
     if (!validate()) return;
     const payload = {
-      // Keep the spaces between the plate's groups (B 1020 ZFN), as the API stores and shows plates;
-      // normalizePlate's spaceless key is only for comparing plates.
-      nomorPelat: form.nomorPelat.trim().toUpperCase().split(/\s+/).join(" "),
+      nomorPelat: form.nomorPelat.trim(),
       namaPemilik: form.namaPemilik.trim(),
       catatan: form.catatan.trim() || undefined,
       status: form.status,
@@ -188,15 +194,17 @@ function WhitelistPage() {
     setSaving(true);
     try {
       if (editing) {
-        await updateWhitelist(editing.id, payload);
-        toast.success(`${payload.nomorPelat} diperbarui`);
+        const saved = await updateWhitelist(editing.id, payload);
+        toast.success(`${saved.nomorPelat} diperbarui`);
       } else {
-        await addWhitelist(payload);
-        toast.success(`${payload.nomorPelat} ditambahkan ke whitelist`);
+        const saved = await addWhitelist(payload);
+        toast.success(`${saved.nomorPelat} ditambahkan ke whitelist`);
       }
       setDialogOpen(false);
-    } catch {
-      /* Store displays the API error; keep form open. */
+    } catch (error) {
+      // The store shows the error; the form stays open and also marks the plate if that is what was refused.
+      if (error instanceof ApiError && error.field === "nomor_pelat")
+        setErrors((current) => ({ ...current, nomorPelat: error.message }));
     } finally {
       setSaving(false);
     }
@@ -468,14 +476,23 @@ function WhitelistPage() {
                   maxLength={15}
                   disabled={saving}
                   onChange={(e) => updateField("nomorPelat", e.target.value.toUpperCase())}
+                  onBlur={() => {
+                    const problem = form.nomorPelat.trim() ? checkPlate() : null;
+                    if (problem) setErrors((current) => ({ ...current, nomorPelat: problem }));
+                  }}
+                  autoComplete="off"
                   placeholder="KT 1234 US"
                   className="font-mono uppercase"
                   aria-invalid={Boolean(errors.nomorPelat)}
-                  aria-describedby={errors.nomorPelat ? "err-pelat" : undefined}
+                  aria-describedby={errors.nomorPelat ? "err-pelat" : "hint-pelat"}
                 />
-                {errors.nomorPelat && (
-                  <p id="err-pelat" className="text-sm text-danger">
+                {errors.nomorPelat ? (
+                  <p id="err-pelat" role="alert" className="text-sm text-danger">
                     {errors.nomorPelat}
+                  </p>
+                ) : (
+                  <p id="hint-pelat" className="text-sm text-muted-foreground">
+                    {PLATE_HINT}
                   </p>
                 )}
               </div>

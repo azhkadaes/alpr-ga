@@ -283,6 +283,13 @@ def test_a_whitelist_entry_is_stored_with_canonical_spacing(system):
     assert changed["nomor_pelat"] == "B 1135 RFW"
 
 
+def test_a_whitelist_entry_must_follow_the_plate_format(system):
+    response = system.post("/api/v1/whitelist", json={"nomor_pelat": "B 1", "nama_pemilik": "Owner"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_PLATE_FORMAT"
+    assert response.json()["error"]["field"] == "nomor_pelat"
+
+
 def test_upgrading_rewrites_saved_plates_with_canonical_spacing(system):
     from alembic import command
     from alembic.config import Config
