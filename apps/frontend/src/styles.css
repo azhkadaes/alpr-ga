@@ -12,13 +12,7 @@
   font-display: swap;
 }
 
-/*
- * Gerbang OIKN, in the design system of satu.ikn.go.id.
- * Light mode uses that site's own tokens. It has no dark mode, so ours takes the darker steps of the
- * same palettes; only the page and video backgrounds go below the darkest one.
- * The official Sutasoma fonts are not in this repository: they apply where they are installed, and
- * Geist stands in elsewhere.
- */
+/* Gerbang OIKN uses the OIKN digital palette and bundles Geist for consistent rendering. */
 
 @theme inline {
   --radius-sm: 4px;
@@ -28,8 +22,8 @@
   --shadow-sm: 0 1px 2px #2424211f;
   --shadow-md: 0 4px 12px -2px #24242124;
   --shadow-lg: 0 12px 32px -6px #2424212e;
-  --font-sans: "Sutasoma Text", "Geist Sans", system-ui, sans-serif;
-  --font-display: "Sutasoma Display", "Geist Sans", system-ui, sans-serif;
+  --font-sans: "Geist Sans", system-ui, sans-serif;
+  --font-display: var(--font-sans);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -68,7 +62,7 @@
   --foreground: #242421;
   --card: #ffffff;
   --popover: #ffffff;
-  --primary: #242421;
+  --primary: #185088;
   --card-foreground: #242421;
   --popover-foreground: #242421;
   --primary-foreground: #ffffff;
@@ -90,7 +84,7 @@
   --border: #dbdbd9;
   --input: #898986;
   --ring: #185088;
-  --link: #185088;
+  --link: var(--primary);
   --brand: #dbaf6c;
   --video: #242421;
   --scrim: #24242199;
@@ -102,7 +96,7 @@
   --foreground: #f7f7f5;
   --card: #242421;
   --popover: #2e2e2b;
-  --primary: #f7f7f5;
+  --primary: #a3c4ea;
   --card-foreground: #f7f7f5;
   --popover-foreground: #f7f7f5;
   --primary-foreground: #242421;
@@ -123,7 +117,7 @@
   --danger-border: #a80102;
   --border: #43433f;
   --ring: #80a8d5;
-  --link: #a3c4ea;
+  --link: var(--primary);
   --video: #0f0f0e;
   --scrim: #000000b3;
 }

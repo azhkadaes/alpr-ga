@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Garis Pendekatan ALPR Gerbang OIKN</title>
+  <desc id="desc">Skema bidang gambar dari rekaman uji gerbang. Segmen garis pendekatan membentang dari (0,20; 0,57) ke (0,90; 0,57). Pusat kotak kendaraan yang sama bergerak dari atas ke bawah dan memotong segmen dalam arah masuk. Worker mencatat satu perlintasan pada frame yang memenuhi aturan penyeberangan dan menggunakan pembacaan pelat yang sudah dikumpulkan. API memeriksa whitelist saat pelat terkonfirmasi dan keyakinan OCR mencukupi. Palang menerima perintah buka hanya bila akses diterima dalam batas waktu.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #132a3b; }
+      .title { font-size: 49px; font-weight: 700; }
+      .subtitle { font-size: 23px; fill: #465c6d; }
+      .heading { font-size: 27px; font-weight: 700; }
+      .label { font-size: 22px; font-weight: 700; }
+      .body { font-size: 21px; fill: #3d5364; }
+      .note { font-size: 19px; fill: #465c6d; }
+      .frame-label { font-size: 21px; font-weight: 650; fill: #fff; }
+      .frame-note { font-size: 18px; fill: #dbe7f1; }
+      .line-label { font-size: 21px; font-weight: 700; fill: #302300; }
+      .leader { fill: none; stroke: #b7c9db; stroke-width: 2; stroke-linecap: round; }
+    </style>
+    <marker id="entry-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#fff"/>
+    </marker>
+    <marker id="flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#527184"/>
+    </marker>
+    <clipPath id="camera-window">
+      <rect x="64" y="175" width="960" height="540" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <path fill="#fff" d="M0 0H1600V900H0Z"/>
+  <text class="title" x="64" y="84">Garis Pendekatan ALPR</text>
+  <text class="subtitle" x="66" y="124">Pemicu pencatatan perlintasan kendaraan pada Gerbang OIKN</text>
+
+  <g clip-path="url(#camera-window)">
+    <rect x="64" y="175" width="960" height="540" fill="#152f40"/>
+    <path d="M441 175H655L971 715H107Z" fill="#30495a"/>
+    <path d="M441 175 107 715M655 175 971 715" stroke="#9badbb" stroke-width="3" opacity=".62"/>
+    <path d="M548 175V715" stroke="#a9b8c3" stroke-width="3" stroke-dasharray="26 25" opacity=".24"/>
+    <text class="frame-label" x="92" y="215">Bidang gambar kamera</text>
+
+    <g id="first-box">
+      <rect x="480" y="365" width="168" height="156" rx="6" fill="#74caff" fill-opacity=".07" stroke="#85d0ff" stroke-width="3" stroke-dasharray="10 6"/>
+      <path class="leader" d="M312 373H420L480 390"/>
+      <text class="frame-label" x="112" y="369">Sebelum melintas</text>
+      <text class="frame-note" x="112" y="396">Pusat kotak pada frame sebelumnya</text>
+    </g>
+
+    <g id="next-box">
+      <rect x="499" y="427" width="190" height="186" rx="6" fill="#7df2be" fill-opacity=".08" stroke="#7df2be" stroke-width="3"/>
+      <path class="leader" d="M689 571 730 592H943"/>
+      <text class="frame-label" x="748" y="621">Frame pemicu</text>
+      <text class="frame-note" x="748" y="648">Pusat kotak sudah di sisi masuk</text>
+    </g>
+
+    <g id="approach-segment">
+      <path d="M256 482.8H928" stroke="#17242c" stroke-width="10" stroke-linecap="round"/>
+      <path d="M256 482.8H928" stroke="#ffd650" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="256" cy="482.8" r="6" fill="#ffd650"/>
+      <circle cx="928" cy="482.8" r="6" fill="#ffd650"/>
+      <text class="frame-label" x="256" y="461" text-anchor="middle">A</text>
+      <text class="frame-label" x="928" y="461" text-anchor="middle">B</text>
+      <rect x="250" y="498" width="205" height="38" rx="7" fill="#ffd650"/>
+      <text class="line-label" x="352.5" y="524" text-anchor="middle">Garis pendekatan</text>
+    </g>
+
+    <g id="center-trajectory">
+      <path d="M564 443 594 520" stroke="#112738" stroke-width="7"/>
+      <path d="M564 443 590 510" stroke="#fff" stroke-width="3" marker-end="url(#entry-arrow)"/>
+      <circle cx="564" cy="443" r="7" fill="#85d0ff" stroke="#102736" stroke-width="2"/>
+      <circle cx="594" cy="520" r="7" fill="#7df2be" stroke="#102736" stroke-width="2"/>
+      <circle cx="579.5" cy="482.8" r="8" fill="#ffd650" stroke="#112738" stroke-width="2"/>
+      <path class="leader" d="M614 453 668 400H818"/>
+      <text class="frame-label" x="680" y="386">Arah masuk</text>
+    </g>
+  </g>
+
+  <text class="heading" x="1072" y="204">Dari pelacakan ke akses</text>
+
+  <rect x="1072" y="227" width="464" height="125" rx="13" fill="#edf5fa" stroke="#cddfe9"/>
+  <text class="label" x="1096" y="262">Lacak kendaraan dan baca pelat</text>
+  <text class="body" x="1096" y="296">Worker mulai mengumpulkan pembacaan</text>
+  <text class="body" x="1096" y="324">pelat saat kendaraan mendekat.</text>
+
+  <path d="M1304 358V376" stroke="#527184" stroke-width="2" marker-end="url(#flow-arrow)"/>
+  <rect x="1072" y="385" width="464" height="151" rx="13" fill="#fff7da" stroke="#dfc673"/>
+  <text class="label" x="1096" y="420">Catat satu perlintasan</text>
+  <text class="body" x="1096" y="454">Pusat kotak kendaraan yang sama</text>
+  <text class="body" x="1096" y="482">melintasi segmen ke arah masuk.</text>
+  <text class="body" x="1096" y="510">Latensi dihitung mulai dari frame ini.</text>
+
+  <path d="M1304 542V560" stroke="#527184" stroke-width="2" marker-end="url(#flow-arrow)"/>
+  <rect x="1072" y="569" width="464" height="215" rx="13" fill="#edf6f1" stroke="#cadecf"/>
+  <text class="label" x="1096" y="604">Tentukan akses</text>
+  <text class="body" x="1096" y="638">API memeriksa whitelist jika pelat</text>
+  <text class="body" x="1096" y="666">terkonfirmasi dan OCR cukup yakin.</text>
+  <text class="body" x="1096" y="698">• Diterima tepat waktu, perintah buka.</text>
+  <text class="body" x="1096" y="726">• Ditolak, tanpa perintah buka.</text>
+  <text class="body" x="1096" y="754">• Gagal baca, perlu verifikasi manual.</text>
+
+  <text class="note" x="64" y="753">Contoh kalibrasi pada rekaman uji gerbang. Koordinat relatif terhadap ukuran frame.</text>
+  <text class="note" x="64" y="784">A (0,20; 0,57) → B (0,90; 0,57). Kendaraan masuk bergerak dari atas ke bawah.</text>
+  <path d="M64 821H1536" stroke="#d6e1e7"/>
+  <text class="note" x="64" y="855">Arah balik dan lintasan di luar ujung segmen diabaikan.</text>
+</svg>

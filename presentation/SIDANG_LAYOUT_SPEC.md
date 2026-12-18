@@ -4,6 +4,7 @@ Sidang Tugas Akhir · Dahayu Azhka Daeshawnda · 10231027
 Status: **approved and built**. The deck is in `deck/index.html` (with `deck/sidang-deck.pdf` and `deck/sidang-deck.pptx`); rebuild them with `npm run export`.
 
 Revisions after approval (7 Dec 2026):
+- 13 Dec 2026: added slide 6, Prototype concept, before methodology. A wide concept illustration based on thesis Section 3.4 shows camera input, ALPR recognition, whitelist verification, accepted/rejected outcomes and the monitor/access log. The simulated gate controller boundary remains below the visual. The main deck now has 18 slides; subsequent slide numbers and RQ pointers shift by one. The numbered layout descriptions below retain their original numbering.
 - The gate is the **simulated gate controller** everywhere; the Arduino gate is not mentioned.
 - Slide 14 uses the acceptance criteria AC-1 to AC-7 from `docs/uat/UAT_ALPR_OIKN.docx`. AC-7 (SUS) is left as **[fill in]**.
 - Slide 5 uses 6 of the 8 thesis "Design Scope" items, worded as in the thesis.

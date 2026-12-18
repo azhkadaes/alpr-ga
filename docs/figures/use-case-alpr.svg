@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Diagram Use Case Gerbang OIKN ALPR</title>
+  <desc id="desc">Petugas Keamanan masuk dan keluar, memantau perlintasan, meninjau kegagalan pembacaan, serta melihat log akses dan whitelist. Admin mewarisi akses tersebut dan dapat mengelola whitelist. Sistem memproses gambar dari sumber kamera, menentukan akses berdasarkan whitelist jika pelat terkonfirmasi dan memenuhi ambang keyakinan, serta menerbitkan perintah buka untuk akses yang diterima dalam batas waktu. Pengendali menjalankan dan melaporkan perintah, serta menampilkan hasil di LCD pada mode Arduino.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #112638; }
+      .title { font-size: 38px; font-weight: 700; }
+      .system { font-size: 24px; font-weight: 700; }
+      .section { font-size: 17px; font-weight: 700; fill: #155667; }
+      .label { font-size: 21px; font-weight: 650; }
+      .detail { font-size: 16px; fill: #405669; }
+      .actor-label { font-size: 19px; font-weight: 700; }
+      .association { fill: none; stroke: #526979; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .actor { fill: none; stroke: #173b4d; stroke-width: 2.6; stroke-linecap: round; }
+      .case { fill: #fff; stroke: #236172; stroke-width: 1.8; }
+      .relation { fill: none; stroke: #526979; stroke-width: 1.8; stroke-dasharray: 6 5; }
+    </style>
+    <marker id="generalization" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto">
+      <path d="M0 0.7 11 6 0 11.3Z" fill="#fff" stroke="#526979" stroke-width="1"/>
+    </marker>
+    <marker id="extension" markerWidth="9" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0.7 0.7 8 5 0.7 9.3" fill="none" stroke="#526979"/>
+    </marker>
+    <g id="person" class="actor">
+      <circle cy="-24" r="9"/>
+      <path d="M0-15V13M-20-4H20M0 13-15 32M0 13 15 32"/>
+    </g>
+  </defs>
+
+  <path fill="#fff" d="M0 0H1440V900H0Z"/>
+  <text class="title" x="720" y="67" text-anchor="middle">Diagram Use Case</text>
+  <rect x="225" y="99" width="990" height="759" fill="#f6fafb" stroke="#204c5e" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text class="system" x="720" y="136">Gerbang OIKN ALPR</text>
+    <text class="section" x="474" y="176">Dashboard</text>
+    <text class="section" x="963" y="176">Otomatisasi gerbang</text>
+  </g>
+
+  <g class="association">
+    <path d="M130 407 312 242M130 407 293 340M130 407 282 446M130 407 299 552M130 407 319 650"/>
+    <path d="M130 744 296 757"/>
+    <path d="M110 711V451" marker-end="url(#generalization)"/>
+    <path d="M1146 234H1306"/>
+    <path d="M1147 659 1306 719 1149 781"/>
+  </g>
+
+  <g class="relation" marker-end="url(#extension)">
+    <path d="M963 352V278"/>
+    <path d="M963 486V432"/>
+  </g>
+  <g class="detail">
+    <text x="977" y="300">«extend»</text>
+    <text x="977" y="323">[Pelat terkonfirmasi,</text>
+    <text x="977" y="342">keyakinan OCR mencukupi]</text>
+    <text x="977" y="453">«extend»</text>
+    <text x="977" y="476">[Diterima dalam batas waktu]</text>
+  </g>
+
+  <g text-anchor="middle">
+    <g>
+      <ellipse class="case" cx="474" cy="228" rx="174" ry="39"/>
+      <text class="label" x="474" y="235">Masuk atau keluar</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="474" cy="333" rx="191" ry="42"/>
+      <text class="label" x="474" y="329">Pantau perlintasan</text>
+      <text class="detail" x="474" y="353">Tayangan kamera dan keputusan akses</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="474" cy="447" rx="194" ry="46"/>
+      <text class="label" x="474" y="443">Tinjau kegagalan pembacaan</text>
+      <text class="detail" x="474" y="467">Alasan dan foto untuk verifikasi manual</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="474" cy="556" rx="177" ry="42"/>
+      <text class="label" x="474" y="552">Lihat log akses</text>
+      <text class="detail" x="474" y="576">Pencarian, filter, dan detail perlintasan</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="474" cy="660" rx="162" ry="39"/>
+      <text class="label" x="474" y="667">Lihat dan cari whitelist</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="474" cy="765" rx="184" ry="45"/>
+      <text class="label" x="474" y="761">Kelola whitelist</text>
+      <text class="detail" x="474" y="785">Tambah, ubah, atur status, hapus</text>
+    </g>
+
+    <g>
+      <ellipse class="case" cx="963" cy="235" rx="184" ry="43"/>
+      <text class="label" x="963" y="231">Proses perlintasan</text>
+      <text class="detail" x="963" y="256">Konfirmasi pelat atau tandai gagal baca</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="963" cy="392" rx="194" ry="40"/>
+      <text class="label" x="963" y="388">Tentukan akses dari whitelist</text>
+      <text class="detail" x="963" y="412">Diterima atau Ditolak</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="963" cy="527" rx="187" ry="41"/>
+      <text class="label" x="963" y="534">Terbitkan perintah buka gerbang</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="963" cy="658" rx="185" ry="43"/>
+      <text class="label" x="963" y="654">Jalankan perintah gerbang</text>
+      <text class="detail" x="963" y="678">Laporkan status eksekusi</text>
+    </g>
+    <g>
+      <ellipse class="case" cx="963" cy="782" rx="187" ry="40"/>
+      <text class="label" x="963" y="789">Tampilkan hasil pada LCD</text>
+    </g>
+  </g>
+
+  <g text-anchor="middle">
+    <use href="#person" x="110" y="411"/>
+    <text class="actor-label" x="110" y="339">Petugas Keamanan</text>
+    <use href="#person" x="110" y="748"/>
+    <text class="actor-label" x="110" y="806">Admin</text>
+
+    <use href="#person" x="1326" y="238"/>
+    <text class="actor-label" x="1326" y="296">Sumber kamera</text>
+    <text class="detail" x="1326" y="322">CCTV, video, webcam</text>
+
+    <use href="#person" x="1326" y="723"/>
+    <text class="actor-label" x="1326" y="781">Gerbang Arduino</text>
+    <text class="detail" x="1326" y="807">Mode perangkat fisik</text>
+  </g>
+</svg>
