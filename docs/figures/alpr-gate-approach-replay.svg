@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Garis Pendekatan dan Waktu Keputusan Akses</title>
+  <desc id="desc">Tampak atas yang diperbesar pada seperempat tikungan menuju gerbang. Kendaraan melintasi garis pendekatan sebelum mencapai palang di belakang kamera. Kedua perlintasan mulai dari nol saat kendaraan pertama terlihat. Latensi keputusan dihitung dari angka dalam laporan. Perlintasan pertama, 3,566 dikurangi 3,233 detik, menghasilkan 333 milidetik. Perlintasan kedua, 3,966 dikurangi 3,767 detik, menghasilkan 199 milidetik. Kedua keputusan akses adalah ditolak. Tata letak dan posisi kendaraan saat keputusan bersifat ilustratif.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #142a3b; }
+      .title { font-size: 47px; font-weight: 700; }
+      .subtitle { font-size: 23px; fill: #476070; }
+      .heading { font-size: 25px; font-weight: 700; }
+      .label { font-size: 21px; font-weight: 700; }
+      .detail { font-size: 19px; fill: #476070; }
+      .note { font-size: 17px; fill: #476070; }
+      .road-label { font-size: 20px; font-weight: 700; fill: #fff; }
+      .road-note { font-size: 18px; fill: #e1ecf4; }
+      .yellow { fill: #ffd650; }
+      .red { fill: #9c322e; }
+      .latency { fill: #14633f; }
+      .camera-label { fill: #b8e1f6; }
+      .ticks { font-size: 17px; text-anchor: middle; fill: #476070; }
+    </style>
+    <clipPath id="road">
+      <rect x="64" y="221" width="1472" height="285" rx="16"/>
+    </clipPath>
+    <path id="gate-lane" d="M266 170A266 266 0 0 0 532 436C696 436 750 387 877 335S1006 306 1100 306H1550"/>
+    <clipPath id="road-surface">
+      <use href="#road-surface-shape"/>
+    </clipPath>
+    <path id="road-surface-shape" d="M204 170A328 328 0 0 0 532 498C707 498 784 440 900 392S1014 368 1100 368H1550V244H1100C998 244 937 244 854 278S682 374 532 374A204 204 0 0 1 328 170Z"/>
+    <pattern id="stripes" patternUnits="userSpaceOnUse" width="26" height="46" patternTransform="rotate(35)">
+      <rect width="26" height="46" fill="#f9fcfe"/>
+      <rect width="13" height="46" fill="#b83e36"/>
+    </pattern>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 9 4.5 0 9Z" fill="#fff"/>
+    </marker>
+    <g id="crossing">
+      <path d="M0-11 11 0 0 11-11 0Z" fill="#ffd650" stroke="#674b06" stroke-width="2"/>
+    </g>
+    <g id="decision">
+      <rect x="-8" y="-8" width="16" height="16" rx="2" fill="#a93430" stroke="#fff" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <rect width="1600" height="900" fill="#fff"/>
+  <text class="title" x="64" y="77">Garis Pendekatan dan Waktu Keputusan Akses</text>
+  <text class="subtitle" x="66" y="117">Gerbang OIKN ALPR · Dua perlintasan B 1639 TAD pada pemutaran ulang rekaman uji</text>
+  <text class="heading" x="64" y="185">Tikungan menuju gerbang</text>
+
+  <g clip-path="url(#road)">
+    <rect x="64" y="221" width="1472" height="285" fill="#183648"/>
+    <path d="M328 170A204 204 0 0 0 532 374C682 374 771 312 854 278S998 244 1100 244H1550V221H328Z" fill="#223e46"/>
+    <use href="#road-surface-shape" fill="#304a5c" stroke="#a3b7c3" stroke-width="2"/>
+    <path id="camera-coverage" d="M1232 253 350 338Q344 423 428 493Z"
+          fill="#67b5e4" fill-opacity=".18" stroke="#8ac6e5" stroke-opacity=".58" stroke-width="2"/>
+    <text class="road-note camera-label" x="921" y="299">Bidang pandang CCTV</text>
+    <use href="#gate-lane" fill="none" stroke="#b2c4d2" stroke-opacity=".58" stroke-width="2.5" stroke-dasharray="38 29"/>
+    <g clip-path="url(#road-surface)">
+      <path d="M775 301 841 430" stroke="#1b303c" stroke-width="10"/>
+      <path d="M775 301 841 430" stroke="#ffd650" stroke-width="5"/>
+    </g>
+    <path d="M776 289 790 306 795 322" stroke="#ffd650" stroke-width="2" fill="none"/>
+    <rect x="660" y="247" width="229" height="42" rx="7" fill="#ffd650"/>
+    <text class="label" x="774.5" y="275" text-anchor="middle">Garis pendekatan</text>
+
+    <g transform="translate(409 406) rotate(29)">
+      <rect x="-75" y="-36" width="150" height="72" rx="8" fill="none" stroke="#8dceef" stroke-width="2" stroke-dasharray="8 5"/>
+      <rect x="-63" y="-27" width="126" height="54" rx="13" fill="#2c7095" stroke="#b8def1" stroke-width="2"/>
+      <path d="M-26-21H22L38-12V12L22 21H-26L-36 12V-12Z" fill="#18435e" stroke="#b8def1" stroke-width="1.5"/>
+      <path d="M43-19H54M43 19H54" stroke="#dbe9f2" stroke-width="3" stroke-linecap="round"/>
+      <circle r="5" fill="#a6dffc" stroke="#183648" stroke-width="2"/>
+    </g>
+    <text class="road-label" x="412" y="310">Kendaraan terlihat</text>
+    <path d="M460 319 436 340 427 358" fill="none" stroke="#a2bfce" stroke-width="1.6"/>
+    <path d="M511 434Q585 443 654 421" fill="none" stroke="#fff" stroke-width="2.7" marker-end="url(#arrow)"/>
+    <text class="road-note" x="589" y="467" text-anchor="middle">Arah masuk</text>
+    <circle cx="808" cy="365.5" r="8" fill="#ffd650" stroke="#183648" stroke-width="2"/>
+    <text class="road-label yellow" x="822" y="455">Mulai hitung latensi</text>
+
+    <path d="M1058 308 1107 358V390" stroke="#a2bfce" stroke-width="2" fill="none"/>
+    <circle cx="1058" cy="308" r="5" fill="#fff" stroke="#1a3545" stroke-width="2"/>
+    <rect x="1025" y="388" width="320" height="84" rx="12" fill="#1a3545" stroke="#a2bfce"/>
+    <text class="road-label" x="1046" y="421">API memberi keputusan</text>
+    <text class="road-note" x="1046" y="450">Ditolak pada kedua perlintasan</text>
+    <path d="M1117 302H1208" fill="none" stroke="#fff" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+    <path d="M1390 248V365" stroke="#182d39" stroke-width="20" stroke-linecap="round"/>
+    <rect x="1383" y="244" width="14" height="125" rx="4" fill="url(#stripes)"/>
+    <rect x="1377" y="231" width="26" height="22" rx="4" fill="#dce9f1" stroke="#183648" stroke-width="2"/>
+    <text class="road-note" x="1454" y="406" text-anchor="middle">Palang tertutup</text>
+  </g>
+
+  <path d="M1247 206V240M1390 206V228" fill="none" stroke="#8197a7" stroke-width="1.5"/>
+  <g transform="translate(1253 249) rotate(-11)">
+    <rect x="-9" y="-14" width="40" height="26" rx="5" fill="#183648" stroke="#fff" stroke-width="2"/>
+    <path d="M-9-7-22-12V10L-9 5Z" fill="#183648" stroke="#fff" stroke-width="2"/>
+    <circle cx="-18" r="3" fill="#9bd2f0"/>
+  </g>
+  <text class="label" x="1247" y="199" text-anchor="middle">Kamera CCTV</text>
+  <text class="label red" x="1390" y="199" text-anchor="middle">Palang akses</text>
+  <text class="note" x="64" y="534">Palang diasumsikan sedikit di belakang kamera. Cakupan CCTV, jarak, dan posisi kendaraan bersifat ilustratif.</text>
+
+  <rect x="64" y="553" width="1472" height="283" rx="16" fill="#f6f9fb" stroke="#d9e5ed"/>
+  <text class="heading" x="86" y="587">Waktu sejak kendaraan pertama terlihat</text>
+  <text class="footnote note" x="1262" y="587">Latensi keputusan API</text>
+  <path d="M300 612V790M520 612V790M740 612V790M960 612V790M1180 612V790M300 790H1220" fill="none" stroke="#d2e0e8" stroke-width="1.5"/>
+
+  <g id="passage-1">
+    <text class="label" x="86" y="652">Perlintasan 1</text>
+    <path d="M300 645H1011.26" stroke="#246783" stroke-width="6" stroke-linecap="round"/>
+    <path d="M1011.26 645H1084.52" stroke="#a93430" stroke-width="6"/>
+    <circle cx="300" cy="645" r="8" fill="#246783" stroke="#fff" stroke-width="2"/>
+    <use id="crossing-1" href="#crossing" x="1011.26" y="645"/>
+    <use id="decision-1" href="#decision" x="1084.52" y="645"/>
+    <text class="label" x="300" y="628" text-anchor="middle">0,000 s</text>
+    <text class="label" x="1011.26" y="628" text-anchor="middle">3,233 s</text>
+    <text class="label red" x="1084.52" y="676" text-anchor="middle">3,566 s</text>
+    <text class="label latency" x="1262" y="652">333 ms</text>
+    <text class="note" x="1262" y="676">(3,566 − 3,233) detik</text>
+  </g>
+
+  <g id="passage-2">
+    <text class="label" x="86" y="744">Perlintasan 2</text>
+    <path d="M300 737H1128.74" stroke="#246783" stroke-width="6" stroke-linecap="round"/>
+    <path d="M1128.74 737H1172.52" stroke="#a93430" stroke-width="6"/>
+    <circle cx="300" cy="737" r="8" fill="#246783" stroke="#fff" stroke-width="2"/>
+    <use id="crossing-2" href="#crossing" x="1128.74" y="737"/>
+    <use id="decision-2" href="#decision" x="1172.52" y="737"/>
+    <text class="label" x="300" y="720" text-anchor="middle">0,000 s</text>
+    <text class="label" x="1128.74" y="720" text-anchor="middle">3,767 s</text>
+    <text class="label red" x="1172.52" y="768" text-anchor="middle">3,966 s</text>
+    <text class="label latency" x="1262" y="744">199 ms</text>
+    <text class="note" x="1262" y="768">(3,966 − 3,767) detik</text>
+  </g>
+  <g class="ticks">
+    <text x="300" y="817">0 s</text>
+    <text x="520" y="817">1 s</text>
+    <text x="740" y="817">2 s</text>
+    <text x="960" y="817">3 s</text>
+    <text x="1180" y="817">4 s</text>
+  </g>
+  <use href="#crossing" x="78" y="865"/>
+  <text class="note" x="98" y="871">Pusat kotak kendaraan melintasi garis</text>
+  <use href="#decision" x="422" y="865"/>
+  <text class="note" x="442" y="871">API memberi keputusan</text>
+  <text class="note" x="702" y="871">Latensi keputusan = waktu keputusan API − waktu melintasi garis.</text>
+</svg>

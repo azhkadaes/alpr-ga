@@ -33,7 +33,7 @@ function Navigation() {
                 className={cn(
                   "flex h-12 items-center border-b-[3px] px-3 pt-[3px] text-sm font-semibold transition-colors focus-visible:-outline-offset-2 md:h-16",
                   active
-                    ? "border-foreground text-foreground"
+                    ? "border-brand text-link"
                     : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -107,7 +107,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-20 border-b bg-card">
         <div className="mx-auto flex max-w-[100rem] flex-wrap items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
-          <Link to="/" className="flex h-16 shrink-0 items-center font-display text-lg sm:text-xl">
+          <Link
+            to="/"
+            className="flex h-16 shrink-0 items-center font-display text-lg font-semibold tracking-tight sm:text-xl"
+          >
             Gerbang OIKN
           </Link>
           <Navigation />
@@ -153,7 +156,9 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-display text-3xl leading-tight">{title}</h1>
+        <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight">
+          {title}
+        </h1>
         <p className="mt-1 text-muted-foreground">{summary}</p>
       </div>
       {actions}

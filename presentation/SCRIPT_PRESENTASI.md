@@ -36,9 +36,9 @@ Nafis dan rekan-rekan pada 2025 melaporkan akurasi deteksi 98% dan OCR 97%. Arma
 
 Dari celah tersebut, saya merumuskan dua pertanyaan penelitian, masing-masing dengan satu evaluasi.
 
-Pertanyaan pertama berfokus pada model: seberapa baik model ALPR berbasis YOLOv11 dan OCR dalam mendeteksi dan mengenali pelat nomor, diukur dengan *precision*, *recall*, F1, mAP, dan *character error rate* atau CER. Tujuannya adalah mengevaluasi kemampuan tersebut. Pertanyaan ini dijawab pada slide 7 sampai 9.
+Pertanyaan pertama berfokus pada model: seberapa baik model ALPR berbasis YOLOv11 dan OCR dalam mendeteksi dan mengenali pelat nomor, diukur dengan *precision*, *recall*, F1, mAP, dan *character error rate* atau CER. Tujuannya adalah mengevaluasi kemampuan tersebut. Pertanyaan ini dijawab pada slide 8 sampai 10.
 
-Pertanyaan kedua berfokus pada sistem: seberapa baik sistem ALPR mendukung otomasi akses kendaraan di OIKN, diukur dengan akurasi keputusan akses dan waktu respons sistem dalam milidetik. Pertanyaan ini dijawab pada slide 10 sampai 14.
+Pertanyaan kedua berfokus pada sistem: seberapa baik sistem ALPR mendukung otomasi akses kendaraan di OIKN, diukur dengan akurasi keputusan akses dan waktu respons sistem dalam milidetik. Pertanyaan ini dijawab pada slide 11 sampai 15.
 
 ## Slide 5 · Batasan rancangan (± 1 menit)
 
@@ -50,7 +50,15 @@ Penelitian ini memiliki sepuluh batasan rancangan yang saya kelompokkan menjadi 
 
 *[kartu ketiga]* Cakupan evaluasi. Kedelapan, evaluasi difokuskan pada akurasi deteksi, hasil OCR, validasi *whitelist*, dan kelayakan keputusan akses, bukan seluruh aspek keamanan fisik parkiran. Kesembilan, pengujian menggunakan data dan lingkungan operasional yang tersedia di kawasan Otorita IKN. Kesepuluh, penelitian tidak membahas skalabilitas, *load testing*, maupun implementasi multi-gerbang atau skala kota.
 
-## Slide 6 · Metodologi (± 1 menit 30 detik)
+## Slide 6 · Konsep prototipe (± 40 detik)
+
+Sebelum masuk ke metodologi, gambar ini memperlihatkan konsep prototipe pada subbab 3.4.
+
+*[ikuti alur dari kiri ke kanan]* Kamera menangkap kendaraan yang mendekati gerbang. YOLOv11 mendeteksi kendaraan dan pelatnya, kemudian PaddleOCR membaca karakter pelat. Aplikasi akses mencocokkan hasil pembacaan dengan *whitelist*. Akses yang diterima menghasilkan perintah gerbang, sedangkan akses yang ditolak tidak menghasilkan perintah gerbang. Kedua hasilnya tampil pada halaman monitor dan tersimpan dalam log akses.
+
+Pada pengujian *bench* dan UAT, *simulated gate controller* menggantikan gerbang fisik. Jadi, gambar ini menjelaskan konsep alur akses, sedangkan slide berikutnya menjelaskan tahapan pengembangan prototipe tersebut.
+
+## Slide 7 · Metodologi (± 1 menit 30 detik)
 
 Selanjutnya, tahapan pembuatan prototipe. Penelitian ini terdiri atas dua belas tahap, seperti pada diagram alir di sebelah kanan.
 
@@ -58,7 +66,7 @@ Selanjutnya, tahapan pembuatan prototipe. Penelitian ini terdiri atas dua belas 
 
 *[tunjuk kotak "Mapped to Waterfall"]* Kedua belas tahap ini saya petakan ke metode Waterfall, ditandai dengan warna. Tahap 1 dan 2 masuk fase *requirements*, termasuk penyusunan SRS. Fase *design* berupa konsep prototipe pada subbab 3.4, yang tidak muncul sebagai kotak tersendiri di diagram. Tahap 3 sampai 8 masuk fase *implementation*, yang berlangsung dari Mei sampai November 2026. Tahap 9 sampai 11 masuk fase integrasi dan pengujian, pada 18 sampai 23 November 2026. Tahap 12 adalah fase serah terima. Fase operasi dan pemeliharaan berada di luar cakupan prototipe ini.
 
-## Slide 7 · Data dan pelatihan (± 1 menit 15 detik)
+## Slide 8 · Data dan pelatihan (± 1 menit 15 detik)
 
 Masuk ke jawaban pertanyaan pertama, dimulai dari data dan pelatihan.
 
@@ -68,7 +76,7 @@ Dataset yang digunakan adalah arsip citra kendaraan berisi 19.784 pasangan citra
 
 *Preprocessing*-nya mencakup *letterbox* ke ukuran 960 × 960, pelabelan otomatis berbasis COCO, dan augmentasi data.
 
-## Slide 8 · Evaluasi deteksi kendaraan (± 1 menit)
+## Slide 9 · Evaluasi deteksi kendaraan (± 1 menit)
 
 Hasilnya, YOLOv11m memenuhi seluruh target model.
 
@@ -76,7 +84,7 @@ Hasilnya, YOLOv11m memenuhi seluruh target model.
 
 Angka ini berasal dari evaluasi referensi pada data uji tanggal 29 November 2026, sesuai Tabel 4.2. *[tunjuk grafik]* Grafik di kanan adalah kurva pelatihan dan validasi dari *run* yang dipilih, sesuai Gambar 4.12.
 
-## Slide 9 · Evaluasi pembacaan pelat (± 1 menit)
+## Slide 10 · Evaluasi pembacaan pelat (± 1 menit)
 
 Berikutnya, pembacaan pelat. Hasilnya, seluruh karakter terbaca dengan benar.
 
@@ -86,13 +94,13 @@ Berikutnya, pembacaan pelat. Hasilnya, seluruh karakter terbaca dengan benar.
 
 Pipeline pembacaannya: detektor pelat YOLOv11 *pretrained*, lalu PP-OCRv5, lalu *voting* dari beberapa *frame* dengan ambang kepercayaan 0,70. Yang dihitung adalah bacaan yang sudah terkonfirmasi dari klip uji.
 
-## Slide 10 · Demo (± 15 detik pengantar, lalu video 1 menit 39 detik)
+## Slide 11 · Demo (± 15 detik pengantar, lalu video 1 menit 39 detik)
 
 Sekarang masuk ke pertanyaan kedua tentang sistem. Sebelum menunjukkan komponennya, izinkan saya memutar video demo singkat. Video ini memperlihatkan alur lengkapnya: klip uji diputar, keputusan muncul di halaman monitor, lalu perintah dikirim ke *simulated gate controller*.
 
 *[klik video untuk memutar; video sudah berisi narasi, jadi tunggu sampai selesai]*
 
-## Slide 11 · Sistem yang dibangun (± 1 menit)
+## Slide 12 · Sistem yang dibangun (± 1 menit)
 
 Yang barusan terlihat di video terdiri dari tiga komponen.
 
@@ -102,7 +110,7 @@ Yang barusan terlihat di video terdiri dari tiga komponen.
 
 Dari sisi pengujian perangkat lunak, 97 dari 98 *test backend* lulus dan 1 dilewati.
 
-## Slide 12 · Evaluasi sistem (± 1 menit 15 detik)
+## Slide 13 · Evaluasi sistem (± 1 menit 15 detik)
 
 Sistem dievaluasi dengan *bench run* yang dinilai, menggunakan klip uji berisi tiga perlintasan.
 
@@ -112,7 +120,7 @@ Sistem dievaluasi dengan *bench run* yang dinilai, menggunakan klip uji berisi t
 
 Saya mengulang *bench run* untuk kedua kalinya dan mendapatkan latensi 523, 660, dan 626 milidetik, juga dengan akurasi 100%. Tidak ada penerimaan yang salah maupun penolakan yang salah. Pada *run* pertama, median latensinya 591 milidetik dan rata-ratanya 594 milidetik.
 
-## Slide 13 · Di dalam satu perlintasan (± 1 menit 15 detik)
+## Slide 14 · Di dalam satu perlintasan (± 1 menit 15 detik)
 
 Slide ini membedah satu perlintasan, yaitu perlintasan pertama B 1020 ZFN, sesuai Gambar 4.23.
 
@@ -120,7 +128,7 @@ Slide ini membedah satu perlintasan, yaitu perlintasan pertama B 1020 ZFN, sesua
 
 *[tunjuk kartu merah]* Saya juga menguji kondisi gagal dengan *fault injection*, yaitu mengirim pelat yang tidak terbaca. Sistem menampilkannya sebagai perlu verifikasi manual dan tidak mengirim perintah gerbang. Penilaian otomatisnya juga menandai *run* tersebut karena jumlah perlintasan menjadi empat, sementara yang diharapkan tiga. Artinya, sistem tidak membuka gerbang saat ragu, dan alat penilaiannya mampu mendeteksi ketidaksesuaian.
 
-## Slide 14 · UAT dan serah terima (± 1 menit 15 detik)
+## Slide 15 · UAT dan serah terima (± 1 menit 15 detik)
 
 Tahap terakhir adalah *user acceptance testing* berdasarkan dokumen UAT-ALPR-OIKN-01. Seluruh kriteria penerimaan terpenuhi.
 
@@ -128,7 +136,7 @@ Tahap terakhir adalah *user acceptance testing* berdasarkan dokumen UAT-ALPR-OIK
 
 *[tunjuk stempel]* Prototipe ini diterima oleh OIKN pada 23 November 2026. Yang diserahkan berupa *runbook* instalasi untuk Windows, data dan laporan evaluasi, serta panduan pengguna singkat.
 
-## Slide 15 · Kesimpulan (± 1 menit)
+## Slide 16 · Kesimpulan (± 1 menit)
 
 Dari seluruh hasil tersebut, kedua pertanyaan penelitian telah terjawab.
 
@@ -138,7 +146,7 @@ Untuk pertanyaan kedua tentang sistem: akurasi keputusan 100% pada kedua *run*, 
 
 *[tunjuk catatan di bawah]* Perlu saya sampaikan juga batas keberlakuan hasil ini: pengujian dilakukan pada kondisi *bench* dengan satu klip uji singkat yang dinilai, menggunakan detektor pelat *pretrained*, dan dengan *simulated gate controller*.
 
-## Slide 16 · Saran (± 1 menit)
+## Slide 17 · Saran (± 1 menit)
 
 Berdasarkan batas tersebut, ada beberapa langkah lanjutan menuju gerbang yang sebenarnya.
 
@@ -148,7 +156,7 @@ Dari sisi data dan pengujian: mengumpulkan dan melabeli rekaman NVR dalam berbag
 
 Dari sisi penerapan: mengganti *simulated controller* dengan *boom gate* yang sebenarnya, dan memeriksa posisi serta resolusi kamera di gerbang.
 
-## Slide 17 · Terima kasih (± 20 detik)
+## Slide 18 · Terima kasih (± 20 detik)
 
 Demikian presentasi tugas akhir saya. Terima kasih atas waktu, perhatian, dan masukan Bapak dan Ibu dosen pembimbing serta dosen penguji. Selanjutnya, saya persilakan Bapak dan Ibu untuk memberikan pertanyaan dan masukan.
 
