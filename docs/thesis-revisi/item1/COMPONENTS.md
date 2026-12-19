@@ -1,3 +1,5 @@
+> **Disclosure for the thesis text.** These screenshots were produced in a cloud container with no models or GPU. Passages were sent through the worker API by a script, the worker status "Model GPU siap" was reported by a heartbeat script, the clock was set to 23/11/2026 with faketime, and display acknowledgement was sent by the script, so the latencies shown (332/854/595 ms) approximate the UAT values (334/856/591 ms) without being them. The decisions themselves were made by the real backend. Describe Figures 4.19–4.21 and 4.28 as illustrations of the interface reproducing the UAT data, not as captures of the 23/11/2026 run.
+
 # Item 1: component legends for Figures 4.19–4.21 and the whitelist-outcome evidence
 
 The numbers match the numbered red boxes on the annotated images in this folder. Each box was taken from the
