@@ -1,0 +1,43 @@
+== training/prepare_dataset.py (lines 70–103)
+  70 | def clean(archive: Path, build: Path, limit: int | None) -> dict[str, int]:
+  71 |     """Letterbox and re-encode every image; keep only the first of byte-identical results."""
+  72 |     root = build / "clean"
+     |     # Rebuild the cleaned set from scratch on every run.
+  73 |     if root.exists():
+  74 |         shutil.rmtree(root)
+     |     # MD5 digests of every encoded image kept so far, across all classes.
+  75 |     seen: set[str] = set()
+  76 |     duplicates = unreadable = 0
+  77 |     counts: dict[str, int] = {}
+  78 |     for name in CLASSES:
+  79 |         out = root / name
+  80 |         out.mkdir(parents=True)
+  81 |         source = class_dir(archive, name)
+  82 |         counts[name] = 0
+     |         # Files are read in sorted order, so the same copy of a duplicate is kept every time.
+  83 |         for path in images_in(source, limit):
+  84 |             bgr = load_bgr(path)
+     |             # Skip files that cannot be decoded instead of aborting the run.
+  85 |             if bgr is None or bgr.size == 0:
+  86 |                 logging.warning("Unreadable, skipped: %s", path)
+  87 |                 unreadable += 1
+  88 |                 continue
+     |             # Letterbox, then re-encode as JPEG (quality 92); duplicates are judged on these bytes.
+  89 |             data = cv2.imencode(".jpg", letterbox(bgr), [int(cv2.IMWRITE_JPEG_QUALITY), 92])[1].tobytes()
+  90 |             digest = hashlib.md5(data).hexdigest()  # duplicate detection only
+     |             # Byte-identical to an image already kept: drop it as a duplicate.
+  91 |             if digest in seen:
+  92 |                 duplicates += 1
+  93 |                 continue
+  94 |             seen.add(digest)
+     |             # Prefix the class name and replace characters that Windows file names forbid.
+  95 |             stem = f"{name}_{path.name}"
+  96 |             for c in ' <>:"|?*':
+  97 |                 stem = stem.replace(c, "_")
+  98 |             if not stem.lower().endswith(".jpg"):
+  99 |                 stem += ".jpg"  # a.png becomes a.png.jpg, so it cannot collide with a.jpg
+ 100 |             (out / stem).write_bytes(data)
+ 101 |             counts[name] += 1
+     |     # Log kept, duplicate and unreadable counts; they go into inventory.json.
+ 102 |     logging.info("Cleaned: %s kept, %s duplicates, %s unreadable", sum(counts.values()), duplicates, unreadable)
+ 103 |     return counts

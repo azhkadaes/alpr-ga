@@ -1,0 +1,20 @@
+$ ALPR_TEST_DATABASE_URL="mysql+pymysql://test:***@127.0.0.1:3309/alpr_test" python -m pytest -v app/tests/test_api.py::test_each_vehicle_becomes_one_passage app/tests/test_api.py::test_republishing_a_passage_is_idempotent app/tests/test_api.py::test_devices_and_roles_are_enforced app/tests/test_monitor.py::test_monitor_shows_the_decided_passage
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0 -- .venv/bin/python
+rootdir: /home/user/alpr-ga/apps/backend
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 4 items
+
+app/tests/test_api.py::test_each_vehicle_becomes_one_passage PASSED      [ 25%]
+app/tests/test_api.py::test_republishing_a_passage_is_idempotent PASSED  [ 50%]
+app/tests/test_api.py::test_devices_and_roles_are_enforced PASSED        [ 75%]
+app/tests/test_monitor.py::test_monitor_shows_the_decided_passage PASSED [100%]
+
+=============================== warnings summary ===============================
+app/tests/test_api.py::test_each_vehicle_becomes_one_passage
+  .venv/lib/python3.13/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 4 passed, 1 warning in 1.76s =========================

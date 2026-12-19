@@ -1,0 +1,26 @@
+== training/train.py (lines 20–43)
+     | # Training recipe of the deployed checkpoint; passed unchanged to model.train().
+  20 | RECIPE = {
+  21 |     "imgsz": 640,  # network input size (stored images are 960 x 960)
+  22 |     "batch": 6,
+  23 |     "epochs": 104,
+  24 |     "patience": 30,
+  25 |     "seed": 42,
+  26 |     "optimizer": "auto",
+  27 |     "lr0": 0.001,
+  28 |     "workers": 4,
+  29 |     # Augmentation for fixed CCTV views: colour and mild geometry changes, never upside down.
+  30 |     "hsv_h": 0.015,  # hue shift, fraction of the colour wheel
+  31 |     "hsv_s": 0.65,  # saturation gain up to ±65%
+  32 |     "hsv_v": 0.45,  # brightness gain up to ±45% (day, night, glare)
+  33 |     "degrees": 3.0,  # rotation up to ±3° (camera mounting tilt)
+  34 |     "translate": 0.08,  # shift up to 8% of the image size
+  35 |     "scale": 0.45,  # zoom gain up to ±45% (near and far vehicles)
+  36 |     "shear": 0.0,  # no shear
+  37 |     "perspective": 0.0002,  # very slight perspective warp
+  38 |     "flipud": 0.0,  # never upside down: the camera is upright
+  39 |     "fliplr": 0.5,  # mirror left-right for half of the images
+  40 |     "mosaic": 1.0,  # always tile four images into one
+  41 |     "mixup": 0.05,  # blend two images for ~5% of samples
+  42 |     "copy_paste": 0.05,  # paste objects for ~5% (needs segment labels)
+  43 | }

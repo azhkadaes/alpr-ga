@@ -1,0 +1,30 @@
+== apps/backend/app/worker/run.py (lines 41–65)
+  41 |     def process(self, frame: Frame):
+  42 |         """Return the crossings completed in this frame."""
+     |         # A new play of the source starts tracking afresh.
+  43 |         if frame.play != self.play:
+  44 |             self.flow = VehicleFlow(self.crossing.line, self.crossing.direction,
+  45 |                                     start_track_confidence=self.start_track_confidence)
+  46 |             self.play = frame.play
+  47 |             self.readings = {}
+     |         # Skip frames that arrive sooner than the sample interval (0.1 s).
+  48 |         elif frame.captured_at - self.last_sample < self.sample_interval:
+  49 |             return []
+  50 |         self.last_sample = frame.captured_at
+  51 |         image = frame.image
+  52 |         # A simulated frame carries only a vehicle position on a 640x360 view.
+  53 |         size = (image.shape[1], image.shape[0]) if hasattr(image, "shape") else (640, 360)
+  54 |         read = []
+  55 | 
+     |         # Plate-reader wrapper that also remembers each box's reading for the live view.
+  56 |         def read_plates(detections):
+  57 |             boxes = [d.bbox for d in detections]
+  58 |             readings = self.read_plates(image, boxes)
+  59 |             read.extend(zip(boxes, readings))
+  60 |             return readings
+  61 | 
+     |         # Detection, tracking and line-crossing for this frame; returns finished crossings.
+  62 |         outcomes = self.flow.process_frame(frame.captured_at, size, self.detect_vehicles(image), read_plates)
+  63 |         track_ids = {track.bbox: track.id for track in self.flow.tracks.values()}
+  64 |         self.readings.update((track_ids[box], reading) for box, reading in read if box in track_ids)
+  65 |         return outcomes

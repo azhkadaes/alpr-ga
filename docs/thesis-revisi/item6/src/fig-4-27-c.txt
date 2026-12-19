@@ -1,0 +1,44 @@
+== apps/backend/app/evaluation.py (lines 41–57, 71–91)
+  41 | def crossing_order(ground_truth):
+  42 |     """The ground-truth rows sorted by crossing order, after checking each row can be scored."""
+     |     # Validate the ground-truth CSV: columns, unique order, known decisions, plates present.
+  43 |     if not ground_truth:
+  44 |         raise ValueError("Ground truth has no rows")
+  45 |     for column in ("crossing_order", "expected_plate", "expected_decision"):
+  46 |         if column not in ground_truth[0]:
+  47 |             raise ValueError(f"Ground truth needs a {column} column")
+     |     # Sort the rows by physical crossing order.
+  48 |     ordered = sorted(ground_truth, key=lambda row: int(row["crossing_order"]))
+  49 |     orders = [int(row["crossing_order"]) for row in ordered]
+  50 |     if len(set(orders)) != len(orders):
+  51 |         raise ValueError("Each crossing_order must appear once")
+  52 |     for row in ordered:
+  53 |         if row["expected_decision"] not in DECISIONS:
+  54 |             raise ValueError(f"Crossing {row['crossing_order']}: expected_decision must be Diterima or Ditolak")
+  55 |         if not plate_key(row["expected_plate"] or ""):
+  56 |             raise ValueError(f"Crossing {row['crossing_order']}: expected_plate is empty")
+  57 |     return ordered
+   ⋮ | # ...
+  71 | def system_report(ground_truth, passages):
+  72 |     """Pair a run's passages with the ground truth in crossing order and score them against the thesis thresholds.
+  73 | 
+  74 |     Every ground-truth row stays in the denominators: a recognition failure, a
+  75 |     missing passage or a passage never displayed counts against accuracy,
+  76 |     coverage and the 2,000 ms share rather than being left out.
+  77 |     """
+  78 |     expected = crossing_order(ground_truth)
+     |     # The run's passages, sorted by the time they crossed the approach line.
+  79 |     run = sorted(passages, key=lambda passage: passage.crossed_at)
+  80 |     total = len(expected)
+  81 |     lines = []
+     |     # Pair by position: passage i with ground-truth row i; a missing passage pairs with None.
+  82 |     for i, row in enumerate(expected):
+  83 |         passage = run[i] if i < len(run) else None
+  84 |         lines.append({"crossing_order": int(row["crossing_order"]),
+  85 |                       "expected_plate": row["expected_plate"], "expected_decision": row["expected_decision"],
+  86 |                       "passage_id": passage.id if passage else None,
+  87 |                       "plate": passage.plate if passage else None,
+  88 |                       "decision": passage.decision if passage else None,
+  89 |                       "failure_type": passage.failure_type if passage else None,
+  90 |                       "status": passage.status if passage else None,
+  91 |                       "latency_ms": passage_latency_ms(passage)})

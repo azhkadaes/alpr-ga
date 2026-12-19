@@ -1,0 +1,26 @@
+== apps/backend/app/tests/test_roles.py (lines 12–31)
+     | # One case per whitelist write: create, edit and delete.
+  12 | @pytest.mark.parametrize("method,path,body", [
+  13 |     ("POST", "/whitelist", {"nomor_pelat": "KT 1 A", "nama_pemilik": "Owner"}),
+  14 |     ("PATCH", "/whitelist/1", {"status": False}),
+  15 |     ("DELETE", "/whitelist/1", None),
+  16 | ])
+  17 | def test_officer_cannot_call_admin_routes(method, path, body):
+     |     # A minimal app with the real routers, so the real admin_user guard runs.
+  18 |     app = FastAPI()
+  19 |     for router in (accounts.router, passages.router, access_log.router, whitelist.router, runtime.router):
+  20 |         app.include_router(router)
+     |     # Signed in as a Security Officer, with no database session.
+  21 |     app.dependency_overrides[current_user] = lambda: SimpleNamespace(role="security_officer")
+  22 |     app.dependency_overrides[get_db] = lambda: None  # the guard refuses before any query
+  23 |     with TestClient(app) as client:
+  24 |         response = client.request(method, path, json=body)
+     |     # Every write must be refused with 403 and the FORBIDDEN error code.
+  25 |     assert response.status_code == 403
+  26 |     assert response.json()["detail"]["error"]["code"] == "FORBIDDEN"
+  27 | 
+  28 | 
+     | # The same guard lets an Admin through.
+  29 | def test_admin_guard():
+  30 |     admin = SimpleNamespace(role="admin")
+  31 |     assert admin_user(admin) is admin

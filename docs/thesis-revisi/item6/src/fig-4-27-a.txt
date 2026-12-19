@@ -1,0 +1,25 @@
+== apps/frontend/src/components/anpr/recent-passages.tsx (lines 18–34)
+     |   // Passage ids this tab has already reported, so each passage is reported once.
+  18 |   const reported = useRef(new Set<number>());
+  19 |   useEffect(() => {
+     |     // Decided passages that the API has not yet marked as displayed.
+  20 |     const undisplayed = passages.filter(
+  21 |       (p) => p.accessDecision !== null && p.passageLatencyMs === null,
+  22 |     );
+  23 |     if (!undisplayed.length) return;
+  24 |     // Passage latency ends when the access decision is on screen (ADR 0001), so report it after the next paint.
+  25 |     const frame = requestAnimationFrame(() => {
+  26 |       for (const { id } of undisplayed) {
+  27 |         if (reported.current.has(id)) continue;
+  28 |         reported.current.add(id);
+  29 |         // Keep in-flight and successful reports deduplicated; a failed report retries on the next poll.
+  30 |         void api.markPassageDisplayed(id).catch(() => reported.current.delete(id));
+  31 |       }
+  32 |     });
+  33 |     return () => cancelAnimationFrame(frame);
+  34 |   }, [passages]);
+
+== apps/frontend/src/lib/anpr/api.ts (lines 332–334)
+ 332 |   /** POST /passages/{id}/displayed — ends the passage latency when its access decision is shown. */
+ 333 |   markPassageDisplayed: (passageId: number) =>
+ 334 |     request<void>(`/passages/${passageId}/displayed`, { method: "POST" }),

@@ -1,0 +1,36 @@
+== training/prepare_dataset.py (lines 29–31, 106–131)
+  29 | CLASSES = ["mobil", "motor", "truk", "bis"]
+  30 | # COCO class id -> project class id
+  31 | COCO_TO_PROJECT = {2: 0, 3: 1, 7: 2, 5: 3}  # car, motorcycle, truck, bus
+   ⋮ | # ...
+ 106 | def pseudolabel(build: Path, weights: str, device: str | None, batch: int) -> None:
+ 107 |     """Label with COCO detections; an image with none gets one full-frame box of its folder's class."""
+     |     # COCO-pretrained detector; its car, motorcycle, truck and bus boxes become project labels.
+ 108 |     model = YOLO(weights)
+ 109 |     fallback = 0
+ 110 |     for class_id, name in enumerate(CLASSES):
+ 111 |         out = build / "labels" / name
+ 112 |         if out.exists():
+ 113 |             shutil.rmtree(out)
+ 114 |         out.mkdir(parents=True)
+ 115 |         paths = sorted((build / "clean" / name).glob("*.jpg"))
+     |         # Predict in batches to keep GPU memory bounded (conf 0.25, 640 px input).
+ 116 |         for i in range(0, len(paths), batch):
+ 117 |             chunk = paths[i : i + batch]
+ 118 |             results = model.predict(source=[str(p) for p in chunk], conf=0.25, imgsz=640, device=device, verbose=False)
+ 119 |             for path, result in zip(chunk, results):
+ 120 |                 lines = []
+     |                 # Keep only the four vehicle classes; convert corners to YOLO's normalised cx, cy, w, h.
+ 121 |                 for (x1, y1, x2, y2), coco_id in zip(result.boxes.xyxyn.tolist(), result.boxes.cls.int().tolist()):
+ 122 |                     if coco_id in COCO_TO_PROJECT:
+ 123 |                         lines.append(
+ 124 |                             f"{COCO_TO_PROJECT[coco_id]} {(x1 + x2) / 2:.6f} {(y1 + y2) / 2:.6f} "
+ 125 |                             f"{max(x2 - x1, 1e-6):.6f} {max(y2 - y1, 1e-6):.6f}"
+ 126 |                         )
+     |                 # No vehicle detected: label the whole frame with the class of its source folder.
+ 127 |                 if not lines:
+ 128 |                     lines = [f"{class_id} 0.5 0.5 0.98 0.98"]
+ 129 |                     fallback += 1
+     |                 # One .txt per image with the same stem, one 'class cx cy w h' row per box.
+ 130 |                 (out / f"{path.stem}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+ 131 |     logging.info("Pseudo-labelled; %s images got a full-frame box", fallback)

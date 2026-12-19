@@ -1,0 +1,49 @@
+== apps/backend/app/worker/vehicle_flow.py (lines 110–152)
+ 110 |     def _assign(self, timestamp, detections):
+ 111 |         matches = []
+     |         # Score every track-detection pair by box overlap (IoU), best pair first.
+ 112 |         pairs = sorted(
+ 113 |             ((intersection_over_union(track.bbox, detection.bbox), track_id, index)
+ 114 |              for track_id, track in self.tracks.items()
+ 115 |              # The detector's label for one vehicle can change from frame to frame (truk, bis,
+ 116 |              # mobil), so a track follows the box whatever its label.
+ 117 |              for index, detection in enumerate(detections)),
+ 118 |             reverse=True,
+ 119 |         )
+ 120 |         used_tracks, used_detections = set(), set()
+     |         # Greedy matching: each track and detection is used once; stop below IoU 0.3.
+ 121 |         for score, track_id, index in pairs:
+ 122 |             if score < self.iou_threshold:
+ 123 |                 break
+ 124 |             if track_id in used_tracks or index in used_detections:
+ 125 |                 continue
+ 126 |             used_tracks.add(track_id)
+ 127 |             used_detections.add(index)
+     |             # Update the matched track; keep the class of its most confident box.
+ 128 |             track = self.tracks[track_id]
+ 129 |             track.bbox = detections[index].bbox
+ 130 |             if detections[index].confidence > track.confidence:
+ 131 |                 track.class_name = detections[index].class_name
+ 132 |                 track.confidence = detections[index].confidence
+ 133 |             track.hits += 1
+ 134 |             track.missed = 0
+ 135 |             matches.append((track, detections[index]))
+ 136 | 
+     |         # Unmatched tracks age; a confirmed track survives up to 10 missed frames.
+ 137 |         for track_id, track in list(self.tracks.items()):
+ 138 |             if track_id not in used_tracks:
+ 139 |                 track.missed += 1
+ 140 |                 # A track seen in one frame only is often a stray or doubled box; kept, it would
+ 141 |                 # wait where it appeared and take over the next vehicle to pass there.
+ 142 |                 if track.missed > (self.max_missed if track.hits >= self.min_hits else 0):
+ 143 |                     del self.tracks[track_id]
+     |         # Detections left over and confident enough start new tracks with a new passage id.
+ 144 |         for index, detection in enumerate(detections):
+ 145 |             if index in used_detections or detection.confidence < self.start_track_confidence:
+ 146 |                 continue
+ 147 |             track = Track(self.next_track_id, str(uuid4()), detection.bbox,
+ 148 |                           detection.class_name, detection.confidence, timestamp)
+ 149 |             self.tracks[track.id] = track
+ 150 |             self.next_track_id += 1
+ 151 |             matches.append((track, detection))
+ 152 |         return matches

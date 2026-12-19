@@ -1,0 +1,37 @@
+== training/prepare_dataset.py (lines 34–35, 134–160)
+  34 | RATIOS = (0.8, 0.15, 0.05)  # train / valid / test shares
+  35 | SEED = 42  # one seed for every shuffle
+   ⋮ | # ...
+ 134 | def split(build: Path, out: Path) -> dict[str, int]:
+ 135 |     """Split each class 80/15/5, so every class keeps the same proportions in every split."""
+     |     # One seeded generator makes every assignment reproducible.
+ 136 |     rng = random.Random(SEED)
+ 137 |     splits: dict[str, list[Path]] = {"train": [], "valid": [], "test": []}
+     |     # Stratify: split each class on its own, so every split keeps the class proportions.
+ 138 |     for name in CLASSES:
+ 139 |         images = sorted((build / "clean" / name).glob("*.jpg"))
+ 140 |         rng.shuffle(images)
+     |         # Train and validation sizes are rounded down; the remainder (about 5%) goes to test.
+ 141 |         n_train, n_val = int(len(images) * RATIOS[0]), int(len(images) * RATIOS[1])
+ 142 |         splits["train"] += images[:n_train]
+ 143 |         splits["valid"] += images[n_train : n_train + n_val]
+ 144 |         splits["test"] += images[n_train + n_val :]
+     |     # Shuffle within each split so classes are interleaved, then copy images and labels.
+ 145 |     for split_name, images in splits.items():
+ 146 |         rng.shuffle(images)
+ 147 |         target = out / split_name
+ 148 |         if target.exists():
+ 149 |             shutil.rmtree(target)
+ 150 |         (target / "images").mkdir(parents=True)
+ 151 |         (target / "labels").mkdir(parents=True)
+ 152 |         for image in images:
+ 153 |             shutil.copy2(image, target / "images" / image.name)
+     |             # Each label follows its image; labels were written per class folder during annotation.
+ 154 |             shutil.copy2(build / "labels" / image.parent.name / f"{image.stem}.txt", target / "labels")
+     |     # Four-class dataset config read by Ultralytics (names in class-id order).
+ 155 |     (out / "data.yaml").write_text(
+ 156 |         f"path: {out.as_posix()}\ntrain: train/images\nval: valid/images\ntest: test/images\n"
+ 157 |         f"nc: {len(CLASSES)}\nnames: [{', '.join(CLASSES)}]\n",
+ 158 |         encoding="utf-8",
+ 159 |     )
+ 160 |     return {k: len(v) for k, v in splits.items()}

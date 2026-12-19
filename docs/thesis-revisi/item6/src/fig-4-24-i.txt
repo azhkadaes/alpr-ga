@@ -1,0 +1,39 @@
+== apps/backend/app/worker/run.py (lines 98–130)
+  98 | def publish_passage(outcome, publisher, model_version, camera_id, *, simulated=False, camera_source=None):
+  99 |     """Publish one crossing as a passage: start it, upload its snapshot, then close it.
+ 100 | 
+ 101 |     Returns the confirmed plate, or None for a recognition failure."""
+     |     # Eligible readings, kept as evidence in the passage's recognition_context.
+ 102 |     readings = usable_candidates(outcome.readings)
+ 103 |     context = {
+ 104 |         "track_id": str(outcome.track_id), "vehicle_class": outcome.class_name,
+ 105 |         "source": "simulated" if simulated else "real", "camera_source": camera_source,
+ 106 |         "selected_frame_id": outcome.winner.timestamp.isoformat() if outcome.winner else None,
+ 107 |         "readings": [{"frame_id": c.timestamp.isoformat(), "timestamp": c.timestamp.isoformat(),
+ 108 |                       "plate": c.plate, "confidence_ocr": c.observation["confidence_ocr"],
+ 109 |                       "confidence_detection": c.observation["confidence_detection"]} for c in readings],
+ 110 |         "unconfirmed_reason": outcome.issue if outcome.issue in UNCONFIRMED_REASONS else None,
+ 111 |     }
+     |     # 1. Start the passage at the crossing time; the client id makes retries idempotent.
+ 112 |     started = publisher.request("POST", "passages", json={
+ 113 |         "client_passage_id": outcome.client_passage_id, "camera_id": camera_id,
+ 114 |         "crossed_at": outcome.crossed_at.isoformat()})
+ 115 |     passage_id = started["passage_id"]
+     |     # 2. Upload the snapshot of the selected (or last read) frame as a raw JPEG.
+ 116 |     if outcome.snapshot:
+ 117 |         publisher.request("POST", f"passages/{passage_id}/snapshot", content=outcome.snapshot(),
+ 118 |                           headers={"Content-Type": "image/jpeg"})
+     |     # 3a. No confirmed plate: close as a recognition failure for manual handling.
+ 119 |     if outcome.winner is None:
+ 120 |         failure = "NO_PLATE_FOUND" if outcome.issue == "NO_PLATE_FOUND" else "PLATE_UNREADABLE"
+ 121 |         publisher.request("POST", f"passages/{passage_id}/recognition-failure", json={
+ 122 |             "failure_type": failure, "recognition_context": context})
+ 123 |         return None
+     |     # 3b. Confirmed plate: send it with confidences and model version; the API decides.
+ 124 |     observation = outcome.winner.observation
+ 125 |     publisher.request("POST", f"passages/{passage_id}/confirmed-plate", json={
+ 126 |         "plate": outcome.winner.plate, "raw_ocr_text": observation["raw_ocr_text"],
+ 127 |         "confidence_ocr": observation["confidence_ocr"],
+ 128 |         "confidence_detection": observation["confidence_detection"],
+ 129 |         "model_version": model_version, "recognition_context": context})
+ 130 |     return outcome.winner.plate

@@ -1,0 +1,25 @@
+== apps/backend/app/worker/burst.py (lines 50–68)
+  50 | def choose_candidate(candidates):
+     |     # Only eligible readings from distinct frames vote.
+  51 |     usable = usable_candidates(candidates)
+  52 |     if not usable:
+  53 |         return None, "no_acceptable_candidate"
+     |     # Vote by plate key, so spacing differences do not split the vote.
+  54 |     counts = Counter(c.key for c in usable)
+  55 |     ranked = counts.most_common()
+     |     # A tie between two plates is ambiguous: no plate is confirmed.
+  56 |     if len(ranked) > 1 and ranked[0][1] == ranked[1][1]:
+  57 |         return None, "ambiguous_plate"
+  58 |     key = ranked[0][0]
+  59 |     matching = [c for c in usable if c.key == key]
+     |     # The leading plate must be read in at least two distinct frames.
+  60 |     if len(matching) < CONFIRMATIONS_REQUIRED:
+  61 |         return None, "insufficient_confirmation"
+  62 |     sharpest = max(c.observation["sharpness"] for c in matching)
+  63 |     # Exclude clearly softer images, then preserve the strongest OCR observation.
+  64 |     clear = [c for c in matching if c.observation["sharpness"] >= sharpest / 2]
+     |     # Winner: highest OCR confidence, then detection confidence, then sharpness.
+  65 |     winner = max(clear, key=lambda c: (c.observation["confidence_ocr"],
+  66 |                                        c.observation["confidence_detection"],
+  67 |                                        c.observation["sharpness"]))
+  68 |     return winner, None

@@ -1,0 +1,45 @@
+== training/evaluate.py (lines 75–110)
+  75 | def main() -> None:
+  76 |     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     |     # The checkpoint to evaluate and the four-class dataset config from get_dataset.py.
+  77 |     parser.add_argument("--weights", type=Path, required=True)
+  78 |     parser.add_argument("--data", type=Path, default=ROOT / "data" / "dataset_archive" / "data.yaml")
+     |     # The test split is also the split used to choose between checkpoints.
+  79 |     parser.add_argument("--split", choices=("val", "test"), default="test")
+  80 |     parser.add_argument("--device", default=None)
+  81 |     parser.add_argument("--area-r2", action="store_true")
+  82 |     parser.add_argument("--json-out", type=Path, default=None)
+  83 |     args = parser.parse_args()
+     |     # Stop early when the weights or the dataset config are missing.
+  84 |     for path in (args.weights, args.data):
+  85 |         if not path.is_file():
+  86 |             raise SystemExit(f"Not found: {path}")
+  87 | 
+     |     # Ultralytics validation matches predictions to labels per class at IoU 0.50 to 0.95.
+  88 |     model = YOLO(str(args.weights))
+  89 |     box = model.val(data=str(args.data.resolve()), split=args.split, device=args.device, verbose=False).box
+     |     # Precision and recall averaged over the four classes.
+  90 |     precision, recall = float(box.mp), float(box.mr)
+  91 |     out = {
+  92 |         "weights": str(args.weights.resolve()),
+  93 |         "split": args.split,
+  94 |         "precision": precision,
+  95 |         "recall": recall,
+     |         # F1 from the mean precision and recall: 2PR / (P + R).
+  96 |         "f1": 2 * precision * recall / (precision + recall) if precision + recall > 0 else float("nan"),
+  97 |         "f1_mean_of_classes": float(np.nanmean(box.f1)),
+  98 |         "map50": float(box.map50),  # mAP at IoU 0.50
+  99 |         "map50_95": float(box.map),  # mAP averaged over IoU 0.50:0.95
+ 100 |     }
+     |     # Optional R² of matched box areas: an extra diagnostic, not reported in the thesis.
+ 101 |     if args.area_r2:
+ 102 |         folder = args.data.parent / {"val": "valid", "test": "test"}[args.split]
+ 103 |         out["area_r2"], out["area_r2_pairs"] = area_r2(model, folder / "images", folder / "labels", args.device)
+ 104 | 
+     |     # Print a fixed-width table; --json-out also keeps the numbers for the thesis tables.
+ 105 |     for key, value in out.items():
+ 106 |         print(f"{key:20} {value:.4f}" if isinstance(value, float) else f"{key:20} {value}")
+ 107 |     if args.json_out:
+ 108 |         args.json_out.parent.mkdir(parents=True, exist_ok=True)
+ 109 |         args.json_out.write_text(json.dumps(out, indent=2), encoding="utf-8")
+ 110 | 

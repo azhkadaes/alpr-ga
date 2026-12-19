@@ -1,0 +1,24 @@
+== apps/backend/app/api/v1/routes/runtime.py (lines 76–87)
+     | # Called by the monitor page right after it paints a decided passage.
+  76 | @router.post("/passages/{passage_id}/displayed", status_code=204, tags=["Dashboard"],
+  77 |              summary="Mark a passage's access decision as displayed")
+  78 | def displayed(passage_id: int, user=Depends(current_user), db=Depends(get_db)):
+  79 |     """Record when the dashboard first showed the passage's access decision; passage latency ends here (ADR 0001).
+  80 | 
+  81 |     The first display wins, so another browser or a later refresh does not move it."""
+     |     # Decided passages only, row-locked so two browsers cannot race.
+  82 |     passage = db.scalar(select(Passage).where(Passage.id == passage_id, Passage.status == "decided").with_for_update())
+  83 |     if not passage:
+  84 |         fail(404, "NOT_FOUND", "Passage not found")
+     |     # The first display wins; later calls leave the timestamp unchanged.
+  85 |     if passage.displayed_at is None:
+  86 |         passage.displayed_at = utcnow()
+  87 |         db.commit()
+
+== apps/backend/app/services/dashboard.py (lines 19–20, 38–39)
+     | # Passage latency in whole milliseconds, never negative.
+  19 | def milliseconds(start, end):
+  20 |     return max(0, round((end - start).total_seconds() * 1000))
+   ⋮ | # ...
+  38 |             # Passage latency (ADR 0001): from the line-crossing frame to the dashboard showing the access decision.
+  39 |             "passage_latency_ms": milliseconds(passage.crossed_at, passage.displayed_at) if passage.displayed_at else None}

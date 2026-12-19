@@ -1,0 +1,22 @@
+== apps/backend/app/api/v1/routes/runtime.py (lines 24–25, 29)
+     | # GET /api/v1/monitor/current for any signed-in user; the page polls it every 500 ms.
+  24 | @router.get("/monitor/current", tags=["Dashboard"], summary="The recent passages and device health")
+  25 | def monitor(user=Depends(current_user), db=Depends(get_db)):
+   ⋮ |     # ...
+  29 |     return monitor_view(db)
+
+== apps/backend/app/services/dashboard.py (lines 11–12, 59–66)
+  11 | # How many passages the monitor lists, newest first.
+  12 | RECENT_PASSAGES = 5
+   ⋮ | # ...
+  59 | def monitor_view(db):
+     |     # Cameras by id, to report each device's chosen camera source.
+  60 |     cameras = {camera.id: camera for camera in db.scalars(select(Camera))}
+  61 |     # Several passages rather than one: two vehicles can be decided between two polls, and each access
+  62 |     # decision has to reach the screen for its passage latency to end (ADR 0001).
+     |     # The newest passages with their gate-command status (outer join: rejections have none).
+  63 |     recent = db.execute(select(Passage, GateCommand.status).outerjoin(GateCommand, GateCommand.passage_id == Passage.id)
+  64 |                         .order_by(Passage.id.desc()).limit(RECENT_PASSAGES))
+     |     # checked_at lets the page show how fresh its data is.
+  65 |     return {"checked_at": iso(utcnow()), "recent_passages": [passage_view(*row) for row in recent],
+  66 |             "devices": [device_health(d, cameras.get(d.camera_id)) for d in db.scalars(select(Device).order_by(Device.id))]}

@@ -1,0 +1,40 @@
+== training/get_dataset.py (lines 17–47)
+     | # Private Hugging Face dataset repository that holds the prepared splits.
+  17 | REPO = "azhkadaes/alpr-oikn"
+  18 | # The data a run used is fixed by this commit; a changed dataset is a new commit and a new pin here.
+  19 | REVISION = "739cace8e587cdd8b9a6098a5a5cfda9d7a0272d"
+  20 | DATA = Path(__file__).resolve().parents[1] / "data"  # git-ignored download folder
+     | # Expected number of image/label pairs per split; any other count aborts the run.
+  21 | SPLIT_SIZES = {"train": 15826, "valid": 2966, "test": 992}
+     | # The four project classes, in YOLO class-id order.
+  22 | CLASSES = ["mobil", "motor", "truk", "bis"]
+  23 | 
+  24 | 
+     | # Fetch only the files matching the pattern, always at the pinned commit.
+  25 | def download(pattern: str) -> Path:
+  26 |     return Path(snapshot_download(REPO, repo_type="dataset", revision=REVISION, allow_patterns=[pattern]))
+  27 | 
+  28 | 
+  29 | def prepared() -> Path:
+  30 |     root = DATA / "dataset_archive"
+     |     # Start from an empty folder so leftovers from an earlier download cannot change the counts.
+  31 |     if root.exists():
+  32 |         shutil.rmtree(root)  # stale files would change the split counts
+     |     # Unpack every archive of the prepared dataset into data/.
+  33 |     for archive in sorted((download("data/*.zip") / "data").glob("dataset_archive-*.zip")):
+  34 |         with zipfile.ZipFile(archive) as z:
+  35 |             z.extractall(DATA)
+     |     # Verify each split: images and labels must both match the expected size.
+  36 |     for split, size in SPLIT_SIZES.items():
+  37 |         images = len(list((root / split / "images").iterdir()))
+  38 |         labels = len(list((root / split / "labels").iterdir()))
+  39 |         if images != size or labels != size:
+  40 |             raise SystemExit(f"{split}: {images} images and {labels} labels, expected {size} each")
+     |     # Write the Ultralytics dataset config: split folders, nc = 4 and the class names.
+  41 |     data_yaml = root / "data.yaml"
+  42 |     data_yaml.write_text(
+  43 |         f"path: {root.as_posix()}\ntrain: train/images\nval: valid/images\ntest: test/images\n"
+  44 |         f"nc: {len(CLASSES)}\nnames: [{', '.join(CLASSES)}]\n",
+  45 |         encoding="utf-8",
+  46 |     )
+  47 |     return data_yaml

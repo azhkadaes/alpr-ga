@@ -1,0 +1,42 @@
+== apps/backend/app/worker/vehicle_flow.py (lines 154–164, 185–207)
+ 154 |     def process_frame(self, timestamp: datetime, frame_size: tuple[int, int],
+ 155 |                       detections: list[VehicleDetection],
+ 156 |                       read_plates: Callable[[list[VehicleDetection]], list[dict]]):
+ 157 |         """Return finalized crossings; read_plates reads the plates in the boxes of the tracks due a reading."""
+ 158 |         outcomes = []
+     |         # Tracks that already produced a passage are not read again.
+ 159 |         matches = [(track, detection) for track, detection in self._assign(timestamp, detections) if not track.emitted]
+     |         # Read a track's plate at most every 0.2 s.
+ 160 |         due = [(track, detection) for track, detection in matches
+ 161 |                if track.last_ocr is None or timestamp - track.last_ocr >= self.ocr_interval]
+ 162 |         # All plates of a frame are read together: one plate detector call per frame costs less than one per vehicle.
+ 163 |         readings = dict(zip((track.id for track, _ in due),
+ 164 |                             read_plates([detection for _, detection in due]) if due else []))
+   ⋮ |         # ...
+ 185 |             if track.id in readings:
+     |                 # A valid reading becomes a candidate; a failure is remembered for the outcome.
+ 186 |                 observation = readings[track.id]
+ 187 |                 track.last_ocr = timestamp
+ 188 |                 if observation and observation.get("snapshot"):
+ 189 |                     track.snapshot = observation["snapshot"]
+ 190 |                 if observation and "failure_type" not in observation:
+ 191 |                     track.candidates.append(Candidate(timestamp, observation))
+ 192 |                 elif observation:
+ 193 |                     track.failure_type = observation["failure_type"]
+     |             # Keep only readings from the last 1.5 s before now, at most six.
+ 194 |             track.candidates = [candidate for candidate in track.candidates
+ 195 |                                 if timedelta(0) <= timestamp - candidate.timestamp <= self.candidate_window][-6:]
+ 196 |             if not should_cross:
+ 197 |                 continue
+     |             # At the crossing, choose the consensus plate, or the reason none was confirmed.
+ 198 |             winner, issue = choose_candidate(track.candidates)
+ 199 |             if not track.candidates and track.failure_type:
+ 200 |                 issue = track.failure_type
+     |             # Emit once: one track becomes one passage.
+ 201 |             track.emitted = True
+ 202 |             outcomes.append(FinalizedVehicle(
+ 203 |                 client_passage_id=track.client_passage_id, track_id=track.id, class_name=track.class_name,
+ 204 |                 crossed_at=timestamp,
+ 205 |                 winner=winner, issue=issue, readings=tuple(track.candidates),
+ 206 |                 snapshot=winner.observation["snapshot"] if winner else track.snapshot,
+ 207 |             ))

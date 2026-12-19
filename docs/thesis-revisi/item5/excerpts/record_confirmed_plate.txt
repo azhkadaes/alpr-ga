@@ -1,0 +1,46 @@
+def record_confirmed_plate(db, device, passage_id, payload):
+    device = lock_device(db, device)
+    passage = worker_passage(db, device, passage_id)
+    #+ Normalisation: "b1020zfn" and " b 1020  zfn " both become "B 1020 ZFN".
+    plate = normalize_plate(payload.plate)
+@@ 62
+    # Only a confirmed plate sets the plate, so the passage is already closed with one: decided, or low confidence.
+    #+ Branch 10: a retry with identical values returns the stored outcome; different values -> 409.
+    if passage.plate is not None:
+        if any(getattr(passage, name) != value for name, value in confirmed.items()):
+            fail(409, "IDEMPOTENCY_CONFLICT", "Passage already has a different confirmed plate")
+        return outcome(db, passage)
+    #+ Branches 8 / 9: a passage already failed or past its timeout cannot be decided any more.
+    if passage.status != "processing" or timed_out(passage):
+        fail(409, "PASSAGE_CLOSED", "Passage is already a recognition failure; manual handling required")
+    #+ Branch 6: check 1, plate format. Nothing is stored and the passage stays open.
+    if not is_valid_plate(plate):
+        fail(422, "INVALID_PLATE_FORMAT", "Format pelat tidak valid", "plate")
+@@ 74
+    #+ The whitelist is matched on the key without spaces, e.g. "B1020ZFN".
+    passage.plate_key = plate_key(plate)
+    passage.confidence_threshold = settings.ocr_confidence_threshold
+    passage.decided_at = utcnow()
+    # The system decides only on plates it read confidently. Below the threshold the passage goes to the
+    # security officer as a recognition failure, keeping the plate so the officer can see what was read.
+    #+ Branch 5: check 2, OCR confidence. Strict "<", so exactly 0.70 is still decided.
+    #+ The whitelist is never queried and no gate command can be created.
+    if payload.confidence_ocr < settings.ocr_confidence_threshold:
+        passage.status, passage.failure_type = "failed", "LOW_CONFIDENCE"
+    else:
+        #+ Check 3, whitelist lookup: soft-deleted rows (deleted_at set) are excluded here (branch 4).
+        entry = db.scalar(select(Whitelist).where(Whitelist.plate_key == passage.plate_key,
+                                                  Whitelist.deleted_at.is_(None)).with_for_update())
+        #+ Check 4, entry status: decide_access() returns decision, reason and owner name.
+        for name, value in decide_access(entry).items():
+            setattr(passage, name, value)
+        passage.status = "decided"
+        # A gate command for a vehicle that crossed long ago could open the gate for the next one.
+        #+ Check 5, command age: accepted AND crossed within gate_command_ttl_seconds (10 s) -> branch 1.
+        #+ An accepted but older crossing stays "Diterima" with no gate command (branch 7).
+        age = (passage.decided_at - passage.crossed_at).total_seconds()
+        if passage.decision == "Diterima" and 0 <= age <= settings.gate_command_ttl_seconds:
+            db.add(GateCommand(id=str(uuid4()), passage_id=passage.id, gate_id=device.gate_id,
+                               expires_at=utcnow() + timedelta(seconds=settings.gate_command_ttl_seconds)))
+    db.flush()
+    return outcome(db, passage)

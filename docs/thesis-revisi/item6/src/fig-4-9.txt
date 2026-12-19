@@ -1,0 +1,50 @@
+== training/train.py (lines 16–29, 43–68)
+  16 | from ultralytics import YOLO
+  17 | 
+     | # Paths resolve from the repository root, whichever folder the script is started from.
+  18 | ROOT = Path(__file__).resolve().parents[1]
+  19 | 
+     | # One dictionary holds the whole recipe, so a run is reproducible from this file.
+  20 | RECIPE = {
+  21 |     "imgsz": 640,
+  22 |     "batch": 6,  # lower with --batch on a smaller GPU
+  23 |     "epochs": 104,
+  24 |     "patience": 30,  # stop after 30 epochs without improvement
+  25 |     "seed": 42,  # fixed seed for repeatable runs
+  26 |     "optimizer": "auto",  # Ultralytics chooses the optimizer
+  27 |     "lr0": 0.001,  # initial learning rate
+  28 |     "workers": 4,
+  29 |     # Augmentation for fixed CCTV views: colour and mild geometry changes, never upside down.
+   ⋮ |     # ...
+  43 | }
+  44 | 
+  45 | 
+  46 | def main() -> None:
+     |     # Command-line overrides for the few settings that change between runs.
+  47 |     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  48 |     parser.add_argument("--data", type=Path, default=ROOT / "data" / "dataset_archive" / "data.yaml")
+  49 |     parser.add_argument("--model", default="yolo11m.pt", help="starting weights")
+  50 |     parser.add_argument("--name", default="yolo11m_vehicle")
+  51 |     parser.add_argument("--device", default=None, help='e.g. "0" or "cpu"')
+  52 |     parser.add_argument("--epochs", type=int, default=RECIPE["epochs"])
+  53 |     parser.add_argument("--batch", type=int, default=RECIPE["batch"], help="lower it if the GPU runs out of memory")
+  54 |     parser.add_argument("--fraction", type=float, default=1.0, help="share of the training images; 0.01 for a smoke run")
+  55 |     args = parser.parse_args()
+     |     # Fail early with a hint when the dataset has not been downloaded.
+  56 |     if not args.data.is_file():
+  57 |         raise SystemExit(f"Dataset config not found: {args.data} (run training/get_dataset.py)")
+  58 | 
+     |     # Start from the COCO-pretrained YOLO11m weights (transfer learning).
+  59 |     model = YOLO(args.model)
+  60 |     model.train(
+     |         # Recipe first; the command-line epochs and batch size override it.
+  61 |         **{**RECIPE, "epochs": args.epochs, "batch": args.batch},
+  62 |         data=str(args.data.resolve()),
+  63 |         fraction=args.fraction,
+  64 |         device=args.device,
+     |         # Each run is saved in runs/<name>/ with args.yaml, results.csv and its weights.
+  65 |         project=str(ROOT / "runs"),
+  66 |         name=args.name,
+  67 |     )
+     |     # Print the checkpoint to deploy: best.pt, the epoch with the best validation fitness.
+  68 |     print(Path(model.trainer.save_dir) / "weights" / "best.pt")

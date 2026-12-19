@@ -1,0 +1,25 @@
+== training/prepare_dataset.py (lines 33, 50–67)
+  33 | SIZE = 960  # square output size in pixels
+   ⋮ | # ...
+     | # Decode with the EXIF orientation applied; fall back to OpenCV for files PIL cannot open.
+  50 | def load_bgr(path: Path):
+  51 |     try:
+  52 |         image = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+  53 |         return np.array(image)[:, :, ::-1].copy()  # RGB -> BGR for OpenCV
+  54 |     except Exception:
+  55 |         return cv2.imread(str(path), cv2.IMREAD_COLOR)
+  56 | 
+  57 | 
+     | # Fit the image inside SIZE x SIZE without changing its aspect ratio.
+  58 | def letterbox(bgr):
+  59 |     h, w = bgr.shape[:2]
+  60 |     r = min(SIZE / w, SIZE / h)  # one scale factor for both axes
+  61 |     nw, nh = int(round(w * r)), int(round(h * r))
+     |     # Shrink with INTER_AREA (less aliasing), enlarge with INTER_LINEAR.
+  62 |     resized = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_AREA if r < 1.0 else cv2.INTER_LINEAR)
+     |     # Pad the remainder evenly on both sides with YOLO's grey (114), so nothing is stretched.
+  63 |     pad_w, pad_h = SIZE - nw, SIZE - nh
+  64 |     return cv2.copyMakeBorder(
+  65 |         resized, pad_h // 2, pad_h - pad_h // 2, pad_w // 2, pad_w - pad_w // 2,
+  66 |         cv2.BORDER_CONSTANT, value=(114, 114, 114),
+  67 |     )

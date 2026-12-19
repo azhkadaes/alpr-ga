@@ -1,0 +1,202 @@
+{
+  "latency_limit_ms": 2000,
+  "inputs": {
+    "runs": {
+      "Run 1": {
+        "setup": "MySQL in a container, API and dashboard native (option B)",
+        "passages": [
+          {
+            "plate": "B 1020 ZFN",
+            "expected": "Diterima",
+            "observed": "Diterima",
+            "latency_ms": 334
+          },
+          {
+            "plate": "B 2082 TKE",
+            "expected": "Ditolak",
+            "observed": "Ditolak",
+            "latency_ms": 856
+          },
+          {
+            "plate": "B 1134 RFW",
+            "expected": "Ditolak",
+            "observed": "Ditolak",
+            "latency_ms": 591
+          }
+        ],
+        "reference_characters": 24,
+        "character_errors": 0
+      },
+      "Run 2": {
+        "setup": "All services in Docker Compose (option A)",
+        "passages": [
+          {
+            "plate": "B 1020 ZFN",
+            "expected": "Diterima",
+            "observed": "Diterima",
+            "latency_ms": 523
+          },
+          {
+            "plate": "B 2082 TKE",
+            "expected": "Ditolak",
+            "observed": "Ditolak",
+            "latency_ms": 660
+          },
+          {
+            "plate": "B 1134 RFW",
+            "expected": "Ditolak",
+            "observed": "Ditolak",
+            "latency_ms": 626
+          }
+        ],
+        "reference_characters": 24,
+        "character_errors": 0
+      }
+    },
+    "uat_scenarios": [
+      {
+        "id": "UAT-01",
+        "plate": "B 1020 ZFN",
+        "whitelist": "active",
+        "decision": "Diterima",
+        "gate": "opened",
+        "latency_ms": 334,
+        "result": "Pass"
+      },
+      {
+        "id": "UAT-02",
+        "plate": "B 2082 TKE",
+        "whitelist": "not registered",
+        "decision": "Ditolak",
+        "gate": "stayed closed",
+        "latency_ms": 856,
+        "result": "Pass"
+      },
+      {
+        "id": "UAT-03",
+        "plate": "B 1134 RFW",
+        "whitelist": "inactive",
+        "decision": "Ditolak",
+        "gate": "stayed closed",
+        "latency_ms": 591,
+        "result": "Pass"
+      }
+    ],
+    "uat_sign_off": [
+      {
+        "role": "Acceptance owner",
+        "decision": "Accept"
+      },
+      {
+        "role": "Security Officer",
+        "decision": "Accept"
+      },
+      {
+        "role": "Admin",
+        "decision": "Accept"
+      }
+    ]
+  },
+  "table_a_latency": {
+    "Run 1": {
+      "n": 3,
+      "mean_ms": 594,
+      "mean_ms_exact": 593.67,
+      "median_ms": 591,
+      "median_ms_exact": 591,
+      "sd_ms": 261.0,
+      "min_ms": 334,
+      "max_ms": 856,
+      "range_ms": 522,
+      "max_pct_of_limit": 42.8,
+      "headroom_ms": 1144,
+      "within_limit": "3 of 3"
+    },
+    "Run 2": {
+      "n": 3,
+      "mean_ms": 603,
+      "mean_ms_exact": 603,
+      "median_ms": 626,
+      "median_ms_exact": 626,
+      "sd_ms": 71.3,
+      "min_ms": 523,
+      "max_ms": 660,
+      "range_ms": 137,
+      "max_pct_of_limit": 33.0,
+      "headroom_ms": 1340,
+      "within_limit": "3 of 3"
+    },
+    "Pooled": {
+      "n": 6,
+      "mean_ms": 598,
+      "mean_ms_exact": 598.33,
+      "median_ms": 609,
+      "median_ms_exact": 608.5,
+      "sd_ms": 171.2,
+      "min_ms": 334,
+      "max_ms": 856,
+      "range_ms": 522,
+      "max_pct_of_limit": 42.8,
+      "headroom_ms": 1144,
+      "within_limit": "6 of 6"
+    }
+  },
+  "run2_minus_run1": {
+    "mean_ms": 9,
+    "median_ms": 35,
+    "sd_ms": -189.7,
+    "range_ms": -385
+  },
+  "table_b_decisions_pooled": {
+    "TP": 2,
+    "TN": 4,
+    "FP": 0,
+    "FN": 0,
+    "n": 6,
+    "accuracy": {
+      "count": 6,
+      "of": 6,
+      "text": "6 of 6",
+      "pct": 100.0
+    },
+    "false_accept_rate": {
+      "count": 0,
+      "of": 4,
+      "text": "0 of 4",
+      "pct": 0.0
+    },
+    "false_reject_rate": {
+      "count": 0,
+      "of": 2,
+      "text": "0 of 2",
+      "pct": 0.0
+    }
+  },
+  "cer_pooled": {
+    "errors": 0,
+    "reference_characters": 48,
+    "text": "0 of 48",
+    "pct": 0.0
+  },
+  "table_c_uat": {
+    "date": "2026-11-23",
+    "scenarios_passed": "3 of 3",
+    "pass_rate_pct": 100.0,
+    "sign_off_accepted": "3 of 3",
+    "sign_off": [
+      {
+        "role": "Acceptance owner",
+        "decision": "Accept"
+      },
+      {
+        "role": "Security Officer",
+        "decision": "Accept"
+      },
+      {
+        "role": "Admin",
+        "decision": "Accept"
+      }
+    ],
+    "defects": 0
+  }
+}

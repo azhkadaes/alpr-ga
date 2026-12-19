@@ -1,0 +1,50 @@
+== apps/backend/app/worker/adapters.py (lines 90–99, 108–125, 131–141)
+  90 | class YoloPaddleAdapter:
+  91 |     """YOLOv11 vehicle/plate models plus PaddleOCR 3.x. No implicit weight downloads."""
+  92 |     def __init__(self, settings: WorkerSettings):
+     |         # Weight paths, OCR model folders and thresholds come from WorkerSettings (.env).
+  93 |         vehicle_weights, plate_weights = settings.vehicle_weights, settings.plate_weights
+  94 |         ocr_det_dir, ocr_rec_dir = settings.paddle_det_model_dir, settings.paddle_rec_model_dir
+  95 |         version = settings.model_version
+     |         # Refuse to start without both weight files: no implicit download of other models.
+  96 |         for path in (vehicle_weights, plate_weights):
+  97 |             if not path or not Path(path).is_file():
+  98 |                 raise InferenceSetupError("MODELS_MISSING")
+     |         # A real run must name its model version; it is stored on every passage.
+  99 |         if not version or version.startswith("simulated"):
+   ⋮ |             # ...
+     |         # Both frameworks must see the CUDA GPU, and a tiny tensor proves it executes work.
+ 108 |         if not torch.cuda.is_available() or not paddle.is_compiled_with_cuda():
+ 109 |             raise InferenceSetupError("GPU_UNAVAILABLE")
+ 110 |         try:
+ 111 |             torch.ones(1, device="cuda:0").cpu()
+ 112 |             paddle.set_device("gpu:0")
+ 113 |             paddle.ones([1]).numpy()
+ 114 |         except Exception as exc:
+ 115 |             raise InferenceSetupError("GPU_UNAVAILABLE") from exc
+     |         # Load the fine-tuned vehicle detector and the pretrained plate detector.
+ 116 |         self.vehicle = YOLO(vehicle_weights)
+ 117 |         self.plate = YOLO(plate_weights)
+ 118 |         names = self.vehicle.names
+     |         # Map class names to ids, so detection is limited to the four vehicle classes.
+ 119 |         class_names = {str(name).strip().lower(): int(index) for index, name in
+ 120 |                        (names.items() if isinstance(names, dict) else enumerate(names))}
+ 121 |         required_classes = ("mobil", "motor", "truk", "bis")
+ 122 |         missing = [name for name in required_classes if name not in class_names]
+ 123 |         if missing:
+ 124 |             raise InferenceSetupError("MODEL_CLASSES_INVALID")
+ 125 |         self.vehicle_class_ids = [class_names[name] for name in required_classes]
+   ⋮ |         # ...
+     |         # PaddleOCR loads its local PP-OCRv5 detection and recognition models only.
+ 131 |         if not all(path and Path(path).is_dir() for path in (ocr_det_dir, ocr_rec_dir)):
+ 132 |             raise InferenceSetupError("OCR_MODELS_MISSING")
+ 133 |         try:
+ 134 |             self.ocr = PaddleOCR(device="gpu:0", text_detection_model_dir=str(ocr_det_dir),
+ 135 |                                 text_recognition_model_dir=str(ocr_rec_dir),
+ 136 |                                 text_detection_model_name=settings.paddle_det_model_name,
+ 137 |                                 text_recognition_model_name=settings.paddle_rec_model_name,
+     |                                 # Plates are cropped upright, so the document orientation and unwarping stages are off.
+ 138 |                                 use_doc_orientation_classify=False,
+ 139 |                                 use_doc_unwarping=False, use_textline_orientation=False)
+ 140 |         except Exception as exc:
+ 141 |             raise InferenceSetupError("OCR_INITIALIZATION_FAILED") from exc

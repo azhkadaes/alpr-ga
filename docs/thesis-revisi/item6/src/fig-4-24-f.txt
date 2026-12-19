@@ -1,0 +1,22 @@
+== apps/backend/app/worker/burst.py (lines 15–33)
+  15 | # Starting values for usable plate crops; they still need validation on real camera samples.
+  16 | MIN_PLATE_WIDTH = 24  # px; smaller crops do not vote
+  17 | MIN_PLATE_HEIGHT = 8  # px
+  18 | MIN_SHARPNESS = 1.0  # Laplacian variance; rejects blank crops
+  19 | CONFIRMATIONS_REQUIRED = 2  # two distinct frames must agree
+  20 | 
+  21 | 
+  22 | @dataclass(frozen=True)
+  23 | class Candidate:
+  24 |     timestamp: datetime
+  25 |     observation: PlateReading
+  26 | 
+     |     # Plate text with canonical spacing, as shown and stored.
+  27 |     @property
+  28 |     def plate(self) -> str:
+  29 |         return normalize_plate(self.observation["plate"])
+  30 | 
+     |     # Spacing-insensitive key used to compare readings.
+  31 |     @property
+  32 |     def key(self) -> str:
+  33 |         return plate_key(self.observation["plate"])

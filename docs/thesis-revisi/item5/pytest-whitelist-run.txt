@@ -1,0 +1,29 @@
+$ cd apps/backend && pytest -v -W ignore::DeprecationWarning app/tests/test_whitelist_decision.py
+============================================ test session starts =============================================
+platform linux -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0 -- .venv/bin/python
+rootdir: apps/backend
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 19 items
+
+app/tests/test_whitelist_decision.py::test_registered_active_plate_is_accepted_with_a_gate_command PASSED [  5%]
+app/tests/test_whitelist_decision.py::test_unregistered_plate_is_rejected_without_a_gate_command PASSED [ 10%]
+app/tests/test_whitelist_decision.py::test_inactive_entry_is_rejected_without_a_gate_command PASSED    [ 15%]
+app/tests/test_whitelist_decision.py::test_deleted_entry_counts_as_not_registered PASSED               [ 21%]
+app/tests/test_whitelist_decision.py::test_plate_read_below_the_confidence_threshold_is_a_recognition_failure PASSED [ 26%]
+app/tests/test_whitelist_decision.py::test_plate_read_exactly_at_the_confidence_threshold_is_decided PASSED [ 31%]
+app/tests/test_whitelist_decision.py::test_plate_in_an_invalid_format_is_refused[???] PASSED           [ 36%]
+app/tests/test_whitelist_decision.py::test_plate_in_an_invalid_format_is_refused[B 1] PASSED           [ 42%]
+app/tests/test_whitelist_decision.py::test_plate_in_an_invalid_format_is_refused[1234 AB] PASSED       [ 47%]
+app/tests/test_whitelist_decision.py::test_plate_in_an_invalid_format_is_refused[KT 0123 US] PASSED    [ 52%]
+app/tests/test_whitelist_decision.py::test_plate_spacing_and_case_variants_match_the_whitelist_entry[b1020zfn] PASSED [ 57%]
+app/tests/test_whitelist_decision.py::test_plate_spacing_and_case_variants_match_the_whitelist_entry[ b 1020  zfn ] PASSED [ 63%]
+app/tests/test_whitelist_decision.py::test_plate_spacing_and_case_variants_match_the_whitelist_entry[B1020 ZFN] PASSED [ 68%]
+app/tests/test_whitelist_decision.py::test_accepted_plate_of_a_crossing_older_than_the_gate_command_ttl_gets_no_gate_command PASSED [ 73%]
+app/tests/test_whitelist_decision.py::test_passage_without_a_confirmed_plate_is_a_recognition_failure[NO_PLATE_FOUND-None] PASSED [ 78%]
+app/tests/test_whitelist_decision.py::test_passage_without_a_confirmed_plate_is_a_recognition_failure[PLATE_UNREADABLE-insufficient_confirmation] PASSED [ 84%]
+app/tests/test_whitelist_decision.py::test_passage_not_finished_in_time_expires_as_timed_out PASSED    [ 89%]
+app/tests/test_whitelist_decision.py::test_resending_the_same_plate_returns_the_same_outcome PASSED    [ 94%]
+app/tests/test_whitelist_decision.py::test_sending_a_different_plate_for_a_decided_passage_is_a_conflict PASSED [100%]
+
+============================================= 19 passed in 5.17s =============================================

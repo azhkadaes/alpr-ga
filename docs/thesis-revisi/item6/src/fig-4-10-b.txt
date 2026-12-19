@@ -1,0 +1,31 @@
+== apps/backend/app/worker/adapters.py (lines 158–181)
+ 158 |     def detect_vehicles(self, frame):
+ 159 |         # One vehicle often gets overlapping boxes with different labels (truk, bis, mobil); suppressing
+ 160 |         # overlaps across classes keeps one box per vehicle, so one vehicle is not two passages.
+ 161 |         result = self.vehicle.predict(frame, device=0, classes=self.vehicle_class_ids, agnostic_nms=True,
+     |                                       # A low floor lets an existing track continue; new tracks still need the start threshold.
+ 162 |                                       conf=min(CONTINUE_TRACK_CONFIDENCE, self.vehicle_threshold),
+ 163 |                                       imgsz=640, iou=.45, verbose=False)[0]
+     |         # Move boxes, class ids and scores off the GPU as plain lists.
+ 164 |         boxes = result.boxes.xyxy.cpu().tolist()
+ 165 |         class_ids = result.boxes.cls.cpu().tolist()
+ 166 |         scores = result.boxes.conf.cpu().tolist()
+     |         # One VehicleDetection per box: pixel box, class name (mobil/motor/truk/bis) and score.
+ 167 |         return [VehicleDetection(tuple(box), str(self.vehicle.names[int(class_id)]), float(score))
+ 168 |                 for box, class_id, score in zip(boxes, class_ids, scores)]
+ 169 | 
+ 170 |     def read_plates(self, frame, vehicle_boxes):
+ 171 |         """Read the plate in each vehicle box. The plate detector takes all the boxes in one call,
+ 172 |         which costs less than one call per vehicle."""
+     |         # Crop each vehicle box, clamped to the frame; the origins map plate boxes back to the frame.
+ 173 |         height, width = frame.shape[:2]
+ 174 |         origins = [(max(0, int(x1)), max(0, int(y1))) for x1, y1, _, _ in vehicle_boxes]
+ 175 |         vehicles = [frame[top:min(height, int(y2)), left:min(width, int(x2))]
+ 176 |                     for (left, top), (_, _, x2, y2) in zip(origins, vehicle_boxes)]
+     |         # Empty crops are skipped; the rest go to the plate detector in one batched call.
+ 177 |         crops = [vehicle for vehicle in vehicles if vehicle.size]
+ 178 |         results = iter(self.plate.predict(crops, device=0, classes=self.plate_class_ids, conf=self.plate_threshold,
+ 179 |                                           imgsz=832, iou=.45, verbose=False) if crops else [])
+     |         # Pair each vehicle with its plate boxes in order; an empty crop gets None.
+ 180 |         return [self.read_plate(frame, vehicle, next(results).boxes if vehicle.size else None, origin)
+ 181 |                 for vehicle, origin in zip(vehicles, origins)]

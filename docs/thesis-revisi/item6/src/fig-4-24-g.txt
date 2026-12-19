@@ -1,0 +1,15 @@
+== apps/backend/app/worker/burst.py (lines 36–47)
+  36 | def usable_candidates(candidates):
+     |     # A reading may vote only if it is a valid plate, large and sharp enough, and not clipped.
+  37 |     usable = [c for c in candidates
+  38 |               if is_valid_plate(c.plate)
+  39 |               and c.observation["plate_width"] >= MIN_PLATE_WIDTH
+  40 |               and c.observation["plate_height"] >= MIN_PLATE_HEIGHT
+  41 |               and c.observation["sharpness"] >= MIN_SHARPNESS
+  42 |               and not c.observation["crop_clipped"]]
+  43 |     # Re-reading the same capture cannot provide another confirmation.
+  44 |     distinct = {}
+     |     # Keep the first reading of each frame timestamp.
+  45 |     for candidate in usable:
+  46 |         distinct.setdefault(candidate.timestamp, candidate)
+  47 |     return list(distinct.values())

@@ -1,0 +1,47 @@
+== apps/backend/app/core/auth.py (lines 58–61)
+     | # Dependency of every whitelist write: only the Admin role passes.
+  58 | def admin_user(user=Depends(current_user)):
+  59 |     if user.role != "admin":
+     |         # Any other signed-in role, such as a Security Officer, gets 403 FORBIDDEN.
+  60 |         fail(403, "FORBIDDEN", "Administrator permission required")
+  61 |     return user
+
+== apps/backend/app/api/v1/routes/whitelist.py (lines 13–17, 35–58)
+     | # Normalise spacing and case, then enforce the plate format (422 otherwise).
+  13 | def plate(value):
+  14 |     normalized = normalize_plate(value)
+  15 |     if not is_valid_plate(normalized):
+  16 |         fail(422, "INVALID_PLATE_FORMAT", "Format pelat tidak valid", "nomor_pelat")
+  17 |     return normalized
+   ⋮ | # ...
+     | # POST /api/v1/whitelist: admin_user runs before the request body is used.
+  35 | @router.post("/whitelist", status_code=201)
+  36 | def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends(get_db)):
+  37 |     values = payload.model_dump(exclude={"id"})
+  38 |     # A restored entry may predate the plate format; it gets its plate back as it was.
+  39 |     values["nomor_pelat"] = normalize_plate(payload.nomor_pelat) if payload.id else plate(payload.nomor_pelat)
+     |     # plate_key: the plate without spaces, upper-case; the unique key used for decisions.
+  40 |     values["plate_key"] = plate_key(values["nomor_pelat"])
+     |     # Trim the owner name; an empty name is a validation error.
+  41 |     values["nama_pemilik"] = payload.nama_pemilik.strip()
+  42 |     if not values["nama_pemilik"]:
+  43 |         fail(400, "VALIDATION_ERROR", "Owner required", "nama_pemilik")
+     |     # Lock any row with the same key, so two concurrent requests cannot both insert it.
+  44 |     existing = db.scalar(select(Whitelist).where(Whitelist.plate_key == values["plate_key"]).with_for_update())
+     |     # An active entry with this plate already exists: 409 PLATE_DUPLICATE.
+  45 |     if existing and existing.deleted_at is None:
+  46 |         fail(409, "PLATE_DUPLICATE", "Nomor pelat sudah terdaftar", "nomor_pelat")
+  47 |     if payload.id and (not existing or existing.id != payload.id):
+  48 |         fail(409, "CONFLICT", "Only a deleted entry can be restored with its original ID")
+     |     # Reactivate a soft-deleted entry or insert a new one.
+  49 |     row = existing or Whitelist(**values)
+  50 |     if existing:
+  51 |         for k, v in values.items():
+  52 |             setattr(row, k, v)
+  53 |         row.deleted_at = None
+  54 |     else:
+  55 |         db.add(row)
+     |     # Commit, then return the stored entry without its internal columns.
+  56 |     db.flush()
+  57 |     db.commit()
+  58 |     return row_dict(row, ("deleted_at", "plate_key"))

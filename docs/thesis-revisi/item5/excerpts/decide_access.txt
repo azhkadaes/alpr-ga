@@ -1,0 +1,13 @@
+def decide_access(entry: WhitelistEntry | None):
+    """The access decision for a confidently read confirmed plate, given the whitelist entry with its plate key, if any."""
+    #+ Branch 2 / 4: no active row for this plate key (never registered, or soft-deleted) -> rejected.
+    if entry is None:
+        reason = "PLATE_NOT_REGISTERED"
+    #+ Branch 3: the plate is registered but its entry is switched off -> rejected.
+    elif not entry.status:
+        reason = "ENTRY_DISABLED"
+    #+ Branch 1: registered and active -> the only path that yields "Diterima".
+    else:
+        reason = "WHITELIST_MATCH"
+    return {"decision": "Diterima" if reason == "WHITELIST_MATCH" else "Ditolak",
+            "reason": reason, "owner_name": entry.nama_pemilik if entry else None}
