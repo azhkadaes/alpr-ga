@@ -1,0 +1,117 @@
+{
+  "scale": 2,
+  "boxes": [
+    {
+      "label": "Brand",
+      "x": 24,
+      "y": 0,
+      "width": 130.28125,
+      "height": 64
+    },
+    {
+      "label": "Navigation",
+      "x": 178.28125,
+      "y": 0,
+      "width": 253.390625,
+      "height": 64
+    },
+    {
+      "label": "System status",
+      "x": 1019.546875,
+      "y": 22,
+      "width": 117.6875,
+      "height": 20
+    },
+    {
+      "label": "Clock",
+      "x": 1149.234375,
+      "y": 22,
+      "width": 58.71875,
+      "height": 20
+    },
+    {
+      "label": "Signed-in account",
+      "x": 1219.953125,
+      "y": 22,
+      "width": 104.046875,
+      "height": 20
+    },
+    {
+      "label": "Theme toggle",
+      "x": 1336,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Sign out",
+      "x": 1376,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Page title",
+      "x": 24,
+      "y": 85,
+      "width": 275.015625,
+      "height": 65.5
+    },
+    {
+      "label": "Add vehicle button",
+      "x": 1232.359375,
+      "y": 110.5,
+      "width": 183.640625,
+      "height": 40
+    },
+    {
+      "label": "Search",
+      "x": 24,
+      "y": 170.5,
+      "width": 320,
+      "height": 40
+    },
+    {
+      "label": "Whitelist table header",
+      "x": 25,
+      "y": 227.5,
+      "width": 1390,
+      "height": 44
+    },
+    {
+      "label": "Whitelist rows",
+      "x": 25,
+      "y": 271.5,
+      "width": 1390,
+      "height": 426.5
+    },
+    {
+      "label": "Status toggle",
+      "x": 1119.3125,
+      "y": 589,
+      "width": 96,
+      "height": 36
+    },
+    {
+      "label": "Edit and delete actions",
+      "x": 1315,
+      "y": 587,
+      "width": 84,
+      "height": 40
+    },
+    {
+      "label": "Row count",
+      "x": 41,
+      "y": 721,
+      "width": 160.671875,
+      "height": 20
+    },
+    {
+      "label": "Pagination",
+      "x": 961.28125,
+      "y": 711,
+      "width": 437.71875,
+      "height": 40
+    }
+  ]
+}

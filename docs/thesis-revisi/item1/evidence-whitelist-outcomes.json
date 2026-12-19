@@ -1,0 +1,108 @@
+{
+  "scale": 2,
+  "boxes": [
+    {
+      "label": "Row 1 outcome",
+      "x": 208.375,
+      "y": 292,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 2 outcome",
+      "x": 208.375,
+      "y": 357,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 3 outcome",
+      "x": 208.375,
+      "y": 422,
+      "width": 697.421875,
+      "height": 85,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 4 outcome",
+      "x": 208.375,
+      "y": 507,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 5 outcome",
+      "x": 208.375,
+      "y": 572,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 6 outcome",
+      "x": 208.375,
+      "y": 637,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 7 outcome",
+      "x": 208.375,
+      "y": 702,
+      "width": 697.421875,
+      "height": 65,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Row 8 outcome",
+      "x": 208.375,
+      "y": 767,
+      "width": 697.421875,
+      "height": 64.5,
+      "pad": -6,
+      "anchor": "left-middle"
+    },
+    {
+      "label": "Detail: access decision reason",
+      "x": 1049,
+      "y": 600.375,
+      "width": 350,
+      "height": 24
+    },
+    {
+      "label": "Detail: gate",
+      "x": 1049,
+      "y": 714.375,
+      "width": 350,
+      "height": 37
+    },
+    {
+      "label": "Detail: passage latency",
+      "x": 1049,
+      "y": 862.375,
+      "width": 350,
+      "height": 37
+    }
+  ],
+  "rows": [
+    "23 Nov 2026 · 10:42:47 Tanpa pelat Batas waktu pemrosesan terlampaui. — Perlu verifikasi manual —",
+    "23 Nov 2026 · 10:42:45 Tanpa pelat Pelat tidak ditemukan pada kendaraan. — Perlu verifikasi manual —",
+    "23 Nov 2026 · 10:42:40 KT 1532 HD Keyakinan pembacaan pelat KT 1532 HD (55%) di bawah ambang batas. 55% Perlu verifikasi manual —",
+    "23 Nov 2026 · 10:42:38 KT 1847 AB Tidak terdaftar 95% Ditolak 565 ms",
+    "23 Nov 2026 · 10:42:28 KT 1621 DA Dimas Prasetyo 95% Diterima 14418 ms",
+    "23 Nov 2026 · 10:40:13 B 1134 RFW Hendra Wijaya 94% Ditolak 595 ms",
+    "23 Nov 2026 · 10:40:03 B 2082 TKE Tidak terdaftar 96% Ditolak 854 ms",
+    "23 Nov 2026 · 10:39:59 B 1020 ZFN Rizky Pratama 97% Diterima 332 ms"
+  ]
+}

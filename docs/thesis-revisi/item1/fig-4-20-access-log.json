@@ -1,0 +1,117 @@
+{
+  "scale": 2,
+  "boxes": [
+    {
+      "label": "Brand",
+      "x": 24,
+      "y": 0,
+      "width": 130.28125,
+      "height": 64
+    },
+    {
+      "label": "Navigation",
+      "x": 178.28125,
+      "y": 0,
+      "width": 253.390625,
+      "height": 64
+    },
+    {
+      "label": "System status",
+      "x": 963.59375,
+      "y": 22,
+      "width": 117.6875,
+      "height": 20
+    },
+    {
+      "label": "Clock",
+      "x": 1093.28125,
+      "y": 22,
+      "width": 58.71875,
+      "height": 20
+    },
+    {
+      "label": "Signed-in account",
+      "x": 1164,
+      "y": 22,
+      "width": 160,
+      "height": 20
+    },
+    {
+      "label": "Theme toggle",
+      "x": 1336,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Sign out",
+      "x": 1376,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Page title",
+      "x": 24,
+      "y": 85,
+      "width": 367.984375,
+      "height": 65.5
+    },
+    {
+      "label": "Search",
+      "x": 24,
+      "y": 170.5,
+      "width": 320,
+      "height": 60
+    },
+    {
+      "label": "Access decision filter",
+      "x": 356,
+      "y": 170.5,
+      "width": 224,
+      "height": 60
+    },
+    {
+      "label": "Date range filter",
+      "x": 592,
+      "y": 170.5,
+      "width": 256,
+      "height": 60
+    },
+    {
+      "label": "Sortable column headers",
+      "x": 25,
+      "y": 247.5,
+      "width": 982,
+      "height": 44.5
+    },
+    {
+      "label": "Passage rows",
+      "x": 25,
+      "y": 292,
+      "width": 982,
+      "height": 194.5
+    },
+    {
+      "label": "Row count",
+      "x": 41,
+      "y": 499.5,
+      "width": 139.734375,
+      "height": 20
+    },
+    {
+      "label": "Passage detail",
+      "x": 1032,
+      "y": 246.5,
+      "width": 384,
+      "height": 743.875
+    },
+    {
+      "label": "Passage snapshot",
+      "x": 1049,
+      "y": 315.5,
+      "width": 350,
+      "height": 196.875
+    }
+  ]
+}

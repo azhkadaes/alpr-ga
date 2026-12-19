@@ -1,0 +1,89 @@
+{
+  "scale": 2,
+  "boxes": [
+    {
+      "label": "Brand",
+      "x": 24,
+      "y": 0,
+      "width": 130.28125,
+      "height": 64
+    },
+    {
+      "label": "Navigation",
+      "x": 178.28125,
+      "y": 0,
+      "width": 253.390625,
+      "height": 64
+    },
+    {
+      "label": "System status",
+      "x": 963.59375,
+      "y": 22,
+      "width": 117.6875,
+      "height": 20
+    },
+    {
+      "label": "Clock",
+      "x": 1093.28125,
+      "y": 22,
+      "width": 58.71875,
+      "height": 20
+    },
+    {
+      "label": "Signed-in account",
+      "x": 1164,
+      "y": 22,
+      "width": 160,
+      "height": 20
+    },
+    {
+      "label": "Theme toggle",
+      "x": 1336,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Sign out",
+      "x": 1376,
+      "y": 12,
+      "width": 40,
+      "height": 40
+    },
+    {
+      "label": "Live camera view",
+      "x": 24,
+      "y": 85,
+      "width": 1392,
+      "height": 532
+    },
+    {
+      "label": "Live indicator",
+      "x": 1163.203125,
+      "y": 97,
+      "width": 240.796875,
+      "height": 28
+    },
+    {
+      "label": "Current passage",
+      "x": 40,
+      "y": 101,
+      "width": 384,
+      "height": 193
+    },
+    {
+      "label": "Daily summary",
+      "x": 24,
+      "y": 641,
+      "width": 1392,
+      "height": 138
+    },
+    {
+      "label": "Recent passages",
+      "x": 24,
+      "y": 803,
+      "width": 1392,
+      "height": 212
+    }
+  ]
+}
