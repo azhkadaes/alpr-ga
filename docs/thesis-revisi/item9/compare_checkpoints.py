@@ -29,8 +29,19 @@ def main() -> None:
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
 
+    # Fail early with a readable message instead of a traceback after loading nothing.
+    if not args.runs.is_dir():
+        raise SystemExit(f"--runs folder not found: {args.runs}")
+    if not args.data.is_file():
+        raise SystemExit(f"Dataset file not found: {args.data} (pass --data with the path to data.yaml)")
+    found = sorted(args.runs.rglob("*.pt"))
+    if not found:
+        raise SystemExit(f"No .pt files under {args.runs}")
+    print(f"Found {len(found)} .pt files under {args.runs}")
+
     rows, skipped = [], []
-    for weights in sorted(args.runs.rglob("*.pt")):
+    for weights in found:
+        print(f"Scoring {weights.relative_to(args.runs)}")
         model = YOLO(str(weights))
         if [model.names[i] for i in sorted(model.names)] != CLASSES:
             skipped.append(f"{weights.relative_to(args.runs)} ({len(model.names)} classes)")
@@ -42,6 +53,9 @@ def main() -> None:
         rows.append({"checkpoint": weights.relative_to(args.runs).as_posix(), "precision": p, "recall": r,
                      "f1": 2 * p * r / (p + r) if p + r else 0.0,
                      "map50": float(box.map50), "map50_95": float(box.map)})
+
+    if not rows:
+        raise SystemExit(f"No four-class checkpoint found. Skipped: {', '.join(skipped)}")
 
     # Highest mAP@50 first; mAP@50-95 settles a tie (Chapter 3 selection rule).
     rows.sort(key=lambda row: (-row["map50"], -row["map50_95"]))
