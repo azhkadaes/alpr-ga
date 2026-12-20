@@ -27,6 +27,8 @@ def main() -> None:
     parser.add_argument("--runs", type=Path, required=True)
     parser.add_argument("--data", type=Path, default=ROOT / "data" / "dataset_archive" / "data.yaml")
     parser.add_argument("--device", default=None)
+    # Each run's best.pt is the checkpoint compared in the thesis; last.pt only resumes training.
+    parser.add_argument("--all", action="store_true", help="also score every last.pt")
     args = parser.parse_args()
 
     # Fail early with a readable message instead of a traceback after loading nothing.
@@ -34,7 +36,7 @@ def main() -> None:
         raise SystemExit(f"--runs folder not found: {args.runs}")
     if not args.data.is_file():
         raise SystemExit(f"Dataset file not found: {args.data} (pass --data with the path to data.yaml)")
-    found = sorted(args.runs.rglob("*.pt"))
+    found = sorted(args.runs.rglob("*.pt" if args.all else "best.pt"))
     if not found:
         raise SystemExit(f"No .pt files under {args.runs}")
     print(f"Found {len(found)} .pt files under {args.runs}")
