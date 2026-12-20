@@ -41,6 +41,17 @@ function MonitorPage() {
   const earlierFailures = recognitionFailures
     .filter((failure) => !recentPassages.some((passage) => passage.id === failure.id))
     .slice(0, 3);
+  const averageLatency = stats?.averagePassageLatencyMs;
+  const dailyMetrics = [
+    { label: "Total perlintasan", value: stats?.passages, color: "text-foreground" },
+    { label: "Akses ditolak", value: stats?.rejected, color: "text-danger" },
+    { label: "Akses diterima", value: stats?.accepted, color: "text-success" },
+    {
+      label: "Rata-rata latensi perlintasan",
+      value: averageLatency == null ? averageLatency : `${averageLatency} ms`,
+      color: "text-success",
+    },
+  ];
 
   return (
     <AppShell>
@@ -56,19 +67,36 @@ function MonitorPage() {
             />
           </div>
 
+          <section aria-labelledby="daily-summary" className="mt-6">
+            <h2
+              id="daily-summary"
+              className="mb-3 font-display text-2xl font-semibold tracking-tight"
+            >
+              Ringkasan hari ini
+            </h2>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {dailyMetrics.map(({ label, value, color }) => (
+                <div
+                  key={label}
+                  className="flex flex-col justify-between gap-2 rounded-lg border bg-card p-3 sm:p-4"
+                >
+                  <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+                  {value == null ? (
+                    <dd className="text-sm text-muted-foreground">
+                      {value === null ? "Belum ada" : "Tidak tersedia"}
+                    </dd>
+                  ) : (
+                    <dd className={`tabular text-2xl font-semibold ${color}`}>{value}</dd>
+                  )}
+                </div>
+              ))}
+            </dl>
+          </section>
+
           <section aria-label="Perlintasan terbaru" className="mt-6">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-              <h2 className="font-display text-2xl">Perlintasan terbaru</h2>
-              {stats && (
-                <p className="tabular text-sm text-muted-foreground">
-                  Hari ini {stats.passages} perlintasan · {stats.rejected} ditolak · rata-rata
-                  latensi{" "}
-                  {stats.averagePassageLatencyMs === null
-                    ? "belum ada"
-                    : `${stats.averagePassageLatencyMs} ms`}
-                </p>
-              )}
-            </div>
+            <h2 className="mb-3 font-display text-2xl font-semibold tracking-tight">
+              Perlintasan terbaru
+            </h2>
             {recentPassages.length ? (
               <RecentPassages passages={recentPassages} onOpen={setDetail} />
             ) : (

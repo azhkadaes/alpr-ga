@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Linimasa Perlintasan pada Rekaman Uji Gerbang</title>
+  <desc id="desc">Pada perlintasan pertama, kendaraan B 1639 TAD terlihat pada detik 0,000, melintasi garis pada 3,233, dan ditolak pada detik ekuivalen 3,566. Pada perlintasan kedua, kendaraan terlihat pada 8,833, melintasi garis pada 12,600, dan ditolak pada detik ekuivalen 12,799. Waktu dari garis pendekatan ke keputusan API adalah 332,445 dan 199,119 milidetik. Masuk zona tangkap tidak diukur.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #142a3b; }
+      .title { font-size: 47px; font-weight: 700; }
+      .subtitle { font-size: 23px; fill: #435c6c; }
+      .heading { font-size: 25px; font-weight: 700; }
+      .label { font-size: 21px; font-weight: 700; }
+      .value { font-size: 26px; font-weight: 700; }
+      .detail { font-size: 19px; fill: #435c6c; }
+      .footnote { font-size: 18px; fill: #435c6c; }
+      .ticks { font-size: 18px; text-anchor: middle; fill: #435c6c; font-variant-numeric: tabular-nums; }
+      .decision-label { fill: #922d29; }
+      .clock { font-variant-numeric: tabular-nums; }
+    </style>
+    <pattern id="pause" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="10" height="10" fill="#f0f3f5"/>
+      <path d="M0 0V10" stroke="#dde5ea" stroke-width="3"/>
+    </pattern>
+    <g id="appearance">
+      <circle r="9" fill="#246783" stroke="#fff" stroke-width="2"/>
+    </g>
+    <g id="crossing">
+      <path d="M0-11 11 0 0 11-11 0Z" fill="#ffd650" stroke="#654b0a" stroke-width="2"/>
+    </g>
+    <g id="decision">
+      <rect x="-8" y="-8" width="16" height="16" rx="2" fill="#a93430" stroke="#fff" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <rect width="1600" height="900" fill="#fff"/>
+  <text class="title" x="64" y="78">Linimasa Perlintasan pada Rekaman Uji Gerbang</text>
+  <text class="subtitle" x="66" y="118">B 1639 TAD · Pemutaran ulang 14 Desember 2026 · Gerbang OIKN ALPR</text>
+
+  <rect x="64" y="153" width="1472" height="464" rx="18" fill="#f8fafb" stroke="#d8e4eb"/>
+  <g class="detail">
+    <use href="#appearance" x="89" y="193"/>
+    <text x="109" y="199">Kendaraan terlihat</text>
+    <use href="#crossing" x="315" y="193"/>
+    <text x="336" y="199">Melintasi garis pendekatan</text>
+    <use href="#decision" x="622" y="193"/>
+    <text x="641" y="199">Keputusan API</text>
+  </g>
+
+  <rect x="665" y="229" width="198" height="318" fill="url(#pause)"/>
+  <path d="M280 253V547M412 253V547M544 253V547M676 253V547M808 253V547M940 253V547M1072 253V547M1204 253V547M1336 253V547M1468 253V547"
+        fill="none" stroke="#dae4ea" stroke-width="1.5"/>
+  <text class="footnote" x="764" y="251" text-anchor="middle">Jeda hitam</text>
+  <path d="M280 547H1468M280 547v7m132-7v7m132-7v7m132-7v7m132-7v7m132-7v7m132-7v7m132-7v7m132-7v7m132-7v7"
+        fill="none" stroke="#78909e" stroke-width="1.6"/>
+  <g class="ticks">
+    <text x="280" y="577">0</text>
+    <text x="412" y="577">2</text>
+    <text x="544" y="577">4</text>
+    <text x="676" y="577">6</text>
+    <text x="808" y="577">8</text>
+    <text x="940" y="577">10</text>
+    <text x="1072" y="577">12</text>
+    <text x="1204" y="577">14</text>
+    <text x="1336" y="577">16</text>
+    <text x="1468" y="577">18</text>
+  </g>
+  <text class="detail" x="1468" y="603" text-anchor="end">Detik dari awal rekaman</text>
+
+  <g id="passage-1">
+    <text class="label" x="88" y="330">Perlintasan 1</text>
+    <path d="M280 323H493.4" stroke="#246783" stroke-width="6" stroke-linecap="round"/>
+    <path d="M493.4 323H515.341348" stroke="#a93430" stroke-width="6"/>
+    <g id="visible-1" transform="translate(280 323)"><use href="#appearance"/></g>
+    <g id="crossing-1" transform="translate(493.4 323)"><use href="#crossing"/></g>
+    <g id="decision-1" transform="translate(515.341348 323)"><use href="#decision"/></g>
+    <text class="label" x="280" y="300" text-anchor="middle">0,000 s</text>
+    <text class="label" x="493.4" y="300" text-anchor="middle">3,233 s</text>
+    <path d="M515.341348 334V347" stroke="#a93430" stroke-width="2"/>
+    <text class="label decision-label" x="525" y="374">3,566 s · Ditolak</text>
+  </g>
+
+  <g id="passage-2">
+    <text class="label" x="88" y="469">Perlintasan 2</text>
+    <path d="M863 462H1111.6" stroke="#246783" stroke-width="6" stroke-linecap="round"/>
+    <path d="M1111.6 462H1124.741854" stroke="#a93430" stroke-width="6"/>
+    <g id="visible-2" transform="translate(863 462)"><use href="#appearance"/></g>
+    <g id="crossing-2" transform="translate(1111.6 462)"><use href="#crossing"/></g>
+    <g id="decision-2" transform="translate(1124.741854 462)"><use href="#decision"/></g>
+    <text class="label" x="863" y="438" text-anchor="middle">8,833 s</text>
+    <text class="label" x="1111.6" y="438" text-anchor="middle">12,600 s</text>
+    <path d="M1124.741854 473V485" stroke="#a93430" stroke-width="2"/>
+    <text class="label decision-label" x="1134" y="512">12,799 s · Ditolak</text>
+  </g>
+
+  <text class="heading" x="65" y="653">Durasi dari garis pendekatan ke keputusan API</text>
+  <g>
+    <text class="detail" x="65" y="692">Perlintasan 1</text>
+    <rect x="205" y="676" width="420" height="19" rx="5" fill="#edf1f4"/>
+    <rect id="latency-1" x="205" y="676" width="398.934" height="19" rx="5" fill="#a93430"/>
+    <text class="value" x="650" y="695">332,445 ms</text>
+    <text class="detail clock" x="926" y="692">Keputusan API pukul 01:20:00.588371 WITA</text>
+  </g>
+  <g>
+    <text class="detail" x="65" y="741">Perlintasan 2</text>
+    <rect x="205" y="725" width="420" height="19" rx="5" fill="#edf1f4"/>
+    <rect id="latency-2" x="205" y="725" width="238.9428" height="19" rx="5" fill="#a93430"/>
+    <text class="value" x="650" y="744">199,119 ms</text>
+    <text class="detail clock" x="926" y="741">Keputusan API pukul 01:20:09.818677 WITA</text>
+  </g>
+
+  <path d="M64 778H1536" stroke="#d6e3ea"/>
+  <text class="footnote" x="65" y="808">Saat kendaraan masuk zona tangkap tidak diukur secara terpisah.</text>
+  <text class="footnote" x="65" y="837">Detik keputusan pada linimasa = detik melintasi garis + durasi hingga keputusan API.</text>
+  <text class="footnote" x="65" y="866">Kedua akses ditolak karena entri whitelist berstatus nonaktif.</text>
+</svg>

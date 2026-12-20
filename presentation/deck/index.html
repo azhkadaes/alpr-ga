@@ -10,7 +10,7 @@
 
 <nav class="toolbar" aria-label="Deck controls">
   <button type="button" id="prev" aria-label="Previous slide">←</button>
-  <span id="counter">1 / 17</span>
+  <span id="counter">1 / 18</span>
   <button type="button" id="next" aria-label="Next slide">→</button>
   <span class="sep"></span>
   <a href="sidang-deck.pdf" download>Download PDF</a>
@@ -85,12 +85,12 @@
     <div class="rq-row">
       <div class="card"><p class="label sm">RQ1 · Model</p><p>How well does the YOLOv11- and OCR-based ALPR model detect and recognize vehicle license plates, as measured by <em>precision, recall, F1 score, mAP and character error rate (CER)</em>?</p></div>
       <span class="arrow">→</span>
-      <div class="card"><p class="label sm">Objective 1</p><p>To evaluate how well the model detects and recognizes license plates using precision, recall, F1, mAP and CER.</p><span class="tag">Answered on slides 7–9</span></div>
+      <div class="card"><p class="label sm">Objective 1</p><p>To evaluate how well the model detects and recognizes license plates using precision, recall, F1, mAP and CER.</p><span class="tag">Answered on slides 8–10</span></div>
     </div>
     <div class="rq-row">
       <div class="card"><p class="label sm">RQ2 · System</p><p>How well does the ALPR system support vehicle access automation at the Nusantara Capital City Authority, as measured by <em>access decision accuracy and system response time</em> in milliseconds?</p></div>
       <span class="arrow">→</span>
-      <div class="card"><p class="label sm">Objective 2</p><p>To evaluate how well the system supports access automation using decision accuracy and response time.</p><span class="tag">Answered on slides 10–14</span></div>
+      <div class="card"><p class="label sm">Objective 2</p><p>To evaluate how well the system supports access automation using decision accuracy and response time.</p><span class="tag">Answered on slides 11–15</span></div>
     </div>
   </div>
   <footer></footer>
@@ -130,8 +130,19 @@
   <footer></footer>
 </section>
 
-<!-- 06 METHODOLOGY -->
-<section class="slide method" data-n="6">
+<!-- 06 PROTOTYPE CONCEPT -->
+<section class="slide prototype-concept" data-n="6">
+  <p class="label">Prototype concept</p>
+  <h2>Camera-based <em>vehicle access verification</em></h2>
+  <figure class="concept-visual">
+    <img src="img/prototype-concept-wide.png" alt="Conceptual flow: camera input, YOLOv11 and PaddleOCR recognition, whitelist verification, then accepted with a gate command or rejected without a gate command. Both outcomes appear on the monitor page and access log.">
+    <figcaption><strong>Prototype boundary:</strong> a simulated gate controller stands in for the physical gate during bench tests and UAT.</figcaption>
+  </figure>
+  <footer></footer>
+</section>
+
+<!-- 07 METHODOLOGY -->
+<section class="slide method" data-n="7">
   <div class="method-left">
     <p class="label">Methodology</p>
     <h2>Prototype development stages</h2>
@@ -223,7 +234,7 @@
 </section>
 
 <!-- 07 DATA & TRAINING -->
-<section class="slide" data-n="7">
+<section class="slide" data-n="8">
   <span class="block-chip">RQ1 · Model</span>
   <p class="label">Data &amp; training</p>
   <h2>19,784 labelled images, <em>104 epochs</em> of YOLOv11m</h2>
@@ -258,7 +269,7 @@
 </section>
 
 <!-- 08 DETECTION -->
-<section class="slide" data-n="8">
+<section class="slide" data-n="9">
   <span class="block-chip">RQ1 · Model</span>
   <p class="label">Model evaluation · vehicle detection</p>
   <h2>YOLOv11m meets <em>every model target</em></h2>
@@ -285,7 +296,7 @@
 </section>
 
 <!-- 09 OCR -->
-<section class="slide" data-n="9">
+<section class="slide" data-n="10">
   <span class="block-chip">RQ1 · Model</span>
   <p class="label">Model evaluation · plate reading</p>
   <h2>Every character read <em>correctly</em></h2>
@@ -308,7 +319,7 @@
 </section>
 
 <!-- 10 DEMO -->
-<section class="slide demo" data-n="10">
+<section class="slide demo" data-n="11">
   <span class="block-chip">RQ2 · System</span>
   <div class="demo-head"><p class="label">Demo</p><p class="caption-bar">Test clip → monitor page decision → simulated gate command</p></div>
   <div class="video-frame">
@@ -319,7 +330,7 @@
 </section>
 
 <!-- 11 BUILT SYSTEM -->
-<section class="slide" data-n="11">
+<section class="slide" data-n="12">
   <span class="block-chip">RQ2 · System</span>
   <p class="label">Implementation</p>
   <h2>The built system</h2>
@@ -340,7 +351,7 @@
 </section>
 
 <!-- 12 SCORED RUNS -->
-<section class="slide" data-n="12">
+<section class="slide" data-n="13">
   <span class="block-chip">RQ2 · System</span>
   <p class="label">System evaluation · scored bench runs</p>
   <h2>Every crossing decided correctly, <em>well under 2 seconds</em></h2>
@@ -369,7 +380,7 @@
 </section>
 
 <!-- 13 INSIDE ONE PASSAGE -->
-<section class="slide" data-n="13">
+<section class="slide" data-n="14">
   <span class="block-chip">RQ2 · System</span>
   <p class="label">System behaviour</p>
   <h2>Inside one passage, and <em>when reading fails</em></h2>
@@ -401,7 +412,7 @@
 </section>
 
 <!-- 14 UAT & HANDOVER -->
-<section class="slide" data-n="14">
+<section class="slide" data-n="15">
   <span class="block-chip">RQ2 · System</span>
   <p class="label">User acceptance testing &amp; handover</p>
   <h2>Accepted against the <em>UAT criteria</em></h2>
@@ -434,7 +445,7 @@
 </section>
 
 <!-- 15 CONCLUSIONS -->
-<section class="slide" data-n="15">
+<section class="slide" data-n="16">
   <p class="label">Conclusions</p>
   <h2>Both research questions answered</h2>
   <div class="rq-rows mt-l">
@@ -454,7 +465,7 @@
 </section>
 
 <!-- 16 RECOMMENDATIONS -->
-<section class="slide" data-n="16">
+<section class="slide" data-n="17">
   <p class="label">Recommendations</p>
   <h2>Next steps toward <em>a real gate</em></h2>
   <div class="grid g-3 mt-l rec">
@@ -475,7 +486,7 @@
 </section>
 
 <!-- 17 THANK YOU -->
-<section class="slide closing" data-n="17">
+<section class="slide closing" data-n="18">
   <div class="closing-text">
     <p class="label">Final Thesis Defense 2026</p>
     <h2 class="xl">Thank you</h2>
