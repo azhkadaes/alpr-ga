@@ -11,8 +11,10 @@ into the chat, or commit both files, so that Table E.2 can list all 17 checkpoin
 
 import argparse
 import csv
+import tempfile
 from pathlib import Path
 
+import yaml
 from ultralytics import YOLO
 
 HERE = Path(__file__).resolve().parent
@@ -20,6 +22,35 @@ ROOT = HERE.parents[2]
 # The thesis compared only checkpoints whose class map matches the vehicle detector;
 # the two eight-class checkpoints cannot be scored against four-class labels.
 CLASSES = ["mobil", "motor", "truk", "bis"]
+
+
+def find_split(root: Path, value: str) -> Path | None:
+    """Find a split's image folder under the dataset root, whatever layout data.yaml was written for."""
+    rel = Path(value)
+    # As written, with leading ../ removed, then only its last two parts (e.g. valid/images).
+    candidates = [root / rel, root / Path(*[p for p in rel.parts if p != ".."]), root / Path(*rel.parts[-2:])]
+    return next((c.resolve() for c in candidates if c.is_dir()), None)
+
+
+def fixed_data_yaml(data: Path) -> Path:
+    """Write a copy of data.yaml whose split paths are absolute folders that exist on this machine."""
+    spec = yaml.safe_load(data.read_text(encoding="utf-8"))
+    root = data.parent
+    for split in ("train", "val", "test"):
+        if split not in spec:
+            continue
+        found = find_split(root, str(spec[split]))
+        if found is None and split != "train":
+            raise SystemExit(f"{split} images not found under {root} (data.yaml says {spec[split]!r})")
+        if found is not None:
+            spec[split] = str(found)
+            print(f"{split}: {found}")
+    if "test" not in spec:
+        raise SystemExit(f"{data} has no test split")
+    spec["path"] = str(root.resolve())
+    out = Path(tempfile.gettempdir()) / "compare_checkpoints_data.yaml"
+    out.write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+    return out
 
 
 def main() -> None:
@@ -36,6 +67,7 @@ def main() -> None:
         raise SystemExit(f"--runs folder not found: {args.runs}")
     if not args.data.is_file():
         raise SystemExit(f"Dataset file not found: {args.data} (pass --data with the path to data.yaml)")
+    data = fixed_data_yaml(args.data)
     found = sorted(args.runs.rglob("*.pt" if args.all else "best.pt"))
     if not found:
         raise SystemExit(f"No .pt files under {args.runs}")
@@ -49,7 +81,7 @@ def main() -> None:
             skipped.append(f"{weights.relative_to(args.runs)} ({len(model.names)} classes)")
             continue
         # Same settings for every checkpoint (image size 640, default thresholds), as in Chapter 3.
-        box = model.val(data=str(args.data.resolve()), split="test", imgsz=640, device=args.device,
+        box = model.val(data=str(data), split="test", imgsz=640, device=args.device,
                         verbose=False, plots=False).box
         p, r = float(box.mp), float(box.mr)
         rows.append({"checkpoint": weights.relative_to(args.runs).as_posix(), "precision": p, "recall": r,
