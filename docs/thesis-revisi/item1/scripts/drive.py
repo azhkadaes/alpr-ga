@@ -54,16 +54,20 @@ def jpeg(name):
 
 
 def live_frame():
-    """The B 1020 ZFN frame of the scored test clip, drawn on by the worker's own annotate()."""
+    """The second passage of the phone test clip (B 1639 TAD, clip-2 at 3.8 s), drawn on by the worker's own annotate().
+
+    The approach line is the calibration in WINDOWS_RUNBOOK.md for this clip. No detector runs here, so the car's
+    box was measured by hand on the frame.
+    """
     import cv2
     import numpy as np
     from app.schemas.requests import CrossingConfig
     from app.worker.annotate import annotate
-    image = cv2.imdecode(np.frombuffer(jpeg("frame-B1020ZFN.jpg"), np.uint8), cv2.IMREAD_COLOR)
-    crossing = CrossingConfig(line=((0.30, 0.42), (0.95, 0.42)), direction="negative_to_positive")
-    tracks = [SimpleNamespace(id=12, missed=False, emitted=True, bbox=(474, 158, 636, 345), class_name="mobil", confidence=.80),
-              SimpleNamespace(id=14, missed=False, emitted=False, bbox=(412, 322, 500, 535), class_name="motor", confidence=.71)]
-    readings = {12: {"plate": "B 1020 ZFN"}}
+    frame = REPO / "docs/thesis-revisi/item10/frames/phone-passage-2.jpg"
+    image = cv2.imdecode(np.frombuffer(frame.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    crossing = CrossingConfig(line=((0.20, 0.57), (0.90, 0.57)), direction="negative_to_positive")
+    tracks = [SimpleNamespace(id=9, missed=False, emitted=True, bbox=(318, 122, 825, 550), class_name="mobil", confidence=.89)]
+    readings = {9: {"plate": "B 1639 TAD"}}
     ok, data = cv2.imencode(".jpg", annotate(image, crossing, tracks, readings), [cv2.IMWRITE_JPEG_QUALITY, 90])
     return data.tobytes()
 
