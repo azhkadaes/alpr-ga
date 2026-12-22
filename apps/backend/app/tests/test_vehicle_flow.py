@@ -194,3 +194,18 @@ def test_vehicles_queued_in_one_lane_each_cross_with_their_own_plate_in_order(ga
 def test_an_unreadable_vehicle_does_not_take_the_plate_of_the_one_behind_it():
     passages = queue([None, "KT 1234 US"])
     assert [(p.winner and p.winner.key, p.issue) for p in passages] == [(None, "PLATE_UNREADABLE"), ("KT1234US", None)]
+
+
+def test_plates_are_read_only_for_vehicles_still_approaching_the_line():
+    # A vehicle beyond the line can no longer cross it in the entry direction; reading its plate
+    # costs the frame time a busy scene needs for the vehicles that still can.
+    flow = VehicleFlow(((.5, 0), (.5, 1)))
+    start = datetime.now(timezone.utc)
+    read = []
+
+    def record(detections):
+        read.extend(detection.bbox for detection in detections)
+        return [plate_observation("KT 1234 US") for _ in detections]
+
+    flow.process_frame(start, (100, 100), [vehicle(30, 25), vehicle(80, 75)], record)
+    assert read == [vehicle(30, 25).bbox]

@@ -157,8 +157,19 @@ class VehicleFlow:
         """Return finalized crossings; read_plates reads the plates in the boxes of the tracks due a reading."""
         outcomes = []
         matches = [(track, detection) for track, detection in self._assign(timestamp, detections) if not track.emitted]
+        exit_sign = -1 if self.direction == "positive_to_negative" else 1
+
+        def beyond_line(track, detection):
+            # Judged by where the vehicle was before this frame, so the frame it crosses in is still read.
+            side = track.previous_side if track.previous_side is not None else self._side(detection.bbox, frame_size)
+            return exit_sign * side >= self.line_margin
+
+        # A vehicle already beyond the line can no longer cross it in the entry direction. On a busy road
+        # its plate reading took the frame time the approaching vehicles needed: the worker fell to about
+        # four frames a second, and a car reached the line before a second reading confirmed its plate.
         due = [(track, detection) for track, detection in matches
-               if track.last_ocr is None or timestamp - track.last_ocr >= self.ocr_interval]
+               if (track.last_ocr is None or timestamp - track.last_ocr >= self.ocr_interval)
+               and not beyond_line(track, detection)]
         # All plates of a frame are read together: one plate detector call per frame costs less than one per vehicle.
         readings = dict(zip((track.id for track, _ in due),
                             read_plates([detection for _, detection in due]) if due else []))
