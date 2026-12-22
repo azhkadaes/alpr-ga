@@ -48,6 +48,19 @@ readiness, and frontend startup run in that order. `BACKEND_PORT` and
 `FRONTEND_PORT` change host ports when needed; update `ALLOWED_ORIGINS` to match.
 The production Node server proxies `/api/` to the backend internally, including
 session cookies and authenticated snapshots. The database is not host-published.
+
+Afterwards, start Docker Desktop and the stack with the script below. Add
+`-Build` after pulling code changes:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-docker.ps1
+```
+
+Docker Desktop can fail to start with "An unexpected error occurred" when Windows
+refuses to delete the Unix socket files Docker left behind (`dockerInference` or
+`engine.sock`: "The file cannot be accessed by the system"). The script first
+deletes those leftover sockets through WSL, which can still remove them. It needs
+a WSL distribution besides `docker-desktop`.
 Named volumes retain MySQL data and snapshots across ordinary restarts. Back up
 both before any real upgrade. Removing volumes destroys their data.
 
