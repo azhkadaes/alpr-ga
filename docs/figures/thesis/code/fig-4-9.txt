@@ -1,0 +1,31 @@
+== training/train.py (lines 20–29, 43, 46, 59–68)
+     | # One dictionary holds the whole recipe, so a run is reproducible from this file.
+  20 | RECIPE = {
+  21 |     "imgsz": 640,
+  22 |     "batch": 6,  # lower with --batch on a smaller GPU
+  23 |     "epochs": 104,
+  24 |     "patience": 30,  # stop after 30 epochs without improvement
+  25 |     "seed": 42,  # fixed seed for repeatable runs
+  26 |     "optimizer": "auto",  # Ultralytics chooses the optimizer
+  27 |     "lr0": 0.001,  # initial learning rate
+  28 |     "workers": 4,
+  29 |     # Augmentation for fixed CCTV views: colour and mild geometry changes, never upside down.
+   ⋮ | # ...
+  43 | }
+   ⋮ | # ...
+  46 | def main() -> None:
+   ⋮ |     # ...
+     |     # Start from the COCO-pretrained YOLO11m weights (transfer learning).
+  59 |     model = YOLO(args.model)
+  60 |     model.train(
+     |         # Recipe first; the command-line epochs and batch size override it.
+  61 |         **{**RECIPE, "epochs": args.epochs, "batch": args.batch},
+  62 |         data=str(args.data.resolve()),
+  63 |         fraction=args.fraction,
+  64 |         device=args.device,
+     |         # Each run is saved in runs/<name>/ with args.yaml, results.csv and its weights.
+  65 |         project=str(ROOT / "runs"),
+  66 |         name=args.name,
+  67 |     )
+     |     # Print the checkpoint to deploy: best.pt, the epoch with the best validation fitness.
+  68 |     print(Path(model.trainer.save_dir) / "weights" / "best.pt")

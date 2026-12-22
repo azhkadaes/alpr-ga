@@ -1,0 +1,31 @@
+== apps/backend/app/worker/adapters.py (lines 90–92, 96–98, 108–109, 116–117, 131–141)
+  90 | class YoloPaddleAdapter:
+  91 |     """YOLOv11 vehicle/plate models plus PaddleOCR 3.x. No implicit weight downloads."""
+  92 |     def __init__(self, settings: WorkerSettings):
+   ⋮ |         # ...
+     |         # Refuse to start without both weight files: no implicit download of other models.
+  96 |         for path in (vehicle_weights, plate_weights):
+  97 |             if not path or not Path(path).is_file():
+  98 |                 raise InferenceSetupError("MODELS_MISSING")
+   ⋮ |         # ...
+     |         # Both frameworks must see the CUDA GPU, and a tiny tensor proves it executes work.
+ 108 |         if not torch.cuda.is_available() or not paddle.is_compiled_with_cuda():
+ 109 |             raise InferenceSetupError("GPU_UNAVAILABLE")
+   ⋮ |         # ...
+     |         # Load the fine-tuned vehicle detector and the pretrained plate detector.
+ 116 |         self.vehicle = YOLO(vehicle_weights)
+ 117 |         self.plate = YOLO(plate_weights)
+   ⋮ |         # ...
+     |         # PaddleOCR loads its local PP-OCRv5 detection and recognition models only.
+ 131 |         if not all(path and Path(path).is_dir() for path in (ocr_det_dir, ocr_rec_dir)):
+ 132 |             raise InferenceSetupError("OCR_MODELS_MISSING")
+ 133 |         try:
+ 134 |             self.ocr = PaddleOCR(device="gpu:0", text_detection_model_dir=str(ocr_det_dir),
+ 135 |                                 text_recognition_model_dir=str(ocr_rec_dir),
+ 136 |                                 text_detection_model_name=settings.paddle_det_model_name,
+ 137 |                                 text_recognition_model_name=settings.paddle_rec_model_name,
+     |                                 # Plates are cropped upright, so the document orientation and unwarping stages are off.
+ 138 |                                 use_doc_orientation_classify=False,
+ 139 |                                 use_doc_unwarping=False, use_textline_orientation=False)
+ 140 |         except Exception as exc:
+ 141 |             raise InferenceSetupError("OCR_INITIALIZATION_FAILED") from exc

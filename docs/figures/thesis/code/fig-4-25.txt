@@ -1,0 +1,40 @@
+== apps/backend/app/services/access_decision.py (lines 36, 38–45)
+  36 | def decide_access(entry: WhitelistEntry | None):
+   ⋮ |     # ...
+     |     # Branch 2 / 4: no active row for this plate key (never registered, or soft-deleted) -> rejected.
+  38 |     if entry is None:
+  39 |         reason = "PLATE_NOT_REGISTERED"
+     |     # Branch 3: the plate is registered but its entry is switched off -> rejected.
+  40 |     elif not entry.status:
+  41 |         reason = "ENTRY_DISABLED"
+     |     # Branch 1: registered and active -> the only path that yields "Diterima".
+  42 |     else:
+  43 |         reason = "WHITELIST_MATCH"
+  44 |     return {"decision": "Diterima" if reason == "WHITELIST_MATCH" else "Ditolak",
+  45 |             "reason": reason, "owner_name": entry.nama_pemilik if entry else None}
+
+== apps/backend/app/services/passages.py (lines 55, 75–76, 79–86, 88–91)
+  55 | def record_confirmed_plate(db, device, passage_id, payload):
+   ⋮ |     # ...
+  75 |     passage.confidence_threshold = settings.ocr_confidence_threshold
+  76 |     passage.decided_at = utcnow()
+   ⋮ |     # ...
+     |     # Branch 5: check 2, OCR confidence. Strict "<", so exactly 0.70 is still decided.
+     |     # The whitelist is never queried and no gate command can be created.
+  79 |     if payload.confidence_ocr < settings.ocr_confidence_threshold:
+  80 |         passage.status, passage.failure_type = "failed", "LOW_CONFIDENCE"
+  81 |     else:
+     |         # Check 3, whitelist lookup: soft-deleted rows (deleted_at set) are excluded here (branch 4).
+  82 |         entry = db.scalar(select(Whitelist).where(Whitelist.plate_key == passage.plate_key,
+  83 |                                                   Whitelist.deleted_at.is_(None)).with_for_update())
+     |         # Check 4, entry status: decide_access() returns decision, reason and owner name.
+  84 |         for name, value in decide_access(entry).items():
+  85 |             setattr(passage, name, value)
+  86 |         passage.status = "decided"
+   ⋮ |         # ...
+     |         # Check 5, command age: accepted AND crossed within gate_command_ttl_seconds (10 s) -> branch 1.
+     |         # An accepted but older crossing stays "Diterima" with no gate command (branch 7).
+  88 |         age = (passage.decided_at - passage.crossed_at).total_seconds()
+  89 |         if passage.decision == "Diterima" and 0 <= age <= settings.gate_command_ttl_seconds:
+  90 |             db.add(GateCommand(id=str(uuid4()), passage_id=passage.id, gate_id=device.gate_id,
+  91 |                                expires_at=utcnow() + timedelta(seconds=settings.gate_command_ttl_seconds)))

@@ -1,0 +1,33 @@
+== apps/backend/app/worker/vehicle_flow.py (lines 100, 104–108, 165–183)
+     |     # Signed distance of the box centre from the approach line, in normalised coordinates.
+ 100 |     def _side(self, bbox, frame_size):
+   ⋮ |         # ...
+ 104 |         center_x = (bbox[0] + bbox[2]) / (2 * width)
+ 105 |         center_y = (bbox[1] + bbox[3]) / (2 * height)
+ 106 |         (x1, y1), (x2, y2) = self.line
+     |         # 2-D cross product: its sign tells which side of the line the centre is on.
+ 107 |         return ((x2 - x1) * (center_y - y1) -
+ 108 |                 (y2 - y1) * (center_x - x1)) / self.line_length
+   ⋮ |         # ...
+ 165 |         for track, detection in matches:
+ 166 |             side = self._side(detection.bbox, frame_size)
+ 167 |             previous = track.previous_side
+ 168 |             previous_center = track.previous_center
+ 169 |             center = ((detection.bbox[0] + detection.bbox[2]) / (2 * frame_size[0]),
+ 170 |                       (detection.bbox[1] + detection.bbox[3]) / (2 * frame_size[1]))
+     |             # Ignore jitter within the line margin; remember the last clear side.
+ 171 |             if abs(side) >= self.line_margin:
+ 172 |                 track.previous_side = side
+ 173 |                 track.previous_center = center
+     |             # A crossing: a confirmed track (2+ hits) changes side in the configured direction.
+ 174 |             should_cross = (track.hits >= self.min_hits and previous is not None and
+ 175 |                             abs(side) >= self.line_margin and
+ 176 |                             ((previous > 0 > side and self.direction == "positive_to_negative") or
+ 177 |                              (previous < 0 < side and self.direction == "negative_to_positive")))
+     |             # Interpolate where the centre path meets the line; it must fall on the drawn segment.
+ 178 |             if should_cross and previous_center:
+ 179 |                 ratio = previous / (previous - side)
+ 180 |                 point = tuple(a + ratio * (b - a) for a, b in zip(previous_center, center))
+ 181 |                 (x1, y1), (x2, y2) = self.line
+ 182 |                 projection = ((point[0] - x1) * (x2 - x1) + (point[1] - y1) * (y2 - y1)) / self.line_length**2
+ 183 |                 should_cross = 0 <= projection <= 1

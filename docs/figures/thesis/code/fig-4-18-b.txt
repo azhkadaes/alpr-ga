@@ -1,0 +1,30 @@
+== apps/backend/app/api/v1/routes/access_log.py (lines 23–29, 33–48)
+     | # FastAPI dependency: each query parameter becomes one optional filter.
+  23 | class AccessLogFilters:
+  24 |     def __init__(self, q: str | None = Query(None, description="Part of the confirmed plate or the owner's name"),
+  25 |                  access_decision: Literal["Diterima", "Ditolak", "none"] | None = Query(
+  26 |                      None, description="`none` lists the recognition failures, which need manual handling"),
+  27 |                  date_from: date | None = None, date_to: date | None = None,
+  28 |                  sort: Literal["crossed_at", "confirmed_plate", "confidence_ocr", "passage_latency_ms"] = "crossed_at",
+  29 |                  order: Literal["asc", "desc"] = "desc"):
+   ⋮ |         # ...
+  33 |         stmt = (select(Passage, GateCommand.status).outerjoin(GateCommand, GateCommand.passage_id == Passage.id)
+  34 |                 .where(Passage.status != "processing"))
+     |         # Free text matches the plate as shown, its space-less key, or the owner's name.
+  35 |         if q:
+  36 |             stmt = stmt.where(or_(Passage.plate.contains(q, autoescape=True),
+  37 |                                   Passage.plate_key.contains(plate_key(q), autoescape=True),
+  38 |                                   Passage.owner_name.contains(q, autoescape=True)))
+     |         # 'none' lists recognition failures (no access decision); otherwise Diterima or Ditolak.
+  39 |         if access_decision == "none":
+  40 |             stmt = stmt.where(Passage.decision.is_(None))
+  41 |         elif access_decision:
+  42 |             stmt = stmt.where(Passage.decision == access_decision)
+     |         # Crossing date range: from the start of date_from to the end of date_to.
+  43 |         if date_from:
+  44 |             stmt = stmt.where(Passage.crossed_at >= day_start(date_from))
+  45 |         if date_to:
+  46 |             stmt = stmt.where(Passage.crossed_at < day_start(date_to + timedelta(days=1)))
+     |         # Only whitelisted sort columns; newest first by default, id breaks ties.
+  47 |         column = SORT_COLUMNS[sort]
+  48 |         self.stmt = stmt.order_by(column.desc() if order == "desc" else column.asc(), Passage.id.desc())

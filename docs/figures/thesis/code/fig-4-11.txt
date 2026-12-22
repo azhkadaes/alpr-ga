@@ -1,0 +1,25 @@
+== training/evaluate.py (lines 75, 77–79, 88–100)
+  75 | def main() -> None:
+   ⋮ |     # ...
+     |     # The checkpoint to evaluate and the four-class dataset config from get_dataset.py.
+  77 |     parser.add_argument("--weights", type=Path, required=True)
+  78 |     parser.add_argument("--data", type=Path, default=ROOT / "data" / "dataset_archive" / "data.yaml")
+     |     # The test split is also the split used to choose between checkpoints.
+  79 |     parser.add_argument("--split", choices=("val", "test"), default="test")
+   ⋮ |     # ...
+     |     # Ultralytics validation matches predictions to labels per class at IoU 0.50 to 0.95.
+  88 |     model = YOLO(str(args.weights))
+  89 |     box = model.val(data=str(args.data.resolve()), split=args.split, device=args.device, verbose=False).box
+     |     # Precision and recall averaged over the four classes.
+  90 |     precision, recall = float(box.mp), float(box.mr)
+  91 |     out = {
+  92 |         "weights": str(args.weights.resolve()),
+  93 |         "split": args.split,
+  94 |         "precision": precision,
+  95 |         "recall": recall,
+     |         # F1 from the mean precision and recall: 2PR / (P + R).
+  96 |         "f1": 2 * precision * recall / (precision + recall) if precision + recall > 0 else float("nan"),
+  97 |         "f1_mean_of_classes": float(np.nanmean(box.f1)),
+  98 |         "map50": float(box.map50),  # mAP at IoU 0.50
+  99 |         "map50_95": float(box.map),  # mAP averaged over IoU 0.50:0.95
+ 100 |     }

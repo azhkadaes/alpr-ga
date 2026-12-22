@@ -1,0 +1,33 @@
+== apps/backend/app/worker/adapters.py (lines 183, 186–196, 201–202, 211–218)
+ 183 |     def read_plate(self, frame, vehicle, boxes, origin=(0, 0)):
+   ⋮ |         # ...
+     |         # Collect every plate box inside the vehicle crop, clamped to the crop.
+ 186 |         if boxes is not None:
+ 187 |             for box, score in zip(boxes.xyxy.cpu().tolist(), boxes.conf.cpu().tolist()):
+ 188 |                 a,b,c,d = map(int,box)
+     |                 # A box cut by the crop border is flagged; clipped plates never confirm a plate.
+ 189 |                 clipped = a < 0 or b < 0 or c > vehicle.shape[1] or d > vehicle.shape[0]
+ 190 |                 a,b,c,d = max(0,a),max(0,b),min(vehicle.shape[1],c),min(vehicle.shape[0],d)
+ 191 |                 if c>a and d>b:
+ 192 |                     candidates.append((score, vehicle[b:d,a:c], clipped, (a, b, c, d)))
+     |         # No plate box: report NO_PLATE_FOUND, but keep the frame as evidence.
+ 193 |         if not candidates:
+ 194 |             return {"failure_type": "NO_PLATE_FOUND", "snapshot": partial(snapshot_jpeg, frame)}
+ 195 |         # Single lane: take the most confident plate candidate for this vehicle.
+ 196 |         confidence, crop, clipped, (a, b, c, d) = max(candidates, key=lambda item: item[0])
+   ⋮ |         # ...
+ 201 |         texts, scores = [], []
+     |         # Text detection and recognition on the plate crop with PaddleOCR.
+ 202 |         for result in self.ocr.predict(crop, text_rec_score_thresh=self.ocr_threshold):
+   ⋮ |         # ...
+     |         # Keep the text that fits the Indonesian plate format, with its confidence.
+ 211 |         selected = select_plate_text(texts, scores)
+     |         # Text found, but no valid plate in it: PLATE_UNREADABLE.
+ 212 |         if selected is None:
+ 213 |             return {"failure_type": "PLATE_UNREADABLE", "snapshot": snapshot, "plate_box": plate_box}
+     |         # A reading: plate text, OCR and detection confidence, crop quality and plate box.
+ 214 |         return {"plate": selected.plate, "raw_ocr_text": selected.raw_text, "confidence_ocr": selected.confidence,
+ 215 |                 "confidence_detection": confidence, "detection_threshold": self.plate_threshold,
+ 216 |                 "snapshot": snapshot, "sharpness": sharpness,
+ 217 |                 "plate_width": crop.shape[1], "plate_height": crop.shape[0], "crop_clipped": clipped,
+ 218 |                 "plate_box": plate_box}

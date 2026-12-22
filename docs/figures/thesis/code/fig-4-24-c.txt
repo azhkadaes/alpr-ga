@@ -1,0 +1,33 @@
+== apps/backend/app/worker/vehicle_flow.py (lines 110–114, 117–119, 121–123, 128–129, 135, 137–139, 142–143, 151–152)
+ 110 |     def _assign(self, timestamp, detections):
+ 111 |         matches = []
+     |         # Score every track-detection pair by box overlap (IoU), best pair first.
+ 112 |         pairs = sorted(
+ 113 |             ((intersection_over_union(track.bbox, detection.bbox), track_id, index)
+ 114 |              for track_id, track in self.tracks.items()
+   ⋮ |              # ...
+ 117 |              for index, detection in enumerate(detections)),
+ 118 |             reverse=True,
+ 119 |         )
+   ⋮ |         # ...
+     |         # Greedy matching: each track and detection is used once; stop below IoU 0.3.
+ 121 |         for score, track_id, index in pairs:
+ 122 |             if score < self.iou_threshold:
+ 123 |                 break
+   ⋮ |             # ...
+     |             # Update the matched track; keep the class of its most confident box.
+ 128 |             track = self.tracks[track_id]
+ 129 |             track.bbox = detections[index].bbox
+   ⋮ |             # ...
+ 135 |             matches.append((track, detections[index]))
+   ⋮ |         # ...
+     |         # Unmatched tracks age; a confirmed track survives up to 10 missed frames.
+ 137 |         for track_id, track in list(self.tracks.items()):
+ 138 |             if track_id not in used_tracks:
+ 139 |                 track.missed += 1
+   ⋮ |                 # ...
+ 142 |                 if track.missed > (self.max_missed if track.hits >= self.min_hits else 0):
+ 143 |                     del self.tracks[track_id]
+   ⋮ |             # ...
+ 151 |             matches.append((track, detection))
+ 152 |         return matches

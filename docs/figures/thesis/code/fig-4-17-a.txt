@@ -1,0 +1,27 @@
+== apps/backend/app/core/auth.py (lines 58–61)
+     | # Dependency of every whitelist write: only the Admin role passes.
+  58 | def admin_user(user=Depends(current_user)):
+  59 |     if user.role != "admin":
+     |         # Any other signed-in role, such as a Security Officer, gets 403 FORBIDDEN.
+  60 |         fail(403, "FORBIDDEN", "Administrator permission required")
+  61 |     return user
+
+== apps/backend/app/api/v1/routes/whitelist.py (lines 35–36, 44–46, 49–55)
+     | # POST /api/v1/whitelist: admin_user runs before the request body is used.
+  35 | @router.post("/whitelist", status_code=201)
+  36 | def add_whitelist(payload: WhitelistCreate, user=Depends(admin_user), db=Depends(get_db)):
+   ⋮ |     # ...
+     |     # Lock any row with the same key, so two concurrent requests cannot both insert it.
+  44 |     existing = db.scalar(select(Whitelist).where(Whitelist.plate_key == values["plate_key"]).with_for_update())
+     |     # An active entry with this plate already exists: 409 PLATE_DUPLICATE.
+  45 |     if existing and existing.deleted_at is None:
+  46 |         fail(409, "PLATE_DUPLICATE", "Nomor pelat sudah terdaftar", "nomor_pelat")
+   ⋮ |     # ...
+     |     # Reactivate a soft-deleted entry or insert a new one.
+  49 |     row = existing or Whitelist(**values)
+  50 |     if existing:
+  51 |         for k, v in values.items():
+  52 |             setattr(row, k, v)
+  53 |         row.deleted_at = None
+  54 |     else:
+  55 |         db.add(row)

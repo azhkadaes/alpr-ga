@@ -1,0 +1,24 @@
+== apps/backend/app/worker/settings.py (lines 12–13, 26–27, 29–41)
+  12 | class WorkerSettings(BaseSettings):
+     |     # Read once from apps/backend/.env; unknown keys are ignored.
+  13 |     model_config = SettingsConfigDict(env_file=BACKEND_ROOT / ".env", extra="ignore", protected_namespaces=())
+   ⋮ |     # ...
+  26 |     cctv_source: str = ""
+  27 |     nvr_source: str = ""
+   ⋮ |     # ...
+  29 |     frame_sample_interval_seconds: float = Field(.1, ge=.05)  # minimum gap between processed frames (s)
+  30 |     model_version: str = ""  # stored with every passage
+     |     # Model files: the fine-tuned vehicle detector and the pretrained plate detector.
+  31 |     vehicle_weights: Path | None = None
+  32 |     plate_weights: Path | None = None
+  33 |     # Comma-separated, matched against the plate detector's class names.
+  34 |     plate_class_names: str = "plate,licenseplate,licenceplate,numberplate,plat,pelat"
+     |     # Detection thresholds; 0.25 is the Ultralytics default.
+  35 |     vehicle_detection_confidence_threshold: float = Field(.25, ge=0, le=1)
+  36 |     plate_detection_confidence_threshold: float = Field(.25, ge=0, le=1)
+  37 |     ocr_recognition_threshold: float = Field(0, ge=0, le=1)  # 0 keeps all OCR text; the API applies 0.70
+     |     # Local PaddleOCR PP-OCRv5 text detection and recognition models.
+  38 |     paddle_det_model_dir: Path | None = None
+  39 |     paddle_rec_model_dir: Path | None = None
+  40 |     paddle_det_model_name: str = "PP-OCRv5_mobile_det"
+  41 |     paddle_rec_model_name: str = "en_PP-OCRv5_mobile_rec"
